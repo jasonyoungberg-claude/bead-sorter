@@ -1,15 +1,17 @@
-// Build switcher for the Android app: download a PR's web build from its GitHub Pages preview into app files and
-// point Capacitor's local server at it, or go back to the build inside the APK. Only builds whose native fingerprint
-// matches this app's (scripts/native-fingerprint.mjs) are offered, since those need no new APK.
+// Downloaded web builds for the Android app: fetch a web build from GitHub Pages (main's for updates, a PR preview's
+// for testing) into app files and point Capacitor's local server at it, or go back to main. Only builds whose native
+// fingerprint matches this app's (scripts/native-fingerprint.mjs) can run, since those need no new APK.
 //
-// Safety: a switch is not persisted until the new build has booted and calls confirmBuild(). If a PR build crashes
+// Safety: a switch is not persisted until the new build has booted and calls confirmBuild(). If a build crashes
 // before that, restarting the app brings back the previous build. Installing a new APK always resets to its own build.
 import { Capacitor, WebView } from '@capacitor/core';
+import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { BUILD } from './build-info.js';
 
 const ROOT = 'builds'; // downloaded builds live in app files under builds/<dir>/
 const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the APK
+const MAIN_KEY = 'bs-main-build'; // localStorage: {path, build, commit, version, native} of the last booted main update
 
 export const buildSwitchSupported = () => Capacitor.isNativePlatform() && !!BUILD.siteUrl && !!BUILD.native;
 
@@ -51,18 +53,12 @@ export function missingAssets(indexHtml, files) {
     .filter((f) => !have.has(f));
 }
 
-/**
- * Download PR #n's web build and reload the app into it. onProgress(done, total) reports files downloaded.
- * Resolves just before the reload; rejects with a readable message.
- */
-export async function switchToPreview(n, onProgress = () => {}) {
-  const base = new URL(`pr/${n}/`, BUILD.siteUrl).href;
-  const build = await getJSON(base + 'build.json');
-  if (!isCompatible(build)) throw new Error(`PR #${n} needs a new APK`);
+/** Download the build described by `build` (its build.json) from `base` into builds/<name>-…; returns its path. */
+async function download(base, build, name, onProgress) {
+  if (!isCompatible(build)) throw new Error('This build needs a new APK');
   const files = build.files || [];
-  if (!files.includes('index.html')) throw new Error('The preview has no index.html');
-
-  const dir = `${ROOT}/pr-${n}-${build.commit}-${Date.now().toString(36)}`;
+  if (!files.includes('index.html')) throw new Error('The build has no index.html');
+  const dir = `${ROOT}/${name}-${build.commit}-${Date.now().toString(36)}`;
   let indexHtml = '';
   for (let i = 0; i < files.length; i++) {
     const res = await noCache(base + files[i]);
@@ -74,19 +70,55 @@ export async function switchToPreview(n, onProgress = () => {}) {
   }
   if (missingAssets(indexHtml, files).length) {
     await Filesystem.rmdir({ path: dir, directory: Directory.Data, recursive: true }).catch(() => {});
-    throw new Error('The preview is still publishing; try again in a minute');
+    throw new Error('The build is still publishing; try again in a minute');
   }
   const { uri } = await Filesystem.getUri({ path: dir, directory: Directory.Data });
-  await WebView.setServerBasePath({ path: decodeURIComponent(uri.replace(/^file:\/\//, '')) });
-}
-
-/** Reload the app into the build that came with the APK. */
-export async function switchToInstalled() {
-  await WebView.setServerAssetPath({ path: BUNDLED });
+  return decodeURIComponent(uri.replace(/^file:\/\//, ''));
 }
 
 /**
- * Call once the app has booted: keeps the running build for the next launch and deletes other downloaded builds.
+ * Download PR #n's web build and reload the app into it. onProgress(done, total) reports files downloaded.
+ * Resolves just before the reload; rejects with a readable message.
+ */
+export async function switchToPreview(n, onProgress = () => {}) {
+  const base = new URL(`pr/${n}/`, BUILD.siteUrl).href;
+  const build = await getJSON(base + 'build.json');
+  if (!isCompatible(build)) throw new Error(`PR #${n} needs a new APK`);
+  await WebView.setServerBasePath({ path: await download(base, build, `pr-${n}`, onProgress) });
+}
+
+// ---------- main: updates without reinstalling ----------
+
+/** Main's current build.json on Pages (with its file list). Throws when offline. */
+export const latestMain = () => getJSON(new URL('build.json', BUILD.siteUrl).href);
+
+/** Download a newer main web build (a build.json from latestMain()) and reload into it. Same contract as above. */
+export async function installMain(build, onProgress = () => {}) {
+  await WebView.setServerBasePath({ path: await download(new URL('./', BUILD.siteUrl).href, build, 'main', onProgress) });
+}
+
+/** The APK's own build number (Android versionCode). */
+export async function installedBuild() {
+  try { return parseInt((await App.getInfo()).build, 10) || 0; } catch { return 0; }
+}
+
+/** The main update this app last booted, if it still runs on this APK and is newer than the APK's own build. */
+export async function savedMain() {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem(MAIN_KEY)); } catch {}
+  return m && m.path && m.native === BUILD.native && m.build > await installedBuild() ? m : null;
+}
+
+/** Reload the app into main: the newest main update downloaded for this APK, or else the build inside the APK. */
+export async function switchToMain() {
+  const m = await savedMain();
+  if (m) await WebView.setServerBasePath({ path: m.path });
+  else await WebView.setServerAssetPath({ path: BUNDLED });
+}
+
+/**
+ * Call once the app has booted: keeps the running build for the next launch, remembers it if it is a main update,
+ * and deletes other downloaded builds except the main update to come back to.
  * (For the build inside the APK the persisted path is 'public', which Capacitor ignores, so it stays on the APK.)
  */
 export async function confirmBuild() {
@@ -94,9 +126,16 @@ export async function confirmBuild() {
   try {
     await WebView.persistServerBasePath();
     const running = await runningDownload();
+    if (running && BUILD.channel === 'main') {
+      const { build, commit, version, native } = BUILD;
+      localStorage.setItem(MAIN_KEY, JSON.stringify({ path: running, build, commit, version, native }));
+    }
+    const main = await savedMain();
+    if (!main) localStorage.removeItem(MAIN_KEY); // e.g. a newer APK came with a newer build of its own
+    const keep = [running, main && main.path].filter(Boolean);
     const { files } = await Filesystem.readdir({ path: ROOT, directory: Directory.Data });
     for (const f of files) {
-      if (running && running.endsWith(`/${ROOT}/${f.name}`)) continue;
+      if (keep.some((p) => p.endsWith(`/${ROOT}/${f.name}`))) continue;
       await Filesystem.rmdir({ path: `${ROOT}/${f.name}`, directory: Directory.Data, recursive: true }).catch(() => {});
     }
   } catch { /* no builds/ folder yet */ }

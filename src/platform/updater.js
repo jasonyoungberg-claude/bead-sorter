@@ -1,33 +1,24 @@
-// Self-update for the sideloaded Android app: compare the installed build with the APK published on GitHub Pages
-// (apk/version.json) and hand the download to Android's package installer. The player confirms the install.
-import { Capacitor, registerPlugin } from '@capacitor/core';
-import { App } from '@capacitor/app';
+// Android self-update without reinstalling: when main's web build on GitHub Pages is newer and runs on this APK,
+// download it and run it (platform/builds.js). Needs no permissions. Only when the new version changes the native app
+// does it point to the new APK, which the player installs from the browser.
+import { Capacitor } from '@capacitor/core';
 import { BUILD } from './build-info.js';
+import { latestMain, isCompatible, installMain } from './builds.js';
 
-// Native side: android/app/src/main/java/com/beadsorter/app/AppUpdaterPlugin.java
-const AppUpdater = registerPlugin('AppUpdater');
+// Only the real app running main updates itself; PR builds, test APKs and local builds don't.
+export const updatesSupported = () => Capacitor.getPlatform() === 'android' && BUILD.channel === 'main'
+  && !!BUILD.siteUrl && !!BUILD.native;
 
-// Only the real app built from main updates itself; PR test builds and local builds don't.
-export const updatesSupported = () => Capacitor.getPlatform() === 'android' && BUILD.channel === 'main' && !!BUILD.updateUrl;
-
-/** {version, build, apkUrl} when a newer APK is published, otherwise null. Never throws. */
+/** {version, build, needsApk, apkUrl} when main on Pages is newer than the running build, otherwise null. Never throws. */
 export async function checkForUpdate() {
   if (!updatesSupported()) return null;
   try {
-    const [info, res] = await Promise.all([
-      App.getInfo(),
-      fetch(`${BUILD.updateUrl}?t=${Date.now()}`, { cache: 'no-store' }),
-    ]);
-    if (!res.ok) return null;
-    const v = await res.json();
-    if (!(Number(v.build) > (parseInt(info.build, 10) || 0))) return null;
-    return { version: v.version, build: v.build, apkUrl: new URL(v.apk, BUILD.updateUrl).href };
+    const info = await latestMain();
+    if (!(Number(info.build) > BUILD.build)) return null;
+    const apkUrl = new URL('bead-sorter.apk', BUILD.updateUrl || new URL('apk/', BUILD.siteUrl)).href;
+    return { version: info.version, build: info.build, needsApk: !isCompatible(info), apkUrl, info };
   } catch { return null; }
 }
 
-/** Has the player allowed this app to install packages ("Install unknown apps")? */
-export async function canInstallUpdates() { return (await AppUpdater.canInstall()).allowed; }
-/** Open the system screen where the player allows installs from this app. */
-export const openInstallSettings = () => AppUpdater.openInstallSettings();
-/** Download the APK and open the installer. */
-export const downloadAndInstall = (update) => AppUpdater.downloadAndInstall({ url: update.apkUrl });
+/** Download the update's web files and reload into them. onProgress(done, total). */
+export const installUpdate = (update, onProgress) => installMain(update.info, onProgress);

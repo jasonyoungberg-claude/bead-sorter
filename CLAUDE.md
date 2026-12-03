@@ -43,8 +43,8 @@ src/
     audio.js           Synthesized Web Audio effects (sfx.*).
     haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
-    updater.js         Android self-update: check apk/version.json on Pages, download, open the installer.
-    builds.js          Android build switcher: download a PR's web build from Pages and run it (no new APK).
+    updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
+    builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
   ui/                  Menu screen and app-wide UI.
@@ -70,7 +70,6 @@ tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
-  app/src/main/java/com/beadsorter/app/AppUpdaterPlugin.java   Native half of the self-updater.
   app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
@@ -131,8 +130,9 @@ and the settings name so they never touch the real saves. On first launch a PR b
   restarting the app. Keep `initBuilds()` in the boot sequence and `build.json` in `dist/`.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
-  signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`; installed apps
-  offer the update on launch and resume. PR builds are debug APKs with the app ID `com.beadsorter.app.test`,
+  signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`. Installed apps
+  update themselves by downloading main's web build (same mechanism as PR builds, no install permission); only a
+  native change sends the player to the new APK. PR builds are debug APKs with the app ID `com.beadsorter.app.test`,
   so they install next to the real game, with a purple icon from `android/app/src/debug/res/`. They are published
   to `/pr/<n>/apk/` and linked in a comment on the PR. Never change `applicationId`, the signing setup or the update URL without
   the owner's go-ahead, and say in the PR when a change needs testing on a real device.

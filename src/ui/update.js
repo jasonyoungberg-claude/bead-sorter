@@ -1,29 +1,29 @@
-// "Update available" bar on the menu screen (Android app only).
+// "Update available" bar on the menu (Android only). Web updates download and restart in place; an update that
+// changes the native app opens the new APK in the browser instead.
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
-import { updatesSupported, checkForUpdate, canInstallUpdates, openInstallSettings, downloadAndInstall }
-  from '../platform/updater.js';
+import { updatesSupported, checkForUpdate, installUpdate } from '../platform/updater.js';
 
 let pending = null, busy = false;
 
 async function refresh() {
   pending = await checkForUpdate();
-  if (pending) $('updateText').textContent = `Update available: ${pending.version} (build ${pending.build})`;
+  if (pending) {
+    $('updateText').textContent = pending.needsApk
+      ? `Version ${pending.version} (build ${pending.build}) needs a new APK`
+      : `Update available: ${pending.version} (build ${pending.build})`;
+    $('updateBtn').textContent = pending.needsApk ? 'Download' : 'Update';
+  }
   $('updateBar').classList.toggle('show', !!pending);
 }
 
 async function update() {
   if (!pending || busy) return;
+  if (pending.needsApk) { location.href = pending.apkUrl; return; } // Capacitor opens other sites in the browser
   busy = true;
   try {
-    if (!(await canInstallUpdates())) {
-      toast('Allow “Install unknown apps” for Bead Sorter, then tap Update again', 5000);
-      await openInstallSettings();
-      return;
-    }
-    toast('Downloading update…', 60000);
-    await downloadAndInstall(pending);
-    toast('Opening the installer…', 3000);
+    await installUpdate(pending, (done, total) => toast(`Downloading update… ${done}/${total}`, 60000));
+    toast('Starting the new version…', 3000);
   } catch (e) {
     toast('Update failed: ' + (e.message || e), 4500);
   } finally { busy = false; }
