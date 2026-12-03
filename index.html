@@ -92,8 +92,13 @@
           <svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
         <input id="impName" class="imp-name" maxlength="60" aria-label="Picture name" />
+        <button class="btn" id="impSkip">Skip</button>
         <button class="btn primary" id="impAdd">Add</button>
       </header>
+      <div class="imp-queue" id="impQueue">
+        <span id="impQueueText"></span>
+        <button class="btn" id="impAddRest">Add all</button>
+      </div>
       <div class="imp-body">
         <div class="imp-stage" id="impStage">
           <canvas id="impCanvas"></canvas>
@@ -103,38 +108,54 @@
           </button>
           <div class="imp-stats" id="impStats"></div>
         </div>
-        <div class="imp-panel">
-          <div class="seg imp-tabs" id="impTabs"><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
-          <div class="imp-tab show" data-t="grid">
-            <p class="small" id="impGridInfo"></p>
-            <div class="imp-buttons">
-              <button class="btn" id="impGridAuto">
-                <svg viewBox="0 0 24 24" data-lucide="wand-sparkles"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
-                <span>Auto</span></button>
-              <button class="btn" id="impGridPixels">Every pixel</button>
+        <div class="imp-panel" id="impPanel">
+          <div class="imp-simple">
+            <div class="imp-row"><span>Pixel grid</span><div class="seg" id="impGridSeg"><button data-g="auto">Auto</button><button data-g="pixels">Off</button></div></div>
+            <p class="small imp-info imp-grid-info"></p>
+            <label class="imp-row"><span>Remove background</span><input type="checkbox" id="impBgOn" /></label>
+            <label class="imp-row"><span>Colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
+            <button class="btn imp-switch" id="impMore">
+              <svg viewBox="0 0 24 24" data-lucide="sliders-horizontal"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg>
+              <span>Advanced settings</span></button>
+          </div>
+          <div class="imp-adv">
+            <div class="imp-adv-head">
+              <button class="btn icon ghost" id="impLess" title="Simple settings">
+                <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div class="seg imp-tabs" id="impTabs"><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
             </div>
-            <div class="imp-row"><span>Cell size (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
-            <div class="imp-row" id="impPyRow"><span>Cell height (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
-            <label class="imp-row"><span>Square cells</span><input type="checkbox" id="impSquare" checked /></label>
-            <div class="imp-row"><span>Columns × rows</span><div class="imp-pair"><input id="impCols" type="number" inputmode="numeric" min="1" /><span>×</span><input id="impRows" type="number" inputmode="numeric" min="1" /></div></div>
-            <div class="imp-row"><span>Offset X</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
-            <div class="imp-row"><span>Offset Y</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
-          </div>
-          <div class="imp-tab" data-t="bg">
-            <div class="seg imp-wide" id="impBgMode"><button data-m="off">Off</button><button data-m="edges">Outside</button><button data-m="all">Everywhere</button></div>
-            <p class="small"><b>Outside</b> removes background colors that touch the edge of the picture. <b>Everywhere</b> also removes them inside it.</p>
-            <p class="small" id="impBgInfo"></p>
-            <div class="imp-chips" id="impBgColors"></div>
-            <label class="imp-row"><span>Tolerance</span><input type="range" id="impBgTol" min="0" max="30" step="1" /><output id="impBgTolV"></output></label>
-          </div>
-          <div class="imp-tab" data-t="colors">
-            <label class="imp-row"><span>Merge similar</span><input type="range" id="impMerge" min="0" max="25" step="0.5" /><output id="impMergeV"></output></label>
-            <label class="imp-row"><span>Drop rare colors</span><input type="range" id="impRare" min="0" max="3" step="0.25" /><output id="impRareV"></output></label>
-            <label class="imp-row"><span>Max colors</span><input type="range" id="impMax" min="2" max="128" step="1" /><output id="impMaxV"></output></label>
-            <div class="imp-row"><span>Merged color</span><div class="seg" id="impPick"><button data-p="common">Most used</button><button data-p="mean">Average</button></div></div>
-            <p class="small"><b>Merge similar</b> joins colors that look alike. <b>Drop rare colors</b> folds colors used by
-              fewer than that share of beads into their closest color (cleans up blur and compression specks).</p>
-            <div class="imp-chips" id="impPalette"></div>
+            <div class="imp-tab show" data-t="grid">
+              <div class="imp-buttons">
+                <button class="btn" id="impGridAuto">
+                  <svg viewBox="0 0 24 24" data-lucide="wand-sparkles"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
+                  <span>Auto</span></button>
+                <button class="btn" id="impGridPixels">Every pixel</button>
+              </div>
+              <p class="small imp-info imp-grid-info"></p>
+              <label class="imp-row"><span>Square cells</span><input type="checkbox" id="impSquare" checked /></label>
+              <div class="imp-row"><span>Cell width (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row"><span>Cell height (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row"><span>Columns × rows</span><div class="imp-pair"><input id="impCols" type="number" inputmode="numeric" min="1" /><span>×</span><input id="impRows" type="number" inputmode="numeric" min="1" /></div></div>
+              <div class="imp-row"><span>Offset X</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row"><span>Offset Y</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+            </div>
+            <div class="imp-tab" data-t="bg">
+              <div class="seg imp-wide" id="impBgMode"><button data-m="off">Off</button><button data-m="edges">Outside</button><button data-m="all">Everywhere</button></div>
+              <p class="small"><b>Outside</b> removes background colors that touch the edge of the picture. <b>Everywhere</b> also
+                removes them inside it. Tap the picture to add or remove colors.</p>
+              <div class="imp-chips imp-scroll" id="impBgColors"></div>
+              <label class="imp-row"><span>Tolerance</span><input type="range" id="impBgTol" min="0" max="30" step="1" /><output id="impBgTolV"></output></label>
+            </div>
+            <div class="imp-tab" data-t="colors">
+              <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
+              <label class="imp-row"><span>Merge similar</span><input type="range" id="impMerge" min="0" max="25" step="0.5" /><output id="impMergeV"></output></label>
+              <label class="imp-row"><span>Drop rare colors</span><input type="range" id="impRare" min="0" max="3" step="0.25" /><output id="impRareV"></output></label>
+              <div class="imp-row"><span>Merged color</span><div class="seg" id="impPick"><button data-p="common">Most used</button><button data-p="mean">Average</button></div></div>
+              <p class="small"><b>Merge similar</b> joins colors that look alike. <b>Drop rare colors</b> folds colors used by
+                fewer than that share of beads into their closest color (cleans up blur and compression specks).</p>
+              <div class="imp-chips" id="impPalette"></div>
+            </div>
           </div>
         </div>
       </div>

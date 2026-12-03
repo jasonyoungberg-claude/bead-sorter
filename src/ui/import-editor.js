@@ -1,7 +1,10 @@
-// Import editor screen: adjust the grid, remove the background and reduce colors before adding a picture.
-// The steps themselves are core/import-pipeline.js; this module draws the preview and wires the controls.
+// Import editor screen: adjust the grid, remove the background and reduce colors before adding pictures, one after
+// another for bulk imports. The steps are core/import-pipeline.js; this module draws the preview and wires controls.
 import { $, toast, showScreen } from './dom.js';
 import { addLevel, renderLibrary } from './library.js';
+import { addPictures } from './import.js';
+import { settings, saveSettings } from './settings.js';
+import { decodeBlob } from '../platform/image-files.js';
 import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
 import { sampleGrid } from '../core/grid-fit.js';
 import { buildLevel } from '../core/pixel-art.js';
@@ -9,12 +12,13 @@ import { colorDistance } from '../core/palette-reduce.js';
 
 const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
 
-/** Editor state: source picture, settings, cached step results and the view transform. */
+/** Editor state: the queue, the current picture, its settings, cached step results and the view transform. */
 const E = {
-  open: false, name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
+  open: false, queue: [], qi: 0, added: 0, touched: { bg: false, colors: false },
+  name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
   sampled: null, cut: null, col: null, level: null, error: '',
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
-  view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null,
+  view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null, busy: false,
 };
 
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -22,37 +26,86 @@ const hex = (c) => '#' + [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) =>
 
 export const isImporterOpen = () => E.open;
 
+/** Leave the editor. Pictures already added stay; the rest of a bulk import is dropped. */
 export function closeImporter() {
+  if (!E.open) return;
   E.open = false;
   E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = null;
+  E.queue = [];
   showScreen('menu');
+  if (E.added) renderLibrary();
 }
 
-/** Open the editor for one decoded picture ({name, w, h, data} with RGBA bytes). */
-export function openImporter({ name, w, h, data }) {
+/** Open the editor for pictures ([{name, blob}]), shown one at a time. */
+export async function openImporter(items) {
+  E.queue = items; E.qi = 0; E.added = 0; E.touched = { bg: false, colors: false };
+  E.open = true; E.mode = 'source';
+  $('importer').classList.toggle('bulk', items.length > 1);
+  setAdvanced(!!settings.importAdvanced);
+  setTab('grid');
+  setMode('source');
+  showScreen('importer');
+  resize();
+  await show(0);
+}
+
+/** Decode and show queue item i (skipping ones that fail), or finish when the queue is done. */
+async function show(i) {
+  for (; i < E.queue.length; i++) {
+    const it = E.queue[i];
+    try {
+      const { w, h, data } = await decodeBlob(it.blob);
+      if (!E.open) return;
+      E.qi = i;
+      load(it.name, w, h, data);
+      return;
+    } catch (e) { toast(`${it.name}: ${e.message || e}`, 3500); }
+  }
+  finish();
+}
+
+function load(name, w, h, data) {
   E.name = name; E.w = w; E.h = h;
   E.px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(E.px.buffer), w, h), 0, 0);
   E.src = cv;
-  E.auto = autoSettings(w, h, E.px);
+  E.auto = autoSettings(w, h, E.px, carried());
   E.s = structuredClone(E.auto.settings);
   E.square = E.s.grid.px === E.s.grid.py;
-  E.open = true; E.mode = 'source';
   $('impName').value = name;
-  setTab('grid');
-  showScreen('importer');
-  resize();
+  const n = E.queue.length, left = n - E.qi;
+  $('impQueueText').textContent = `Picture ${E.qi + 1} of ${n}` + (E.added ? ` · ${E.added} added` : '');
+  $('impAddRest').textContent = left > 1 ? `Add all ${left}` : 'Add';
+  $('impAdd').textContent = left > 1 ? 'Add · next' : 'Add';
   fitView();
   invalidate(0);
+}
+
+/** Choices the player made on earlier pictures of a bulk import, carried over to the next ones. */
+function carried() {
+  if (!E.s) return null;
+  return { bg: E.touched.bg ? { ...E.s.bg } : null, colors: E.touched.colors ? { ...E.s.colors } : null };
+}
+
+function finish() {
+  const n = E.added;
+  closeImporter();
+  if (n > 1) toast(`Added ${n} pictures`, 3000);
+}
+
+async function next() {
+  E.dirty = 3;
+  if (E.qi + 1 < E.queue.length) await show(E.qi + 1);
+  else finish();
 }
 
 // ---- Pipeline (cached per step) ----
 
 function invalidate(step) {
   E.dirty = Math.min(E.dirty, step);
-  if (!E.raf) E.raf = requestAnimationFrame(() => { E.raf = 0; if (E.open) { run(); syncControls(); draw(); } });
+  if (!E.raf) E.raf = requestAnimationFrame(() => { E.raf = 0; if (E.open && E.px) { run(); syncControls(); draw(); } });
 }
 
 function run() {
@@ -72,12 +125,22 @@ function run() {
 
 // ---- Controls ----
 
+function setAdvanced(on) {
+  $('impPanel').classList.toggle('advanced', on);
+  if (settings.importAdvanced !== on) { settings.importAdvanced = on; saveSettings(); }
+  updatePicking();
+}
+
 function setTab(t) {
   E.tab = t;
   document.querySelectorAll('#impTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('.imp-tab').forEach((d) => d.classList.toggle('show', d.dataset.t === t));
-  $('impStage').classList.toggle('picking', t === 'bg');
+  updatePicking();
 }
+
+/** Taps on the picture pick background colors on the Background tab, or in simple mode once removal is on. */
+const picking = () => (settings.importAdvanced ? E.tab === 'bg' : !!(E.s && E.s.bg.mode !== 'off'));
+function updatePicking() { $('impStage').classList.toggle('picking', picking()); }
 
 function setMode(m) {
   E.mode = m;
@@ -89,22 +152,26 @@ function seg(id, attr, value) {
   document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === value));
 }
 
+const sameGrid = (a, b) => a.px === b.px && a.py === b.py && a.ox === b.ox && a.oy === b.oy;
+
 function syncControls() {
   const g = E.s.grid, d = E.auto.detect;
   const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   set('impPx', round2(g.px)); set('impPy', round2(g.py)); set('impOx', round2(g.ox)); set('impOy', round2(g.oy));
   $('impSquare').checked = E.square;
-  $('impPyRow').classList.toggle('hide', E.square);
+  $('impPy').disabled = E.square;
+  $('impPy').closest('.stepper').querySelectorAll('button').forEach((b) => { b.disabled = E.square; });
   if (E.sampled) { set('impCols', E.sampled.W); set('impRows', E.sampled.H); }
-  const same = (a, b) => a.px === b.px && a.py === b.py && a.ox === b.ox && a.oy === b.oy;
+  const isAuto = sameGrid(g, d.grid), isPixels = sameGrid(g, PIXELS);
+  seg('impGridSeg', 'g', isAuto && d.how !== 'pixels' ? 'auto' : isPixels ? 'pixels' : '');
   let info;
-  if (!same(g, d.grid)) info = same(g, PIXELS) ? 'Every pixel becomes a bead.' : 'Grid set by hand.';
+  if (!isAuto) info = isPixels ? 'Off: every pixel becomes a bead.' : 'Grid set by hand.';
   else if (d.how === 'exact') info = `Found a clean ${g.px === g.py ? g.px + '×' : g.px + '×' + g.py} upscale.`;
-  else if (d.how === 'fit') info = `Found a ${round2(g.px)} × ${round2(g.py)} px grid in a blurry or compressed picture. ` +
-    'If the lines miss the pixel edges, adjust the cell size or offset.';
+  else if (d.how === 'fit') info = `Found a ${round2(g.px)} × ${round2(g.py)} px grid in a blurry or compressed picture.`;
   else info = 'No upscale found: every pixel becomes a bead.';
-  $('impGridInfo').textContent = info;
+  document.querySelectorAll('.imp-grid-info').forEach((el) => { el.textContent = info; });
 
+  $('impBgOn').checked = E.s.bg.mode !== 'off';
   seg('impBgMode', 'm', E.s.bg.mode);
   $('impBgTol').value = E.s.bg.tol; $('impBgTolV').textContent = E.s.bg.tol;
   const chips = $('impBgColors');
@@ -113,18 +180,20 @@ function syncControls() {
     const b = document.createElement('button');
     b.className = 'chip'; b.style.background = hex(c); b.title = 'Remove ' + hex(c);
     b.innerHTML = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-    b.addEventListener('click', () => { E.s.bg.colors = E.s.bg.colors.filter((x) => x !== c); invalidate(1); });
+    b.addEventListener('click', () => { E.touched.bg = true; E.s.bg.colors = E.s.bg.colors.filter((x) => x !== c); invalidate(1); });
     chips.appendChild(b);
   }
-  $('impBgInfo').textContent = E.s.bg.colors.length ? 'Tap the picture to add or remove background colors.' :
-    'Tap the background in the picture to pick its color.';
+  if (!E.s.bg.colors.length) chips.innerHTML = '<span class="small">No colors picked yet</span>';
+  updatePicking();
 
   // Max colors: 2 … min(colors, 128), and one notch past 128 for "All" on very colorful pictures
-  const src = E.col ? E.col.sourceColors : 0, mx = $('impMax');
-  mx.max = src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src);
-  mx.disabled = src <= 2;
-  mx.value = E.s.colors.max || mx.max;
-  $('impMaxV').textContent = E.s.colors.max || 'All';
+  const src = E.col ? E.col.sourceColors : 0;
+  document.querySelectorAll('.imp-max').forEach((mx) => {
+    mx.max = src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src);
+    mx.disabled = src <= 2;
+    if (document.activeElement !== mx) mx.value = E.s.colors.max || mx.max;
+  });
+  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = E.s.colors.max || 'All'; });
   $('impRare').value = E.s.colors.rare || 0;
   $('impRareV').textContent = E.s.colors.rare ? `<${E.s.colors.rare}%` : 'Off';
   $('impMerge').value = E.s.colors.merge;
@@ -148,7 +217,7 @@ function syncControls() {
   $('impStats').textContent = E.error || (E.level ? `${E.level.w}×${E.level.h} · ${beads.toLocaleString()} beads · ` +
     `${E.level.palette.length / 3} colors` : '');
   $('impStats').classList.toggle('error', !!E.error);
-  $('impAdd').disabled = !E.level;
+  $('impAdd').disabled = $('impAddRest').disabled = !E.level || E.busy;
 }
 
 function setGrid(patch) {
@@ -161,6 +230,9 @@ function setGrid(patch) {
   if (g.oy >= g.py) g.oy = 0;
   invalidate(0);
 }
+
+function setBg(patch) { E.touched.bg = true; Object.assign(E.s.bg, patch); invalidate(1); }
+function setColors(patch) { E.touched.colors = true; Object.assign(E.s.colors, patch); invalidate(2); }
 
 function numberField(id, apply) {
   const el = $(id);
@@ -179,28 +251,47 @@ function pickAt(sx, sy) {
   if ((p >>> 24) < 128) return;
   const c = p & 0xffffff, bg = E.s.bg;
   const hit = bg.colors.find((x) => colorDistance(x, c) <= Math.max(bg.tol, 1));
-  if (hit !== undefined) bg.colors = bg.colors.filter((x) => x !== hit);
-  else { bg.colors = [...bg.colors, c]; if (bg.mode === 'off') bg.mode = 'edges'; }
-  invalidate(1);
+  if (hit !== undefined) setBg({ colors: bg.colors.filter((x) => x !== hit) });
+  else setBg({ colors: [...bg.colors, c], mode: bg.mode === 'off' ? 'edges' : bg.mode });
 }
 
 async function add() {
-  if (!E.level) return;
+  if (!E.level || E.busy) return;
   const name = $('impName').value.trim().slice(0, 60) || E.name;
-  $('impAdd').disabled = true;
+  E.busy = true; $('impAdd').disabled = true;
   try {
     const meta = await addLevel(name, E.level);
+    E.added++;
+    if (E.queue.length === 1) toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
+    E.busy = false;
+    await next();
+  } catch (e) { E.busy = false; toast('Could not save: ' + (e.message || e), 4000); syncControls(); }
+}
+
+/** Bulk: add this picture as shown and the rest with automatic grids plus the choices made here. */
+async function addRest() {
+  if (!E.level || E.busy) return;
+  E.busy = true; syncControls();
+  try {
+    await addLevel($('impName').value.trim().slice(0, 60) || E.name, E.level);
+    E.added++;
+    const rest = E.queue.slice(E.qi + 1), prefs = carried(), before = E.added;
     closeImporter();
-    renderLibrary();
-    toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
-  } catch (e) { toast('Could not save: ' + (e.message || e), 4000); $('impAdd').disabled = false; }
+    if (rest.length) await addPictures(rest, prefs, { before });
+    else toast(`Added ${before} pictures`, 3000);
+  } catch (e) { toast('Could not save: ' + (e.message || e), 4000); }
+  E.busy = false;
 }
 
 // ---- Preview ----
 
+/** Match the canvas buffer to its on-screen size (so it never stretches), keeping the view centered. */
 function resize() {
   const cv = $('impCanvas'), dpr = window.devicePixelRatio || 1;
-  cv.width = Math.max(1, Math.round(cv.clientWidth * dpr)); cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (E.size && (E.size.W !== W || E.size.H !== H)) { E.view.tx += (W - E.size.W) / 2; E.view.ty += (H - E.size.H) / 2; }
+  E.size = { W, H };
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
 }
 
 function fitView() {
@@ -231,17 +322,16 @@ function drawBeads(ctx, L, bx, by, g) {
   const r0 = Math.max(0, Math.floor((-ty / s - by) / g.py)), r1 = Math.min(L.h - 1, Math.floor(((cv.clientHeight - ty) / s - by) / g.py));
   const rad = Math.min(g.px, g.py) * 0.42, css = [];
   for (let i = 0; i < L.palette.length / 3; i++) css.push(`rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`);
-  ctx.lineWidth = rad * 0.12;
-  ctx.strokeStyle = '#ffffff22';
   for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
     const t = L.target[y * L.w + x], cx = bx + (x + 0.5) * g.px, cy = by + (y + 0.5) * g.py;
+    if (!t) continue; // gaps stay empty
     ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    if (t) { ctx.fillStyle = css[t - 1]; ctx.fill(); } else ctx.stroke();
+    ctx.fillStyle = css[t - 1]; ctx.fill();
   }
 }
 
 function draw() {
-  if (!E.open) return;
+  if (!E.open || !E.px) return;
   const cv = $('impCanvas'), ctx = cv.getContext('2d'), dpr = cv.width / Math.max(1, cv.clientWidth);
   const { s, tx, ty } = E.view, g = E.s.grid, sm = E.sampled;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -341,7 +431,7 @@ function initGestures() {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
-    if (tap && pts.size === 0 && performance.now() - tap.t < 500 && E.tab === 'bg') {
+    if (tap && pts.size === 0 && performance.now() - tap.t < 500 && picking()) {
       pickAt((tap.x - E.view.tx) / E.view.s, (tap.y - E.view.ty) / E.view.s);
     }
     tap = null;
@@ -356,10 +446,19 @@ function initGestures() {
 export function initImportEditor() {
   $('impCancel').addEventListener('click', closeImporter);
   $('impAdd').addEventListener('click', add);
+  $('impSkip').addEventListener('click', () => { if (!E.busy) next(); });
+  $('impAddRest').addEventListener('click', addRest);
+  $('impMore').addEventListener('click', () => setAdvanced(true));
+  $('impLess').addEventListener('click', () => setAdvanced(false));
   $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setTab(t.dataset.t); });
   $('impView').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setMode(t.dataset.v); });
   $('impFit').addEventListener('click', () => { fitView(); draw(); });
   // Grid
+  const auto = () => { E.square = E.auto.detect.grid.px === E.auto.detect.grid.py; setGrid({ ...E.auto.detect.grid }); };
+  const pixels = () => { E.square = true; setGrid({ ...PIXELS }); };
+  $('impGridSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) (b.dataset.g === 'auto' ? auto : pixels)(); });
+  $('impGridAuto').addEventListener('click', auto);
+  $('impGridPixels').addEventListener('click', pixels);
   numberField('impPx', (v) => setGrid(E.square ? { px: v, py: v } : { px: v }));
   numberField('impPy', (v) => setGrid({ py: v }));
   numberField('impOx', (v) => setGrid({ ox: v }));
@@ -367,26 +466,22 @@ export function initImportEditor() {
   numberField('impCols', (v) => { const p = E.w / Math.max(1, Math.round(v)); setGrid(E.square ? { px: p, py: p, ox: 0, oy: 0 } : { px: p, ox: 0 }); });
   numberField('impRows', (v) => { const p = E.h / Math.max(1, Math.round(v)); setGrid(E.square ? { px: p, py: p, ox: 0, oy: 0 } : { py: p, oy: 0 }); });
   $('impSquare').addEventListener('change', (e) => { E.square = e.target.checked; if (E.square) setGrid({ py: E.s.grid.px }); else syncControls(); });
-  $('impGridAuto').addEventListener('click', () => { E.square = E.auto.detect.grid.px === E.auto.detect.grid.py; setGrid({ ...E.auto.detect.grid }); });
-  $('impGridPixels').addEventListener('click', () => { E.square = true; setGrid({ ...PIXELS }); });
   // Background
-  $('impBgMode').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    E.s.bg.mode = b.dataset.m;
-    if (b.dataset.m !== 'off' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
-    invalidate(1);
-  });
-  $('impBgTol').addEventListener('input', (e) => { E.s.bg.tol = Number(e.target.value); invalidate(1); });
+  const bgMode = (m) => {
+    if (m !== 'off' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
+    setBg({ mode: m });
+  };
+  $('impBgOn').addEventListener('change', (e) => bgMode(e.target.checked ? 'edges' : 'off'));
+  $('impBgMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) bgMode(b.dataset.m); });
+  $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number(e.target.value) }));
   // Colors
-  $('impMerge').addEventListener('input', (e) => { E.s.colors.merge = Number(e.target.value); invalidate(2); });
-  $('impRare').addEventListener('input', (e) => { E.s.colors.rare = Number(e.target.value); invalidate(2); });
-  $('impMax').addEventListener('input', (e) => {
-    const v = Number(e.target.value);
-    E.s.colors.max = v >= Number(e.target.max) ? 0 : v;
-    invalidate(2);
-  });
-  $('impPick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { E.s.colors.pick = b.dataset.p; invalidate(2); } });
+  $('impMerge').addEventListener('input', (e) => setColors({ merge: Number(e.target.value) }));
+  $('impRare').addEventListener('input', (e) => setColors({ rare: Number(e.target.value) }));
+  document.querySelectorAll('.imp-max').forEach((mx) => mx.addEventListener('input', () => {
+    const v = Number(mx.value);
+    setColors({ max: v >= Number(mx.max) ? 0 : v });
+  }));
+  $('impPick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setColors({ pick: b.dataset.p }); });
   initGestures();
-  window.addEventListener('resize', () => { if (E.open) { resize(); draw(); } });
+  new ResizeObserver(() => { if (E.open) { resize(); draw(); } }).observe($('impStage'));
 }

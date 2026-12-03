@@ -58,8 +58,8 @@ src/
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
-    import.js          importFiles() and the file picker, paste and drag-and-drop entry points.
-    import-editor.js   Import editor screen: grid/background/colors controls and the preview canvas.
+    import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
+    import-editor.js   Import editor screen: queue, simple/advanced controls and the preview canvas.
     update.js          "Update available" bar on the menu (Android only).
     builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
   play/                Play screen.

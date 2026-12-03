@@ -32,17 +32,21 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
 (Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.
 
-A single picture opens the **import editor**, which starts from the automatic settings and shows the grid over the
-original and a bead preview:
+Pictures open in the **import editor**, which starts from the automatic settings and shows the grid over the
+original or a bead preview. Transparent margins are always cropped. The simple view has three controls: **Pixel
+grid** (Auto or Off), **Remove background** (tap the picture to pick its color) and **Colors** (a maximum).
+**Advanced settings** (remembered) open three tabs:
 - **Grid.** Clean upscales are found exactly (every color edge on a block grid; true 1:1 pixel art is never shrunk).
   Blurry or JPEG-compressed pictures get a fitted grid, fractional cell sizes included. Adjust the cell size,
   offset or columns × rows by hand, or go back to Auto or Every pixel.
 - **Background.** The border color is pre-picked; tap the picture to pick more. *Outside* removes it where it
-  touches the edge, *Everywhere* removes it inside too. Empty margins are trimmed.
+  touches the edge, *Everywhere* removes it inside too.
 - **Colors.** *Merge similar* joins colors that look alike, *Drop rare colors* folds specks into their closest
   color, and *Max colors* caps the palette. Merged colors use the most used member or the average.
 
-Several pictures at once are added with the automatic settings.
+Several pictures (or a zip) go through the editor one at a time: **Add · next**, **Skip**, or **Add all** to add
+the rest without stopping. The rest get their own automatic grid and background color, plus any background or color
+choices you changed.
 
 ### How it works
 - **Grid fitting** (`core/grid-fit.js`): sum color changes between neighbouring columns (and rows) into an edge

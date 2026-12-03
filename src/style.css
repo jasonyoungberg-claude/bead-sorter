@@ -143,8 +143,14 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-top { display: flex; align-items: center; gap: 8px; padding: calc(var(--st) + 8px) 8px 8px; border-bottom: 1px solid var(--line); }
 .imp-name { flex: 1; min-width: 0; height: 40px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
   border-radius: 12px; padding: 0 12px; font: inherit; font-weight: 600; user-select: text; -webkit-user-select: text; }
+#impSkip { display: none; }
+#importer.bulk #impSkip { display: inline-flex; }
+.imp-queue { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px;
+  border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#importer.bulk .imp-queue { display: flex; }
+.imp-queue .btn { height: 34px; }
 .imp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.imp-stage { position: relative; flex: 1; min-height: 180px; overflow: hidden;
+.imp-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden;
   background: repeating-conic-gradient(#1a1d24 0 25%, #20242d 0 50%) 0 0/16px 16px; }
 .imp-stage.picking #impCanvas { cursor: crosshair; }
 #impCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
@@ -153,35 +159,43 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-stats { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: #14161cd8; padding: 4px 12px;
   border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .imp-stats.error { color: #ff9a7a; white-space: normal; text-align: center; max-width: 90%; }
-.imp-panel { max-height: 46vh; overflow-y: auto; padding: 10px 14px calc(var(--sb) + 14px); background: var(--panel);
-  border-top: 1px solid var(--line); }
+/* Fixed size: changing a setting never moves the picture or the controls */
+.imp-panel { flex: none; height: min(330px, 46vh); overflow-y: auto; padding: 8px 14px calc(var(--sb) + 14px);
+  background: var(--panel); border-top: 1px solid var(--line); }
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   .imp-body { flex-direction: row; }
-  .imp-panel { width: 370px; max-height: none; border-top: 0; border-left: 1px solid var(--line); }
+  .imp-panel { width: 370px; height: auto; border-top: 0; border-left: 1px solid var(--line); }
 }
+.imp-adv, #impPanel.advanced .imp-simple { display: none; }
+#impPanel.advanced .imp-adv { display: block; }
+.imp-adv-head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.imp-switch { margin-top: 12px; width: 100%; justify-content: center; }
 .seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px;
   border-radius: 9px; cursor: pointer; white-space: nowrap; }
 .seg button.on { background: #ffffff1c; color: var(--text); }
-.imp-tabs, .imp-wide { display: flex; width: 100%; }
-.imp-tabs button, .imp-wide button { flex: 1; }
-.imp-tab { display: none; padding-top: 6px; }
+.imp-tabs, .imp-wide { display: flex; flex: 1; }
+.imp-tabs button, .imp-wide button { flex: 1; padding: 6px 8px; }
+.imp-tab { display: none; padding-top: 8px; }
 .imp-tab.show { display: block; }
 .imp-tab .small { margin: 8px 0; }
-.imp-buttons { display: flex; gap: 8px; margin-bottom: 4px; }
-.imp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.imp-row.hide { display: none; }
+.small.imp-info { min-height: 2.8em; margin: 4px 0 2px; }
+.imp-buttons { display: flex; gap: 8px; }
+.imp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 4px 0;
+  border-bottom: 1px solid var(--line); }
 .imp-row > span { font-size: 14px; }
 .imp-row input[type=range] { flex: 1; max-width: 190px; accent-color: var(--accent); }
 .imp-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
-.imp-row output { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.imp-row output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 .stepper, .imp-pair { display: inline-flex; align-items: center; gap: 4px; }
 .stepper .btn.icon { width: 34px; height: 34px; border-radius: 10px; }
 .stepper svg { width: 18px; height: 18px; }
 .stepper input, .imp-pair input { width: 66px; height: 34px; text-align: center; background: var(--bg); color: var(--text);
   border: 1px solid var(--line); border-radius: 10px; font: inherit; font-variant-numeric: tabular-nums; user-select: text; }
+.stepper input:disabled { opacity: .5; }
 .imp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; align-items: center; }
-.chip { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ffffff30; padding: 0; display: inline-flex;
+.imp-chips.imp-scroll { flex-wrap: nowrap; overflow-x: auto; min-height: 38px; }
+.chip { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ffffff30; padding: 0; display: inline-flex;
   align-items: center; justify-content: center; color: #fff; }
 button.chip { width: 34px; height: 34px; cursor: pointer; }
 button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); }

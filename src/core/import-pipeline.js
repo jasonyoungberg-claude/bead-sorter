@@ -34,21 +34,27 @@ export function detectGrid(w, h, px) {
   return { grid: { ...PIXELS }, how: 'pixels', confidence: 1 };
 }
 
-/** Default settings for a picture, plus what detection found ({detect, bgGuess}). */
-export function autoSettings(w, h, px) {
+/**
+ * Default settings for a picture, plus what detection found ({detect, bgGuess}). `prefs` carries choices over from
+ * another picture (bulk imports): {bg: {mode, tol, colors}, colors}. The grid is always detected per picture, and so
+ * is the background color unless this picture's border gives no guess (then prefs.bg.colors are used).
+ */
+export function autoSettings(w, h, px, prefs = null) {
   const detect = detectGrid(w, h, px);
   const s = sampleGrid(w, h, px, detect.grid);
   const bgGuess = guessBackground(s.W, s.H, s.cells);
-  return {
-    settings: {
-      grid: { ...detect.grid },
-      bg: { mode: 'off', colors: bgGuess, tol: 6 },
-      // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
-      // Clean art keeps every color.
-      colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'common' },
-    },
-    detect, bgGuess,
+  const settings = {
+    grid: { ...detect.grid },
+    bg: { mode: 'off', colors: bgGuess, tol: 6 },
+    // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
+    // Clean art keeps every color.
+    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'common' },
   };
+  if (prefs && prefs.bg) {
+    settings.bg = { mode: prefs.bg.mode, tol: prefs.bg.tol, colors: bgGuess.length ? bgGuess : [...(prefs.bg.colors || [])] };
+  }
+  if (prefs && prefs.colors) settings.colors = { ...prefs.colors };
+  return { settings, detect, bgGuess };
 }
 
 /** Crop fully transparent rows and columns off the edges. */
@@ -65,11 +71,11 @@ export function trimGaps(W, H, cells) {
   return { W: nW, H: nH, cells: out, x0, y0 };
 }
 
-/** Background step on a sampled grid. Trims the emptied margins when anything was removed. */
+/** Background step on a sampled grid, then crop the transparent margins (gaps at the edge are never holes). */
 export function applyBackground(sampled, bg) {
   const { W, H } = sampled;
-  if (bg.mode === 'off' || !bg.colors.length) return { W, H, cells: sampled.cells, x0: 0, y0: 0 };
-  return trimGaps(W, H, removeBackground(W, H, sampled.cells, bg));
+  const cells = bg.mode === 'off' || !bg.colors.length ? sampled.cells : removeBackground(W, H, sampled.cells, bg);
+  return trimGaps(W, H, cells);
 }
 
 /** Colors step: returns {cells, sourceColors, colorMap}. */
@@ -87,10 +93,10 @@ export function processImage(w, h, px, settings) {
   return { level: buildLevel(cut.W, cut.H, col.cells), sampled, cut, sourceColors: col.sourceColors };
 }
 
-/** Batch import: automatic settings. Returns {level, scale: {sx, ox, sy, oy}, tolerant}. */
-export function imageToLevel(w, h, data) {
+/** Import without the editor: automatic settings (plus `prefs`, see autoSettings). Returns {level, scale, tolerant}. */
+export function imageToLevel(w, h, data, prefs = null) {
   const px = new Uint32Array(data.buffer, data.byteOffset, w * h);
-  const auto = autoSettings(w, h, px);
+  const auto = autoSettings(w, h, px, prefs);
   const g = auto.settings.grid;
   const level = processImage(w, h, px, auto.settings).level;
   return { level, scale: { sx: g.px, ox: g.ox, sy: g.py, oy: g.oy }, tolerant: auto.detect.how === 'fit' };

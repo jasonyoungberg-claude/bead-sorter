@@ -68,3 +68,21 @@ describe('trimGaps', () => {
     expect([t.W, t.H, t.x0, t.y0]).toEqual([2, 2, 1, 1]);
   });
 });
+
+describe('margins and carried-over settings', () => {
+  it('crops transparent margins even with background removal off', () => {
+    const img = pixelsFromAscii(['.....', '..r..', '.rkr.', '.....'], PAL);
+    const r = processImage(img.w, img.h, img.px, { grid: PIXELS, bg: { mode: 'off', colors: [], tol: 6 },
+      colors: { merge: 0, max: 0, pick: 'common' } });
+    expect([r.level.w, r.level.h]).toEqual([3, 2]);
+  });
+
+  it('applies another picture\'s choices but detects grid and background per picture', () => {
+    const img = upscale(ART, 3);
+    const a = autoSettings(img.w, img.h, img.px, { bg: { mode: 'edges', tol: 6, colors: [0x123456] },
+      colors: { merge: 3, rare: 0, max: 4, pick: 'mean' } });
+    expect(a.settings.grid.px).toBe(3);
+    expect(a.settings.bg).toEqual({ mode: 'edges', tol: 6, colors: [(250 << 16) | (250 << 8) | 250] });
+    expect(a.settings.colors).toEqual({ merge: 3, rare: 0, max: 4, pick: 'mean' });
+  });
+});
