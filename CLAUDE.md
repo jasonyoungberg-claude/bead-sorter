@@ -56,6 +56,7 @@ src/
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
+    build-cache.js     Downloaded builds on the device: saved.json per folder, PR build cache (reuse, limit), main update record.
     save-files.js      Exported saves: gzip, base64, and writing the file (browser download, Documents/ on Android).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
@@ -157,7 +158,9 @@ at the next `store.init()`). Developer mode lives in sessionStorage (`bs-dev`), 
   fingerprint (`scripts/native-fingerprint.mjs`: tracked `android/` files, `capacitor.config.json`, `@capacitor/*`
   versions) matches the installed APK can be downloaded and run in place, using Capacitor's `WebView.setServerBasePath`.
   PR builds are never persisted, so the app always starts on main and a broken PR build is undone by restarting it;
-  a main update persists once it calls `confirmBuild()` at boot. Keep `initBuilds()` in the boot sequence and
+  a main update persists once it calls `confirmBuild()` at boot. Downloaded PR builds are cached under `pr-cache/builds/` (the newest
+  download of each PR, the 10 most recently used) and reused until the PR's build changes, also offline; main updates
+  live in `builds/` and record that they booted in their own `saved.json` as well as in localStorage. Keep `initBuilds()` in the boot sequence and
   `build.json` in `dist/`.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is

@@ -256,7 +256,8 @@
         <h2>Pull request builds</h2>
         <p class="small">Try a pull request's version of the game. In the app it runs in place, without installing
           anything, until the app restarts; builds that change Android files need their test APK instead. PR builds
-          keep their own saves and never change the real ones.</p>
+          keep their own saves and never change the real ones. Downloaded builds stay on the device (the last 10 used),
+          so opening one again needs no download, even offline, until the PR changes.</p>
         <div id="buildList" class="build-list"></div>
         <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
       </div>

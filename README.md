@@ -160,7 +160,11 @@ starts on the main version, so closing and reopening it also leaves a PR build (
 keeps its own saves, starting with none, so nothing you do in it touches the real ones; Settings → Saves →
 **Copy from main** copies the real saves in. Only PRs that don't change anything native (files in `android/`,
 `capacitor.config.json` or the Capacitor packages) can be run this way; the others are marked "Needs a new APK" and
-need their test APK instead. If an update won't start, close and reopen the app to get the previous build back.
+need their test APK instead. Downloaded PR builds stay on the phone (the 10 used most recently) and are marked
+**Saved**: opening one again skips the download until the PR gets a new build, and without a connection the list shows
+the saved builds so they still open. Builds of closed PRs are deleted the next time the list loads. A downloaded main
+update stays the app's version across restarts and PR builds until a newer update or APK replaces it.
+If an update won't start, close and reopen the app to get the previous build back.
 Installing a new APK always returns to the build inside it.
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
