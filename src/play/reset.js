@@ -1,19 +1,8 @@
-// Start-over button on the play screen: reshuffles the open picture, asking first once the player has made a move.
+// Reset button on the play screen: reset progress on the open picture (asks first once a move was made; see
+// session.js askResetLevel for the confirmation and the Undo).
 import { $ } from '../ui/dom.js';
-import { P } from './state.js';
-import { resetLevel } from './session.js';
-
-const dialog = () => $('resetConfirm');
-export const isResetOpen = () => dialog().classList.contains('show');
-export function closeReset() { dialog().classList.remove('show'); }
+import { askResetLevel } from './session.js';
 
 export function initReset() {
-  $('resetBtn').addEventListener('click', () => {
-    if (!P.game) return;
-    if (!P.game.moves) resetLevel(); // nothing to lose yet
-    else dialog().classList.add('show');
-  });
-  $('resetOk').addEventListener('click', () => { closeReset(); resetLevel(); });
-  $('resetCancel').addEventListener('click', closeReset);
-  dialog().addEventListener('click', (e) => { if (e.target === dialog()) closeReset(); });
+  $('resetBtn').addEventListener('click', (e) => askResetLevel(e.currentTarget));
 }

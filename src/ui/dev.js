@@ -1,9 +1,9 @@
 // Developer menu: hidden until the version line in Settings is tapped 5 times, and always there in PR builds. Lasts
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
-// the performance overlay and the test boards in the library, and the pull request builds list.
+// the performance overlay and the pull request builds list. The Debug folder of test boards shows whenever it's on.
 import { $, toast } from './dom.js';
 import { settings } from './settings.js';
-import { renderLibrary, syncDebugBoards } from './library.js';
+import { syncDebugBoards } from './library.js';
 import { buildsAvailable, openBuilds } from './builds.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 import { P } from '../play/state.js';
@@ -13,9 +13,9 @@ import { kick } from '../play/loop.js';
 import { setPerfOverlay } from '../play/perf.js';
 
 const KEY = 'bs-dev'; // sessionStorage: survives reloads and build switches, not a fresh start of the app or tab
-const DEFAULTS = { unlocked: false, infiniteTray: false, perf: false, testBoards: false, anyHole: false };
+const DEFAULTS = { unlocked: false, infiniteTray: false, perf: false, anyHole: false };
 const TAPS = 5; // taps on the version line that unlock the menu
-const SWITCHES = { devTray: 'infiniteTray', devPerf: 'perf', devBoards: 'testBoards', devAnyHole: 'anyHole' };
+const SWITCHES = { devTray: 'infiniteTray', devPerf: 'perf', devAnyHole: 'anyHole' };
 const inPr = !!STORAGE_SUFFIX; // PR builds (web previews and PR builds in the app) are always in developer mode
 
 let dev = { ...DEFAULTS };
@@ -34,8 +34,8 @@ export function applyDevRules(game) {
   game.rules.anyHole = dev.unlocked && dev.anyHole;
 }
 
-/** Whether the library lists the test boards. */
-export const showTestBoards = () => dev.unlocked && dev.testBoards;
+/** Whether the library lists the test boards (the Debug folder): whenever developer mode is on. */
+export const showTestBoards = () => dev.unlocked;
 
 function apply() {
   $('devRow').classList.toggle('show', dev.unlocked);
@@ -58,7 +58,7 @@ export function initDev() {
     const t = performance.now();
     taps = t - lastTap < 1500 ? taps + 1 : 1; lastTap = t;
     if (taps >= TAPS) {
-      dev.unlocked = true; save(); apply(); renderLibrary();
+      dev.unlocked = true; save(); apply(); syncDebugBoards();
       toast('Developer mode is on until the app closes', 2000);
     } else if (taps >= TAPS - 2) toast(`${TAPS - taps} more ${TAPS - taps === 1 ? 'tap' : 'taps'} for the developer menu`, 1000);
   });
@@ -69,7 +69,6 @@ export function initDev() {
   for (const [id, key] of Object.entries(SWITCHES)) {
     $(id).addEventListener('change', (e) => {
       dev[key] = e.target.checked; save(); apply();
-      if (key === 'testBoards') syncDebugBoards(); // the Debug folder, built from core/test-boards.js
     });
   }
   // Hiding turns every switch off too, so a player who found the menu by accident gets the normal game back.

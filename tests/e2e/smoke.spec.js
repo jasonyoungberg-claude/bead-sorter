@@ -201,7 +201,8 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.click('#devBtn');
   await expect(page.locator('#dev')).toHaveClass(/show/);
   await expect(page.locator('#buildsRow')).toBeVisible(); // on the web, the PR list links to the preview pages
-  for (const id of ['#devBoards', '#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
+  await expect(page.locator('#devBoards')).toHaveCount(0); // the Debug folder simply shows in developer mode
+  for (const id of ['#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
   await page.click('#devClose');
   await page.click('#settingsClose');
 
@@ -211,7 +212,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#levels .card')).toHaveCount(10);
   const checker = page.locator('#levels .card', { hasText: 'Checkerboard' });
   await checker.locator('.more').click();
-  await expect(checker.locator('.menu button')).toHaveText(['Start over']);
+  await expect(checker.locator('.menu button')).toHaveText(['Reset progress']);
   await page.click('#folderMore');
   await expect(page.locator('#folderMenu button')).toHaveText(['Reset progress']);
   await page.click('#folderMore');
@@ -244,6 +245,15 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   const placed = await page.evaluate((h) => { const g = window.__bs.P.game; return [g.beads[h] !== 0, g.beads[h] !== g.target[h]]; }, hole);
   expect(placed).toEqual([true, true]);
 
+  // A Debug board asks inline: the reset button turns into a cancel / confirm pair.
+  await page.click('#resetBtn');
+  await expect(page.locator('#popover')).not.toHaveClass(/show/);
+  await expect(page.locator('#resetBtn')).toBeHidden();
+  await page.click('.inline-confirm .ic-ok');
+  await expect(page.locator('#resetBtn')).toBeVisible();
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
+  await expect(page.locator('#undoText')).toHaveText('Progress reset');
+
   // Hiding the menu turns everything off.
   await page.click('#backBtn');
   await page.click('#settingsBtn');
@@ -254,7 +264,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]); // the Debug folder is gone
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')));
-  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, testBoards: false, anyHole: false });
+  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
 });
 
 test('developer mode lasts for the session only', async ({ page, context }) => {
@@ -278,7 +288,7 @@ async function reloadsAfter(page, action) {
   await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
 }
 
-test('saves: export as text and file, reset progress, import, reset everything', async ({ page }) => {
+test('saves: export as text and file, reset progress, import, delete everything, undo', async ({ page }) => {
   // Play one move on the heart so there is progress to export.
   await openBoard(page, 'Little heart');
   const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => b && !g.isLocked(i)); });
@@ -309,6 +319,12 @@ test('saves: export as text and file, reset progress, import, reset everything',
   await page.click('#saveResetProgress');
   await page.click('#confirmOk');
   await expect.poll(played).toBe(false);
+  await expect(page.locator('#undoText')).toHaveText('Progress reset on every picture');
+  await page.click('#undoLast');
+  await expect.poll(played).toBe(true);
+  await page.click('#saveResetProgress');
+  await page.click('#confirmOk');
+  await expect.poll(played).toBe(false);
 
   // Import the text back: the page reloads with the move restored.
   await page.click('#saveImportText');
@@ -316,12 +332,23 @@ test('saves: export as text and file, reset progress, import, reset everything',
   await reloadsAfter(page, () => page.click('#confirmOk'));
   expect(await played()).toBe(true);
 
-  // Reset everything, then upload the file.
+  // Delete everything: after the reload, Undo puts every save back (another reload).
+  await page.click('#settingsBtn');
+  await page.click('#savesBtn');
+  await expect(page.locator('#saveResetAll')).toHaveText('Delete everything');
+  await page.click('#saveResetAll');
+  await reloadsAfter(page, () => page.click('#confirmOk'));
+  await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
+  expect(await played()).toBe(false);
+  await expect(page.locator('#undoText')).toHaveText('Deleted everything');
+  await reloadsAfter(page, () => page.click('#undoLast'));
+  expect(await played()).toBe(true);
+
+  // Delete everything again, then upload the file.
   await page.click('#settingsBtn');
   await page.click('#savesBtn');
   await page.click('#saveResetAll');
   await reloadsAfter(page, () => page.click('#confirmOk'));
-  await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
   expect(await played()).toBe(false);
   await page.click('#settingsBtn');
   await page.click('#savesBtn');
@@ -338,7 +365,7 @@ test('saves: export as text and file, reset progress, import, reset everything',
   await expect(page.locator('#toast')).toHaveText("That isn't a Bead Sorter save");
 });
 
-test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
+test('reset progress: reshuffles, asks only after a move, undo; untouched boards reshuffle on open', async ({ page }) => {
   const open = async () => {
     await openBoard(page, 'Sunset');
   };
@@ -349,7 +376,7 @@ test('start over: reshuffles, asks only after a move; untouched boards reshuffle
 
   // Untouched: no question, just a new shuffle.
   await page.click('#resetBtn');
-  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  await expect(page.locator('#popover')).not.toHaveClass(/show/);
   const second = await beads();
   expect(second).not.toBe(first);
 
@@ -358,7 +385,7 @@ test('start over: reshuffles, asks only after a move; untouched boards reshuffle
   await open();
   expect(await beads()).not.toBe(second);
 
-  // After a move, the button asks first; Cancel keeps the board.
+  // After a move, the button asks first in a popover; Cancel keeps the board.
   const bead = await page.evaluate(() => {
     const g = window.__bs.P.game;
     for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
@@ -371,20 +398,35 @@ test('start over: reshuffles, asks only after a move; untouched boards reshuffle
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
   const played = await beads();
   await page.click('#resetBtn');
-  await expect(page.locator('#resetConfirm')).toHaveClass(/show/);
-  await page.click('#resetCancel');
-  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  await expect(page.locator('#popover')).toHaveClass(/show/);
+  await expect(page.locator('#popoverOk')).toHaveText('Reset progress');
+  await page.click('#popoverCancel');
+  await expect(page.locator('#popover')).not.toHaveClass(/show/);
   expect(await beads()).toBe(played);
 
-  // A played board survives a reload; Start over throws it away.
+  // Reset progress, then Undo (bottom left, above the tray) brings the game back.
+  await page.click('#resetBtn');
+  await page.click('#popoverOk');
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
+  await expect(page.locator('#undoBar')).toBeVisible();
+  const bar = await page.locator('#undoBar').boundingBox();
+  const trayTop = await page.evaluate(() => window.__bs.P.tray.y);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(trayTop);
+  expect(bar.x).toBeLessThan(40);
+  await page.click('#undoLast');
+  await expect(page.locator('#undoBar')).toBeHidden();
+  await expect.poll(beads).toBe(played);
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
+
+  // A played board survives a reload; Reset progress throws it away.
   await page.click('#backBtn');
   await savedStarted(page, 'Sunset');
   await page.reload();
   await open();
   expect(await beads()).toBe(played);
   await page.click('#resetBtn');
-  await page.click('#resetOk');
-  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  await page.click('#popoverOk');
+  await expect(page.locator('#popover')).not.toHaveClass(/show/);
   expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);
 });
 
@@ -700,7 +742,7 @@ test('folders: started boards sort first; protected starters; move, rename and p
   await expect(page.locator('#folderMenu button')).toHaveText(['Reset progress']);
   const cactus = page.locator('#levels .card', { hasText: 'Cactus' });
   await cactus.locator('.more').click();
-  await expect(cactus.locator('.menu button')).toHaveText(['Start over']);
+  await expect(cactus.locator('.menu button')).toHaveText(['Reset progress']);
   await page.click('#folderBack');
 
   // Single imports go to Uploads; move one to a new folder.
@@ -733,10 +775,10 @@ test('folders: started boards sort first; protected starters; move, rename and p
   await expect(page.locator('#folderName')).toHaveText('Plants');
   await expect(page.locator('#levels .card .name')).toHaveText(['Fern', 'Leaf']);
 
-  // Delete the folder with everything in it.
+  // Delete the folder with everything in it (two pictures: the full popup).
   await page.click('#folderMore');
   await page.click('#folderMenu [data-a=delete]');
-  await page.click('#folderMenu [data-a=delete]');
+  await page.click('#confirmOk');
   await expect(page.locator('#menu')).not.toHaveClass(/in-folder/);
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
@@ -822,14 +864,35 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
   const started = () => page.evaluate(() => window.__bs.metas.filter((m) => m.folder === 'Pets' && m.started).length);
   await expect.poll(started).toBe(1);
 
-  // Reset progress and Delete each take a second tap.
-  const reset = (await menu()).locator('[data-a=reset]');
-  await reset.click();
-  await expect(reset).toHaveText(/Tap again/);
-  await reset.click();
+  // Reset progress and Delete change several saves: they ask in the full popup, and Undo brings everything back.
+  await (await menu()).locator('[data-a=reset]').click();
+  await expect(page.locator('#confirm')).toHaveClass(/show/);
+  await expect(page.locator('#confirmTitle')).toHaveText('Reset progress?');
+  await page.click('#confirmOk');
   await expect.poll(started).toBe(0);
-  const del = (await menu()).locator('[data-a=delete]');
-  await del.click();
-  await del.click();
+  await page.click('#undoLast');
+  await expect.poll(started).toBe(1);
+  await (await menu()).locator('[data-a=delete]').click();
+  await expect(page.locator('#confirmOk')).toHaveText('Delete');
+  await page.click('#confirmOk');
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
+  await expect(page.locator('#undoText')).toHaveText('Deleted “Pets”');
+  await page.click('#undoLast');
+  await expect(page.locator('#levels .fcard .name')).toHaveText(['Pets', STARTERS]);
+  await expect.poll(started).toBe(1);
+
+  // One picture: Delete asks in a popover next to the card.
+  await openFolder(page, 'Pets');
+  const alpha = page.locator('#levels .card', { hasText: 'Alpha' });
+  await alpha.locator('.more').click();
+  await alpha.locator('[data-a=delete]').click();
+  await expect(page.locator('#popover')).toHaveClass(/show/);
+  await expect(page.locator('#popoverText')).toHaveText('Delete “Alpha” and its progress?');
+  await page.click('#popoverOk');
+  await expect(page.locator('#levels .card .name')).toHaveText(['Beta']);
+  await page.click('#undoLast');
+  await expect(page.locator('#levels .card .name')).toHaveCount(2);
+  // The level came back too: it opens.
+  await page.locator('#levels .card', { hasText: 'Alpha' }).click();
+  await expect(page.locator('#levelName')).toHaveText('Alpha');
 });

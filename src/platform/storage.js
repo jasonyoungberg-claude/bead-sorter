@@ -123,6 +123,37 @@ export const store = {
     }
     return n;
   },
+  /** Every save of this build as raw entries ('_undo' left out), for restoreAll(): the Undo after whole-save actions. */
+  async dumpAll() {
+    if (native) {
+      let files = [];
+      try { files = (await Filesystem.readdir({ path: DIR, directory: Directory.Data })).files; } catch { return []; }
+      const out = [];
+      for (const f of files) {
+        if (f.type === 'directory' || f.name.startsWith('_')) continue;
+        const json = f.name.endsWith('.json');
+        const r = await Filesystem.readFile({ path: `${DIR}/${f.name}`, directory: Directory.Data,
+          ...(json ? { encoding: Encoding.UTF8 } : {}) });
+        out.push([f.name, typeof r.data === 'string' ? r.data : toB64(new Uint8Array(await r.data.arrayBuffer())), json]);
+      }
+      return out;
+    }
+    if (useMem) return [...mem.entries()].filter(([k]) => !k.startsWith('_'));
+    const d = await db(), src = d.transaction('kv').objectStore('kv');
+    const [keys, values] = await Promise.all([done(src.getAllKeys()), done(src.getAll())]);
+    return keys.map((k, i) => [k, values[i]]).filter(([k]) => !String(k).startsWith('_'));
+  },
+  /** Write back entries from dumpAll() (after clear()). */
+  async restoreAll(entries) {
+    if (native) {
+      for (const [name, data, json] of entries) {
+        await Filesystem.writeFile({ path: `${DIR}/${name}`, data, directory: Directory.Data, recursive: true,
+          ...(json ? { encoding: Encoding.UTF8 } : {}) });
+      }
+      return;
+    }
+    for (const [k, v] of entries) await idb('readwrite', (s) => s.put(v, k));
+  },
   async getBytes(key) {
     if (native) {
       try {

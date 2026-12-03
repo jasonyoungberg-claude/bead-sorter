@@ -1,10 +1,11 @@
-// Folders on the menu: folder cards, the open folder's bar (Play random, rename, delete) and the folder picker.
+// Folders on the menu: folder cards, the open folder's bar, folder menus (Play random, Rename, Reset progress, Delete)
+// and the folder picker.
 // Folder names and board order are core/folders.js; the board cards themselves are ui/library.js.
 import { $, toast } from './dom.js';
-import { metas, saveMetas, renderLibrary, deleteLevels, resetProgress } from './library.js';
+import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './library.js';
 import { openLevel } from '../play/session.js';
 import {
-  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder,
+  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG,
 } from '../core/folders.js';
 
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1' +
@@ -132,8 +133,6 @@ export async function moveBoard(m) {
 
 const ICON_MORE = '<svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>' +
   '<circle cx="5" cy="12" r="1"/></svg>';
-const ARMED = { reset: 'Tap again to reset every picture', delete: 'Tap again to delete every picture in it' };
-
 /** A folder's menu buttons: Play random (`play`), Rename, Reset progress, Delete; protected folders keep only
  * Play random and Reset progress. */
 function folderMenuHtml(folder, play) {
@@ -142,14 +141,14 @@ function folderMenuHtml(folder, play) {
     '<button data-a="reset">Reset progress</button>' + (own ? '<button data-a="delete" class="danger">Delete</button>' : '');
 }
 
-/** Run a folder menu action; reset and delete ask for a second tap on the same button. */
+/** Run a folder menu action. Reset progress and Delete ask first (ui/confirm.js tiers) and offer Undo. */
 async function folderAction(folder, a, btn, menu) {
   const close = () => menu.classList.remove('open');
   if (a === 'play') { close(); playRandom(folder); return; }
   if (isProtectedFolder(folder) && (a === 'rename' || a === 'delete')) return;
-  if (ARMED[a] && !btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = ARMED[a]; return; }
-  close();
-  const boards = boardsIn(metas, folder), n = boards.length, pics = `${n} ${n === 1 ? 'picture' : 'pictures'}`;
+  const boards = boardsIn(metas, folder), anchor = menu.previousElementSibling, what = `“${folder}”`;
+  const light = a === 'reset' && folder === DEBUG; // Debug boards ask inline, in the menu
+  if (!light) close();
   if (a === 'rename') {
     const v = cleanFolderName(prompt('Folder name', folder));
     if (!v || v === folder) return;
@@ -158,16 +157,13 @@ async function folderAction(folder, a, btn, menu) {
     await saveMetas();
     if (F.open === folder) showFolder(v); else renderLibrary();
   } else if (a === 'reset') {
-    await resetProgress(boards);
-    toast(`Reset ${folder} (${pics})`);
+    if (await resetBoards(boards, btn, { what, anchor, light })) close();
   } else if (a === 'delete') {
-    await deleteLevels(boards);
-    showFolder(null);
-    toast(`Deleted ${folder} (${pics})`);
+    await deleteBoards(boards, btn, { what, anchor });
   }
 }
 
-/** Open a folder menu (closing any other), with its buttons fresh (no armed second tap). */
+/** Open a folder menu (closing any other), with its buttons fresh. */
 function toggleMenu(menu, html) {
   const open = !menu.classList.contains('open');
   document.querySelectorAll('.card .menu.open, .fcard .menu.open, #folderMenu.open').forEach((x) => x.classList.remove('open'));

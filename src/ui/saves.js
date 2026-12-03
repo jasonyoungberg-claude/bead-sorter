@@ -1,6 +1,7 @@
 // Save management (Settings → Saves): export and import (base64 text or a gzipped binary file of the same data),
-// reset all progress, reset everything; in a PR build, copy the real saves in; in developer mode, delete all PR saves.
-// The real game's saves ask in a confirmation popup; a PR build's own saves just ask "tap again" on the button.
+// reset all progress, delete everything; in a PR build, copy the real saves in; in developer mode, delete all PR saves.
+// The real game's saves ask in a confirmation popup (tier 3); PR save data asks inline (tier 1, ui/confirm.js). Every
+// action except deleting all PR saves offers Undo afterwards (ui/undo.js).
 import { $, toast } from './dom.js';
 import { settings, closeSettings, forgetSettings, replaceSettings } from './settings.js';
 import { savedMetas, resetAllProgress } from './library.js';
@@ -9,43 +10,24 @@ import { store } from '../platform/storage.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 import { compress, decompress, toBase64, fromBase64, writeFile } from '../platform/save-files.js';
 import { encodeSave, decodeSave } from '../core/save-file.js';
+import { confirmTier } from './confirm.js';
+import { offerUndo, withUndoAfterReload } from './undo.js';
+import { snapshotBoards, restoreBoards } from './library.js';
 
 const inPr = !!STORAGE_SUFFIX;
 let busy = false;
 
 export const isSavesOpen = () => $('saves').classList.contains('show');
 export const closeSaves = () => $('saves').classList.remove('show');
-export const isConfirmOpen = () => $('confirm').classList.contains('show');
 
 // ---------- confirmation ----------
 
-let answer = null; // resolves the open popup
-function popup(title, text, ok) {
-  $('confirmTitle').textContent = title; $('confirmText').textContent = text; $('confirmOk').textContent = ok;
-  $('confirm').classList.add('show');
-  return new Promise((res) => { answer = res; });
-}
-export function closeConfirm(yes = false) {
-  $('confirm').classList.remove('show');
-  if (answer) { answer(yes); answer = null; }
-}
-
-/** Ask before a destructive action: a popup for the real game's saves, "tap again" on the button for PR saves
- * (`inline` forces the latter). `check()` runs first and can stop it; `text` may be a function. Runs fn once
- * confirmed. */
-function guarded(btn, { title, text, ok, inline = inPr, check = () => true }, fn) {
-  let timer = 0;
-  const label = btn.textContent;
+/** Ask before a destructive action: the full popup for the real game's saves, inline for PR save data (`light`
+ * forces inline). `check()` runs first and can stop it; `text` may be a function. Runs fn once confirmed. */
+function guarded(btn, { title, text, ok, light = inPr, check = () => true }, fn) {
   btn.addEventListener('click', async () => {
     if (busy || !check()) return;
-    if (inline) {
-      if (!timer) {
-        btn.textContent = 'Tap again to confirm'; btn.classList.add('armed');
-        timer = setTimeout(() => { timer = 0; btn.textContent = label; btn.classList.remove('armed'); }, 4000);
-        return;
-      }
-      clearTimeout(timer); timer = 0; btn.textContent = label; btn.classList.remove('armed');
-    } else if (!await popup(title, typeof text === 'function' ? text() : text, ok)) return;
+    if (!await confirmTier(light ? 1 : 3, btn, { title, ok, text: typeof text === 'function' ? text() : text })) return;
     await run(fn);
   });
 }
@@ -93,8 +75,11 @@ function readSave(bytes) {
   }
 }
 
-/** Replace this build's saves and settings with an imported save, then reload. */
+/** Replace this build's saves and settings with an imported save, then reload (Undo is offered after it). */
 async function replaceWith(save) {
+  await withUndoAfterReload('Saves imported', (keepUndo) => importSave(save, keepUndo));
+}
+async function importSave(save, keepUndo) {
   await store.clear();
   for (const m of save.metas) {
     if (save.levels[m.id]) await store.putBytes('L_' + m.id, save.levels[m.id]);
@@ -102,12 +87,13 @@ async function replaceWith(save) {
   }
   await store.putJSON('meta', save.metas);
   replaceSettings(save.settings);
+  await keepUndo();
   location.reload();
 }
 
 const IMPORT_ASK = { title: 'Replace your saves?', ok: 'Replace' };
 const importText = (save) => `Your pictures, progress and settings are replaced by the imported ${save.metas.length} ` +
-  `${save.metas.length === 1 ? 'picture' : 'pictures'}. This can't be undone.`;
+  `${save.metas.length === 1 ? 'picture' : 'pictures'}.`;
 
 function initImport() {
   // Text: decode first, so a bad paste says so before anything asks to replace the saves.
@@ -121,14 +107,16 @@ function initImport() {
     }
   };
   guarded($('saveImportText'), { ...IMPORT_ASK, text: () => importText(pending), check }, () => replaceWith(pending));
-  // File: popup or "tap again" on the Upload button.
+  // File: asks once it has been read (popup, or inline on the Upload button in a PR build).
   $('saveFile').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f || busy) return;
     await run(async () => {
       const save = readSave(new Uint8Array(await f.arrayBuffer()));
-      if (inPr || await popup(IMPORT_ASK.title, importText(save), IMPORT_ASK.ok)) await replaceWith(save);
+      if (await confirmTier(inPr ? 1 : 3, $('saveFile').closest('label'), { ...IMPORT_ASK, text: importText(save) })) {
+        await replaceWith(save);
+      }
     });
   });
 }
@@ -136,20 +124,27 @@ function initImport() {
 // ---------- resets ----------
 
 async function resetProgress() {
+  const snap = await snapshotBoards(savedMetas().map((m) => m.id));
   await resetAllProgress();
-  toast('All progress reset', 1800);
+  offerUndo('Progress reset on every picture', () => restoreBoards(snap));
 }
 
-async function resetEverything() {
-  await store.clear();
-  forgetSettings();
-  location.reload();
+async function deleteEverything() {
+  await withUndoAfterReload('Deleted everything', async (keepUndo) => {
+    await store.clear();
+    forgetSettings();
+    await keepUndo();
+    location.reload();
+  });
 }
 
 async function copyFromMain() {
-  forgetSettings(); // the PR build's settings then start from the real game's again
-  await store.copyFromMain();
-  location.reload();
+  await withUndoAfterReload('Copied the saves from main', async (keepUndo) => {
+    forgetSettings(); // the PR build's settings then start from the real game's again
+    await store.copyFromMain();
+    await keepUndo();
+    location.reload();
+  });
 }
 
 async function deletePrSaves() {
@@ -176,17 +171,13 @@ export function initSaves() {
   $('savesBtn').addEventListener('click', openSaves);
   $('savesClose').addEventListener('click', closeSaves);
   $('saves').addEventListener('click', (e) => { if (e.target.id === 'saves') closeSaves(); });
-  $('confirmCancel').addEventListener('click', () => closeConfirm(false));
-  $('confirmOk').addEventListener('click', () => closeConfirm(true));
-  $('confirm').addEventListener('click', (e) => { if (e.target.id === 'confirm') closeConfirm(false); });
   $('saveCopy').addEventListener('click', () => { if (!busy) run(copyText); });
   $('saveDownload').addEventListener('click', () => { if (!busy) run(download); });
   initImport();
-  guarded($('saveResetProgress'), { title: 'Reset all progress?', ok: 'Reset progress',
-    text: "Every picture goes back to a fresh shuffle. Your pictures and settings stay. This can't be undone." }, resetProgress);
-  guarded($('saveResetAll'), { title: 'Reset everything?', ok: 'Reset everything',
-    text: "Deletes every picture, all progress and your settings, and starts over with the starter pictures. This can't be undone." },
-  resetEverything);
-  guarded($('saveFromMain'), { inline: true }, copyFromMain);
-  guarded($('saveDeletePr'), { inline: true }, deletePrSaves);
+  guarded($('saveResetProgress'), { title: 'Reset progress?', ok: 'Reset progress',
+    text: 'Reset progress on every picture? Each goes back to a fresh shuffle. Your pictures and settings stay.' }, resetProgress);
+  guarded($('saveResetAll'), { title: 'Delete everything?', ok: 'Delete everything',
+    text: 'Delete every picture you added, all progress and your settings? The built-in pictures stay.' }, deleteEverything);
+  guarded($('saveFromMain'), { light: true, ok: 'Copy from main' }, copyFromMain);
+  guarded($('saveDeletePr'), { light: true, ok: 'Delete all PR saves' }, deletePrSaves);
 }

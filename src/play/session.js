@@ -2,7 +2,10 @@
 import { $, toast, showScreen } from '../ui/dom.js';
 import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
 import { showFolder } from '../ui/folders.js';
-import { folderOf, nextBoard } from '../core/folders.js';
+import { folderOf, nextBoard, DEBUG } from '../core/folders.js';
+import { confirmTier } from '../core/confirm-tier.js';
+import { confirmTier as ask } from '../ui/confirm.js';
+import { offerUndo, placeUndo } from '../ui/undo.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
 import { pack, unpack } from '../core/pack.js';
@@ -67,13 +70,38 @@ function startGame(meta, level, st, fit) {
   if (fit) fitView(false);
   updateHud();
   kick();
+  placeUndo();
 }
 
-/** Start the open picture over with a fresh shuffle (the reset button). Keeps the view. */
-export function resetLevel() {
+/** Start the open picture over with a fresh shuffle. Keeps the view unless `fit`. */
+export function resetLevel(fit = false) {
   if (!P.game) return;
-  startGame(P.meta, P.level, newGame(P.level), false);
+  startGame(P.meta, P.level, newGame(P.level), fit);
   saveNow();
+}
+
+/**
+ * Reset progress on the open picture (the reset button, Play again after a win): asks first once a move was made
+ * (inline for Debug boards, else a popover by `btn`), then offers Undo, which brings the game back as it was.
+ */
+export async function askResetLevel(btn, { fit = false } = {}) {
+  const g = P.game, m = P.meta;
+  if (!g) return;
+  if (!g.moves) { resetLevel(fit); return; } // nothing to lose yet
+  const light = !!m.builtin && m.folder === DEBUG;
+  if (!await ask(confirmTier({ light }), btn, { ok: 'Reset progress',
+    text: `Reset progress on “${m.name}”? It goes back to a fresh shuffle.` })) return;
+  if (P.game !== g) return;
+  const snap = { id: m.id, bytes: stateBytes(), fields: { progress: m.progress, done: m.done, started: m.started, played: m.played } };
+  resetLevel(fit);
+  offerUndo('Progress reset', async () => {
+    await store.putBytes('S_' + snap.id, snap.bytes);
+    const meta = metas.find((x) => x.id === snap.id);
+    if (!meta) return;
+    Object.assign(meta, snap.fields);
+    await saveMetas();
+    if (P.game && P.meta && P.meta.id === snap.id) { P.game = null; await openLevel(meta); } else renderLibrary();
+  });
 }
 
 export function goMenu() {
@@ -83,6 +111,7 @@ export function goMenu() {
   cancelAnimationFrame(P.raf); P.raf = 0;
   showScreen('menu');
   renderLibrary();
+  placeUndo();
 }
 
 /** Before the win panel shows: offer Next board when the folder has an unfinished one. */
@@ -94,13 +123,17 @@ export function prepareWinPanel() {
 
 let saveTimer = 0;
 export function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 700); }
+/** The open game as stored in 'S_<id>'. */
+function stateBytes() {
+  const g = P.game, h = g.serializeHistory();
+  return pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed, layout: P.layout },
+    { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
+}
 export function saveNow() {
   clearTimeout(saveTimer);
   const g = P.game;
   if (!g) return;
-  const h = g.serializeHistory();
-  const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed, layout: P.layout },
-    { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
+  const bytes = stateBytes();
   const m = P.meta;
   m.progress = g.correctTotal / g.N; m.done = g.won; m.started = g.moves > 0; m.played = Date.now();
   store.putBytes('S_' + m.id, bytes).then(saveMetas).catch((e) => toast('Save failed: ' + e.message));
@@ -110,11 +143,7 @@ export function initSession() {
   $('backBtn').addEventListener('click', goMenu);
   $('winBack').addEventListener('click', goMenu);
   $('winView').addEventListener('click', () => { $('winPanel').classList.remove('show'); fitView(true); });
-  $('winRestart').addEventListener('click', async () => {
-    const m = P.meta;
-    await store.del('S_' + m.id); m.progress = 0; m.done = false; m.started = false; await saveMetas();
-    P.game = null; openLevel(m);
-  });
+  $('winRestart').addEventListener('click', (e) => askResetLevel(e.currentTarget, { fit: true }));
   $('winNext').addEventListener('click', () => {
     const next = P.meta && nextBoard(metas, P.meta);
     if (!next) return;

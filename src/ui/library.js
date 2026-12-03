@@ -12,6 +12,9 @@ import {
 import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 import { showTestBoards } from './dev.js';
+import { confirmTier } from '../core/confirm-tier.js';
+import { confirmTier as ask } from './confirm.js';
+import { offerUndo } from './undo.js';
 
 /**
  * Library entries, newest first: {id, name, folder, w, h, colors, cells, progress, done, started, created, played?,
@@ -174,6 +177,49 @@ export async function resetAllProgress() {
   await resetProgress(metas);
 }
 
+/**
+ * What Undo needs to put boards back: the library list and the stored game states (and levels, with `levels`) of
+ * `ids`. restoreBoards() writes it all back.
+ */
+export async function snapshotBoards(ids, { levels = false } = {}) {
+  const bytes = [];
+  for (const id of ids) {
+    for (const k of levels ? ['L_' + id, 'S_' + id] : ['S_' + id]) bytes.push([k, await store.getBytes(k)]);
+  }
+  return { metas: metas.map((m) => ({ ...m })), hidden: hiddenSaved.map((h) => ({ ...h })), bytes };
+}
+export async function restoreBoards(snap) {
+  for (const [k, v] of snap.bytes) { if (v) await store.putBytes(k, v); else await store.del(k); }
+  metas = snap.metas; hiddenSaved = snap.hidden;
+  await saveMetas();
+  renderLibrary();
+}
+
+/** Ask (tier by core/confirm-tier.js), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
+export async function resetBoards(list, btn, { what, anchor, light = false } = {}) {
+  const n = list.length;
+  const ok = await ask(confirmTier({ count: n, light }), btn, { anchor, ok: 'Reset progress', title: 'Reset progress?',
+    text: n === 1 ? `Reset progress on “${list[0].name}”? It goes back to a fresh shuffle.`
+      : `Reset progress on ${n} pictures${what ? ` in ${what}` : ''}? Each goes back to a fresh shuffle.` });
+  if (!ok) return false;
+  const snap = await snapshotBoards(list.map((m) => m.id));
+  await resetProgress(list);
+  offerUndo(n === 1 ? 'Progress reset' : `Progress reset on ${n} pictures`, () => restoreBoards(snap));
+  return true;
+}
+export async function deleteBoards(list, btn, { what, anchor } = {}) {
+  const n = list.length;
+  const ok = await ask(confirmTier({ count: n }), btn, { anchor, ok: 'Delete', title: what ? `Delete ${what}?` : 'Delete?',
+    text: n === 1 && !what ? `Delete “${list[0].name}” and its progress?`
+      : `Delete ${what || 'these pictures'}? ${n === 1 ? 'Its picture' : `All ${n} pictures`} and their progress are deleted.` });
+  if (!ok) return false;
+  const snap = await snapshotBoards(list.map((m) => m.id), { levels: true });
+  await deleteLevels(list);
+  renderLibrary();
+  offerUndo(n === 1 && !what ? `Deleted “${list[0].name}”` : `Deleted ${what || n + ' pictures'}`, () => restoreBoards(snap));
+  return true;
+}
+
 /** Start boards over: their saved games are deleted and their progress cleared. */
 export async function resetProgress(list) {
   for (const m of list) {
@@ -212,7 +258,7 @@ export function renderLibrary() {
       <div class="thumb"><img alt="" /></div>
       ${m.done ? '<div class="done">Done</div>' : ''}
       <button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-      <div class="menu"><button data-a="restart">Start over</button>${isProtectedBoard(m) ? '' : '<button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button>'}</div>
+      <div class="menu"><button data-a="restart">Reset progress</button>${isProtectedBoard(m) ? '' : '<button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button>'}</div>
       <div class="info"><div class="name"></div>
         <div class="meta">${m.w}×${m.h} · ${fmtNum(m.cells)} beads · ${m.colors} colors</div>
         <div class="bar"><div style="width:${m.done || isStarted(m) ? Math.round((m.progress || 0) * 100) : 0}%"></div></div></div>`;
@@ -226,15 +272,14 @@ export function renderLibrary() {
     });
     menu.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const a = e.target.dataset.a;
-      if (a !== 'restart' && isProtectedBoard(m)) return; // built-in boards stay as they are
-      if (a === 'delete') {
-        if (e.target.dataset.armed) {
-          await deleteLevels([m]); renderLibrary();
-        } else { e.target.dataset.armed = '1'; e.target.textContent = 'Tap again to delete'; }
-      } else if (a === 'restart') {
-        await resetProgress([m]);
-        toast('Shuffled a fresh board');
+      const btn = e.target.closest('button'), a = btn && btn.dataset.a;
+      if (!a || (a !== 'restart' && isProtectedBoard(m))) return; // built-in boards stay as they are
+      if (a === 'delete' || a === 'restart') {
+        // Debug boards ask inline, in the menu; anything else asks next to the card's menu button.
+        const light = m.builtin && m.folder === DEBUG, anchor = card.querySelector('.more');
+        if (!light) menu.classList.remove('open');
+        if (a === 'delete') await deleteBoards([m], btn, { anchor });
+        else await resetBoards([m], btn, { anchor, light });
       } else if (a === 'rename') {
         const v = prompt('Name', m.name);
         if (v && v.trim()) { m.name = v.trim().slice(0, 60); await saveMetas(); renderLibrary(); }
