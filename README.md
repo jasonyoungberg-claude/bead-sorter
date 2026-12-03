@@ -40,6 +40,10 @@ Requires Node 24+ (Capacitor 9). Before the first `test:e2e` outside CI, run `np
 `src/platform` the browser and device services, `src/render` the WebGL2 renderer, `src/ui` the menu screen and
 `src/play` the play screen. See [CLAUDE.md](CLAUDE.md) for the full module map and contribution conventions.
 
+## Play online
+The latest `main` is at https://jasonyoungberg-claude.github.io/bead-sorter/ and every open pull request has a
+preview at `/pr/<number>/` (all previews: `/pr/`). Previews keep their saves separate from the main version.
+
 ## Android APK
 Needs JDK 21 and the Android SDK (Android Studio installs both).
 ```
@@ -50,3 +54,17 @@ cd android && ./gradlew assembleDebug
 Or open `android/` in Android Studio and press Run. `.github/workflows/android.yml` builds the debug APK on every push to
 `main` (and on PRs that touch Android or dependency files) and attaches it to the workflow run. `ci.yml` runs the
 tests and build on every PR.
+
+## Android releases
+Every push to `main` builds a release APK signed with the project's permanent key and publishes it to
+https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk. The installed app checks
+`apk/version.json` when it starts or resumes and shows an **Update** button when a newer build is out. Android asks
+once to allow installs from Bead Sorter ("Install unknown apps"), then asks to confirm each update.
+
+Signing needs three repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them the workflow builds a debug APK instead, which can't
+update a copy signed with the release key. Losing the key means the app can't be updated anymore, so keep a backup.
+
+The version shown in Settings is `version` from `package.json` plus a build number (the commit count, which is also
+the Android versionCode).
+

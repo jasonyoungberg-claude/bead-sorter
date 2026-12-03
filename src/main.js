@@ -6,6 +6,7 @@ import { store } from './platform/storage.js';
 import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui/settings.js';
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
 import { initImport, importFiles } from './ui/import.js';
+import { initUpdate } from './ui/update.js';
 import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
@@ -33,5 +34,6 @@ if (Capacitor.isNativePlatform()) {
   await store.init();
   await loadLibrary();
   renderLibrary();
+  initUpdate();
   window.__bs = { P, store, importFiles, openLevel, get metas() { return metas; } }; // debug handle, used by e2e tests
 })();
