@@ -1,12 +1,18 @@
 // Level library: the list of saved pictures (metas), level storage, and the menu screen cards.
+// Boards live in folders (meta.folder); the folder cards and the open folder's bar are ui/folders.js.
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast } from './dom.js';
 import { store } from '../platform/storage.js';
 import { pack } from '../core/pack.js';
 import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
+import { UPLOADS, STARTERS, boardsIn, isStarted, migrateFolders } from '../core/folders.js';
+import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 
-/** Library entries, newest first: {id, name, w, h, colors, cells, progress, done, created, played?, thumb} */
+/**
+ * Library entries, newest first: {id, name, folder, w, h, colors, cells, progress, done, started, created, played?, thumb}.
+ * `started`: at least one move was played (an untouched board reshuffles each time it opens).
+ */
 export let metas = [];
 export const saveMetas = () => store.putJSON('meta', metas);
 
@@ -32,13 +38,14 @@ function levelThumb(level) {
   return out.toDataURL('image/png');
 }
 
-export async function addLevel(name, level) {
+/** Save a new board into `folder`. */
+export async function addLevel(name, level, folder = UPLOADS) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   let cells = 0;
   for (let i = 0; i < level.target.length; i++) if (level.target[i]) cells++;
   await store.putBytes('L_' + id, pack({ w: level.w, h: level.h }, { palette: level.palette, target: level.target }));
-  const meta = { id, name, w: level.w, h: level.h, colors: level.palette.length / 3, cells, progress: 0, done: false,
-    created: Date.now(), thumb: levelThumb(level) };
+  const meta = { id, name, folder, w: level.w, h: level.h, colors: level.palette.length / 3, cells, progress: 0, done: false,
+    started: false, created: Date.now(), thumb: levelThumb(level) };
   metas.unshift(meta);
   await saveMetas();
   return meta;
@@ -50,8 +57,17 @@ export async function loadLibrary() {
   if (!metas) {
     metas = [];
     const samples = sampleLevels().reverse();
-    for (const s of samples) await addLevel(s.name, s.level);
-  }
+    for (const s of samples) await addLevel(s.name, s.level, STARTERS);
+  } else if (migrateFolders(metas, sampleLevels().map((s) => s.name))) await saveMetas();
+}
+
+/** Delete boards (metas) with their level and game state. Returns how many were deleted. */
+export async function deleteLevels(list) {
+  const ids = new Set(list.map((m) => m.id));
+  for (const id of ids) { await store.del('L_' + id); await store.del('S_' + id); }
+  metas = metas.filter((m) => !ids.has(m.id));
+  await saveMetas();
+  return ids.size;
 }
 
 function fmtNum(n) { return n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n); }
@@ -59,21 +75,24 @@ function fmtNum(n) { return n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1)
 export function renderLibrary() {
   const el = $('levels');
   el.innerHTML = '';
+  renderFolderBar();
   if (!metas.length) {
     el.innerHTML = '<p class="hint">No pictures yet. Add some pixel art to start.</p>';
     return;
   }
-  for (const m of metas) {
+  const folder = currentFolder();
+  if (folder === null) { renderFolderCards(el); return; }
+  for (const m of boardsIn(metas, folder)) {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
       <div class="thumb"><img alt="" /></div>
       ${m.done ? '<div class="done">Done</div>' : ''}
       <button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-      <div class="menu"><button data-a="restart">Start over</button><button data-a="rename">Rename</button><button data-a="delete" class="danger">Delete</button></div>
+      <div class="menu"><button data-a="restart">Start over</button><button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button></div>
       <div class="info"><div class="name"></div>
         <div class="meta">${m.w}×${m.h} · ${fmtNum(m.cells)} beads · ${m.colors} colors</div>
-        <div class="bar"><div style="width:${Math.round((m.progress || 0) * 100)}%"></div></div></div>`;
+        <div class="bar"><div style="width:${m.done || isStarted(m) ? Math.round((m.progress || 0) * 100) : 0}%"></div></div></div>`;
     card.querySelector('img').src = m.thumb;
     card.querySelector('.name').textContent = m.name;
     const menu = card.querySelector('.menu');
@@ -87,15 +106,17 @@ export function renderLibrary() {
       const a = e.target.dataset.a;
       if (a === 'delete') {
         if (e.target.dataset.armed) {
-          await store.del('L_' + m.id); await store.del('S_' + m.id);
-          metas = metas.filter((x) => x !== m); await saveMetas(); renderLibrary();
+          await deleteLevels([m]); renderLibrary();
         } else { e.target.dataset.armed = '1'; e.target.textContent = 'Tap again to delete'; }
       } else if (a === 'restart') {
-        await store.del('S_' + m.id); m.progress = 0; m.done = false; await saveMetas(); renderLibrary();
+        await store.del('S_' + m.id); m.progress = 0; m.done = false; m.started = false; await saveMetas(); renderLibrary();
         toast('Shuffled a fresh board');
       } else if (a === 'rename') {
         const v = prompt('Name', m.name);
         if (v && v.trim()) { m.name = v.trim().slice(0, 60); await saveMetas(); renderLibrary(); }
+      } else if (a === 'move') {
+        menu.classList.remove('open');
+        moveBoard(m);
       }
     });
     card.addEventListener('click', () => openLevel(m));

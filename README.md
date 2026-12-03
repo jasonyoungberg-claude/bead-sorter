@@ -28,6 +28,14 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
   you haven't touched yet gets a fresh shuffle every time you open it.
 - Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
+## Folders
+- Pictures live in folders. Adding several pictures at once makes a new folder (named after the zip, or the date);
+  adding one picture puts it in Uploads. Either way you can pick another folder before adding.
+- In a folder, pictures you've started come first (highest % first), then untouched ones, then finished ones; ties
+  are alphabetical. A picture's menu can move it to another folder; the folder's menu renames or deletes it.
+- Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
+  opens the first unfinished picture in the folder's order.
+
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
 (Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.

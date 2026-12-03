@@ -43,6 +43,7 @@ src/
     palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
+    folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
@@ -58,7 +59,8 @@ src/
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
-    library.js         Level list (metas), addLevel, loadLibrary, menu cards.
+    library.js         Level list (metas), addLevel, loadLibrary, board cards in the open folder.
+    folders.js         Folder cards, the open folder's bar (Play random, rename, delete), the folder picker.
     import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.

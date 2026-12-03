@@ -4,6 +4,8 @@ import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
 import { imageToLevel } from '../core/import-pipeline.js';
 import { addLevel, renderLibrary } from './library.js';
+import { showFolder, bulkFolderName } from './folders.js';
+import { UPLOADS } from '../core/folders.js';
 import { P } from '../play/state.js';
 import { goMenu } from '../play/session.js';
 import { openImporter } from './import-editor.js';
@@ -31,22 +33,24 @@ export async function importFiles(files, { review = true } = {}) {
 
 /**
  * Add pictures ({name, blob} or {name, error}) with automatic settings, plus `prefs` carried over from the editor
- * (see core autoSettings). Shows progress and a summary. Returns the number added.
+ * (see core autoSettings). One picture goes to Uploads, several to a new folder, unless `folder` is given.
+ * Shows progress and a summary. Returns the number added.
  */
-export async function addPictures(items, prefs = null, { before = 0 } = {}) {
+export async function addPictures(items, prefs = null, { before = 0, folder = null } = {}) {
   let added = 0, last = null;
+  folder = folder || (items.length > 1 ? bulkFolderName(items) : UPLOADS);
   const errors = [];
   for (const it of items) {
     if (it.error) { errors.push(`${it.name}: ${it.error}`); continue; }
     try {
       const { w, h, data } = await decodeBlob(it.blob);
       const res = imageToLevel(w, h, data, prefs);
-      last = { meta: await addLevel(it.name, res.level), res, w, h };
+      last = { meta: await addLevel(it.name, res.level, folder), res, w, h };
       added++;
       if (items.length > 1) { toast(`Added ${before + added} of ${before + items.length}…`, 60000); if (added % 5 === 0) renderLibrary(); }
     } catch (e) { errors.push(`${it.name}: ${e.message || e}`); }
   }
-  renderLibrary();
+  if (added) showFolder(folder); else renderLibrary();
   const total = before + added;
   if (total === 1 && last) {
     const { meta, res, w, h } = last;

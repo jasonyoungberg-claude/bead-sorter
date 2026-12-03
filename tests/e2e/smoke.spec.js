@@ -2,7 +2,31 @@
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
 
-const SAMPLES = ['Little heart', 'Cactus', 'Sunset', 'Ringed planet'];
+const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
+const STARTERS = 'Starter pictures';
+
+/** On the menu, open a folder (from any folder or from all folders). */
+async function openFolder(page, folder) {
+  const here = await page.evaluate(() => document.getElementById('menu').classList.contains('in-folder') &&
+    document.getElementById('folderName').textContent);
+  if (here === folder) return;
+  if (here !== false) await page.click('#folderBack');
+  await page.locator('#levels .fcard', { hasText: folder }).click();
+  await expect(page.locator('#folderName')).toHaveText(folder);
+}
+
+/** Wait until the saved library says the board has been played (its game state is written just before). */
+async function savedStarted(page, name) {
+  await expect.poll(() => page.evaluate(async (name) =>
+    (await window.__bs.store.getJSON('meta')).find((m) => m.name === name).started, name)).toBe(true);
+}
+
+/** On the menu, open a board in a folder. */
+async function openBoard(page, name, folder = STARTERS) {
+  await openFolder(page, folder);
+  await page.locator('#levels .card', { hasText: name }).click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+}
 
 /** Screen position of board cell i, from the live view transform. */
 function cellPoint(page, i) {
@@ -19,7 +43,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.errors = errors;
   await page.goto('/');
-  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .card').length > 0);
+  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
 });
 
 test.afterEach(async ({ page }) => {
@@ -27,6 +51,12 @@ test.afterEach(async ({ page }) => {
 });
 
 test('library shows the starter pictures', async ({ page }) => {
+  await expect(page.locator('#levels .fcard')).toHaveCount(1);
+  await expect(page.locator('#levels .fcard .name')).toHaveText(STARTERS);
+  await expect(page.locator('#levels .fcard .meta')).toHaveText('4 pictures · 0 done');
+  await expect(page.locator('#levels .fcard .fthumbs img')).toHaveCount(4);
+  await openFolder(page, STARTERS);
+  await expect(page.locator('#folderCount')).toHaveText('4 pictures · 0 done');
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
   await expect(page.locator('#levels .card .name')).toHaveText(SAMPLES);
   await expect(page.locator('#updateBar')).toBeHidden(); // self-update is Android-only
@@ -70,22 +100,20 @@ test.describe('graphics settings', () => {
 
     // The board canvas renders at the chosen fraction of the screen's pixel density.
     await page.click('#settingsClose');
-    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
-    await expect(page.locator('#play')).toHaveClass(/active/);
+    await openBoard(page, 'Cactus');
     await expect.poll(() => canvasRatio(page)).toBeCloseTo(1.6, 1);
     await page.click('#backBtn');
     await page.click('#settingsBtn');
     await expect(page.locator('#gfxAdv')).toBeVisible(); // custom values open the advanced panel
     await page.click('#gfxPreset button[data-preset="high"]');
     await page.click('#settingsClose');
-    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
+    await openBoard(page, 'Cactus');
     await expect.poll(() => canvasRatio(page)).toBeCloseTo(2, 1);
   });
 });
 
 test('play: select, move to tray, place in a hole, undo, back to menu', async ({ page }) => {
-  await page.locator('#levels .card', { hasText: 'Little heart' }).click();
-  await expect(page.locator('#play')).toHaveClass(/active/);
+  await openBoard(page, 'Little heart');
   await expect(page.locator('#levelName')).toHaveText('Little heart');
   await expect(page.locator('#progressText')).toHaveText(/%$/);
 
@@ -149,17 +177,17 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   // Back to the menu saves progress; it survives a reload.
   await page.click('#backBtn');
   await expect(page.locator('#menu')).toHaveClass(/active/);
+  await expect(page.locator('#folderName')).toHaveText(STARTERS); // back to the picture's folder
+  await savedStarted(page, 'Little heart');
   await page.reload();
-  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
-  await page.locator('#levels .card', { hasText: 'Little heart' }).click();
-  await expect(page.locator('#play')).toHaveClass(/active/);
+  await expect(page.locator('#levels .fcard')).toHaveCount(1);
+  await openBoard(page, 'Little heart');
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
 test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
   const open = async () => {
-    await page.locator('#levels .card', { hasText: 'Sunset' }).click();
-    await expect(page.locator('#play')).toHaveClass(/active/);
+    await openBoard(page, 'Sunset');
   };
   const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
   await open();
@@ -197,6 +225,7 @@ test('start over: reshuffles, asks only after a move; untouched boards reshuffle
 
   // A played board survives a reload; Start over throws it away.
   await page.click('#backBtn');
+  await savedStarted(page, 'Sunset');
   await page.reload();
   await open();
   expect(await beads()).toBe(played);
@@ -225,11 +254,13 @@ test('import a pasted upscaled image', async ({ page }) => {
   await expect(page.locator('.imp-simple .imp-grid-info')).toHaveText(/clean 3× upscale/);
   await expect(page.locator('#impGridSeg button.on')).toHaveText('Auto');
   await expect(page.locator('#impQueue')).toBeHidden(); // single picture: no bulk controls
+  await expect(page.locator('#impFolderName')).toHaveText('Uploads');
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
   const name = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
   expect(name).toBe('checker 4x4 2');
-  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 1);
+  await expect(page.locator('#folderName')).toHaveText('Uploads'); // one picture: the Uploads folder
+  await expect(page.locator('#levels .card')).toHaveCount(1);
 });
 
 test('import editor: fit a JPEG grid, remove the background, reduce colors', async ({ page }) => {
@@ -327,6 +358,7 @@ test('import editor: bulk import shows every picture with shared settings', asyn
   await expect(page.locator('.imp-tile')).toHaveCount(4);
   await expect(page.locator('#impTitle')).toHaveText('4 pictures');
   await expect(page.locator('#impAdd')).toHaveText('Add 4');
+  await expect(page.locator('#impFolderName')).toHaveText(/^Imported /);
   await expect(page.locator('.imp-tile').first().locator('.t-meta')).toHaveText('8×8 · 3 colors');
 
   // Shared: removing the background applies to all; the busy one gets a warning.
@@ -354,7 +386,8 @@ test('import editor: bulk import shows every picture with shared settings', asyn
   await expect(page.locator('#impAdd')).toHaveText('Add 3');
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 3);
+  await expect(page.locator('#folderName')).toHaveText(/^Imported /); // several pictures: a new folder
+  await expect(page.locator('#levels .card')).toHaveCount(3);
   const names = await page.evaluate(() => window.__bs.metas.slice(0, 3).map((m) => `${m.name} ${m.w}x${m.h} ${m.colors}`));
   expect(names).toEqual(['pic3 4x3 2', 'Second 4x3 2', 'pic1 4x3 2']);
 });
@@ -391,5 +424,163 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   await expect(page.locator('#importer')).toHaveClass(/active/);
   await page.click('#impCancel');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
+  await expect(page.locator('#levels .fcard')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
+});
+
+/** Make PNG files in the page: each picture is rows of color letters. */
+async function pictures(page, list) {
+  return page.evaluateHandle(async (list) => {
+    const pal = { r: '#e53935', b: '#1e88e5', y: '#fdd835', g: '#43a047' };
+    const files = [];
+    for (const { name, rows } of list) {
+      const cv = document.createElement('canvas');
+      cv.width = rows[0].length; cv.height = rows.length;
+      const ctx = cv.getContext('2d');
+      rows.forEach((row, y) => [...row].forEach((ch, x) => { ctx.fillStyle = pal[ch]; ctx.fillRect(x, y, 1, 1); }));
+      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], name + '.png', { type: 'image/png' }));
+    }
+    return files;
+  }, list);
+}
+
+/** Win the open (tiny) board by tapping beads, holes and the tray like a player. */
+async function solve(page) {
+  await page.waitForFunction(() => window.__bs.P.game && document.getElementById('play').classList.contains('active'));
+  for (let step = 0; step < 60; step++) {
+    const tap = await page.evaluate(() => {
+      const { P } = window.__bs, g = P.game, v = P.view, t = P.tray;
+      const cell = (i) => ({ x: v.tx + ((i % g.w) + 0.5) * v.scale, y: v.ty + (Math.floor(i / g.w) + 0.5) * v.scale });
+      if (g.won) return null;
+      const empty = [];
+      for (let i = 0; i < g.beads.length; i++) if (g.target[i] && !g.beads[i]) empty.push(i);
+      if (g.trayCount) {
+        const c = g.tray.findIndex((k, c) => c > 0 && k > 0), hole = empty.find((i) => g.target[i] === c);
+        if (hole !== undefined) return [{ x: t.ox + t.s / 2, y: t.oy + t.s / 2 }, cell(hole)];
+      }
+      for (const h of empty) {
+        for (let b = 0; b < g.beads.length; b++) {
+          if (g.beads[b] === g.target[h] && g.beads[b] !== g.target[b] && !g.isLocked(b)) return [cell(b), cell(h)];
+        }
+      }
+      for (let b = 0; b < g.beads.length; b++) {
+        if (g.beads[b] && g.beads[b] !== g.target[b] && !g.isLocked(b)) return [cell(b), { x: 200, y: t.y + t.h / 2 }];
+      }
+      return [];
+    });
+    if (!tap) return;
+    for (const p of tap) await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(50);
+  }
+  throw new Error('could not solve the board');
+}
+
+test('folders: bulk import into a new folder, win, next board, play random', async ({ page }) => {
+  const files = await pictures(page, [{ name: 'Beta', rows: ['rb', 'br'] }, { name: 'Alpha', rows: ['yg', 'gy'] }]);
+  await page.evaluate((files) => window.__bs.importFiles(files), files);
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('#impFolderName')).toHaveText(/^Imported /);
+
+  // Choose the folder: the picker lists existing folders and takes a new name.
+  await page.click('#impFolder');
+  await expect(page.locator('#folderPick')).toHaveClass(/show/);
+  await expect(page.locator('#folderPickList .folder-opt')).toHaveText([/Starter pictures/]);
+  await page.fill('#folderPickName', 'Tiny');
+  await page.click('#folderPickNew');
+  await expect(page.locator('#impFolderName')).toHaveText('Tiny');
+  await page.click('#impAdd');
+  await expect(page.locator('#folderName')).toHaveText('Tiny');
+  await expect(page.locator('#levels .card .name')).toHaveText(['Alpha', 'Beta']);
+
+  // Win Alpha: Next board goes to Beta, the only unfinished one.
+  await page.locator('#levels .card', { hasText: 'Alpha' }).click();
+  await solve(page);
+  await expect(page.locator('#winPanel')).toHaveClass(/show/, { timeout: 8000 });
+  await expect(page.locator('#winNext')).toBeVisible();
+  await page.click('#winNext');
+  await expect(page.locator('#levelName')).toHaveText('Beta');
+  await expect(page.locator('#winPanel')).not.toHaveClass(/show/);
+
+  // Win Beta too: nothing unfinished is left, so no Next board.
+  await solve(page);
+  await expect(page.locator('#winPanel')).toHaveClass(/show/, { timeout: 8000 });
+  await expect(page.locator('#winNext')).toBeHidden();
+  await page.click('#winBack');
+  await expect(page.locator('#folderName')).toHaveText('Tiny');
+  await expect(page.locator('#folderCount')).toHaveText('2 pictures · 2 done');
+
+  // All folders: the newest first; Play random opens an unfinished starter picture.
+  await page.click('#folderBack');
+  await expect(page.locator('#levels .fcard .name')).toHaveText(['Tiny', STARTERS]);
+  await expect(page.locator('#levels .fcard').first().locator('.meta')).toHaveText('2 pictures · 2 done');
+  await page.locator('#levels .fcard', { hasText: STARTERS }).locator('.fplay').click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  expect(SAMPLES).toContain(await page.locator('#levelName').textContent());
+  await page.click('#backBtn');
+  await expect(page.locator('#folderName')).toHaveText(STARTERS);
+  await page.click('#folderPlay');
+  await expect(page.locator('#play')).toHaveClass(/active/);
+});
+
+test('folders: started boards sort first; move, rename and pick a folder for one picture', async ({ page }) => {
+  // A move on Sunset puts it ahead of the untouched pictures.
+  await openBoard(page, 'Sunset');
+  const bead = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
+  await page.click('#backBtn');
+  await expect(page.locator('#levels .card .name')).toHaveText(['Sunset', 'Cactus', 'Little heart', 'Ringed planet']);
+
+  // Move Cactus to a new folder.
+  const cactus = page.locator('#levels .card', { hasText: 'Cactus' });
+  await cactus.locator('.more').click();
+  await cactus.locator('[data-a=move]').click();
+  await page.fill('#folderPickName', 'Favorites');
+  await page.click('#folderPickNew');
+  await expect(page.locator('#levels .card')).toHaveCount(3);
+
+  // Rename it.
+  await openFolder(page, 'Favorites');
+  page.once('dialog', (d) => d.accept('Plants'));
+  await page.click('#folderMore');
+  await page.click('#folderMenu [data-a=rename]');
+  await expect(page.locator('#folderName')).toHaveText('Plants');
+
+  // A single import can go to that folder instead of Uploads.
+  const files = await pictures(page, [{ name: 'Leaf', rows: ['gg', 'gy'] }]);
+  await page.evaluate((files) => window.__bs.importFiles(files), files);
+  await expect(page.locator('#impFolderName')).toHaveText('Uploads');
+  await page.click('#impFolder');
+  await page.locator('#folderPickList .folder-opt', { hasText: 'Plants' }).click();
+  await expect(page.locator('#impFolderName')).toHaveText('Plants');
+  await page.click('#impAdd');
+  await expect(page.locator('#folderName')).toHaveText('Plants');
+  await expect(page.locator('#levels .card .name')).toHaveText(['Cactus', 'Leaf']);
+
+  // Delete the folder with everything in it.
+  await page.click('#folderMore');
+  await page.click('#folderMenu [data-a=delete]');
+  await page.click('#folderMenu [data-a=delete]');
+  await expect(page.locator('#menu')).not.toHaveClass(/in-folder/);
+  await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
+  expect(await page.evaluate(() => window.__bs.metas.length)).toBe(3);
+});
+
+test('folders: saves from before folders keep their pictures', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { store, metas } = window.__bs;
+    const old = metas.map(({ folder, started, ...m }) => m);
+    old[0].name = 'My own art';
+    await store.putJSON('meta', old);
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
+  await expect(page.locator('#levels .fcard .name')).toHaveText(['Uploads', STARTERS]); // the renamed picture is the newest
+  const folders = await page.evaluate(() => window.__bs.metas.map((m) => m.folder));
+  expect(folders.filter((f) => f === 'Uploads')).toHaveLength(1);
 });

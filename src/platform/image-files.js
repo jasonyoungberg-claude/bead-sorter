@@ -8,7 +8,7 @@ const MIME = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'imag
 
 function baseName(p) { return (p.split('/').pop() || '').replace(/\.[^.]+$/, '') || 'Untitled'; }
 
-/** Turn a FileList / array of Files (images or zips) into [{name, blob}] */
+/** Turn a FileList / array of Files (images or zips) into [{name, blob, zip?}]; `zip` names the zip it came from. */
 export async function expandFiles(files) {
   const out = [];
   for (const f of files) {
@@ -25,7 +25,7 @@ export async function expandFiles(files) {
       const paths = Object.keys(entries).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       for (const p of paths) {
         const ext = p.split('.').pop().toLowerCase();
-        out.push({ name: baseName(p), blob: new Blob([entries[p]], { type: MIME[ext] || '' }) });
+        out.push({ name: baseName(p), blob: new Blob([entries[p]], { type: MIME[ext] || '' }), zip: baseName(name) });
       }
     } else if ((f.type || '').startsWith('image/') || IMG_EXT.test(name)) {
       out.push({ name: baseName(name), blob: f });

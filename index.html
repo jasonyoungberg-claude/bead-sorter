@@ -38,6 +38,23 @@
         <button class="btn" id="buildBarBtn">Switch</button>
       </div>
       <p class="hint">Drop pixel art here, paste it, or add images and zip files. Every pixel becomes a bead.</p>
+      <!-- Open folder (ui/folders.js) -->
+      <div id="folderBar" class="folder-bar">
+        <button class="btn icon ghost" id="folderBack" title="All folders">
+          <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="folder-title"><h2 id="folderName"></h2><div id="folderCount" class="small"></div></div>
+        <button class="btn primary" id="folderPlay" title="Play a random picture, an unfinished one if there is one">
+          <svg viewBox="0 0 24 24" data-lucide="shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>
+          <span>Play random</span>
+        </button>
+        <div class="folder-more">
+          <button class="btn icon ghost" id="folderMore" title="Folder options">
+            <svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+          <div class="menu" id="folderMenu"><button data-a="rename">Rename folder</button><button data-a="delete" class="danger">Delete folder</button></div>
+        </div>
+      </div>
       <div id="levels" class="levels"></div>
       <div id="dropOverlay"><div>Drop images or zips</div></div>
     </section>
@@ -79,7 +96,10 @@
           <div class="win-actions">
             <button class="btn" id="winView">Admire</button>
             <button class="btn" id="winRestart">Play again</button>
-            <button class="btn primary" id="winBack">Levels</button>
+            <button class="btn" id="winBack">Levels</button>
+            <button class="btn primary" id="winNext">Next board
+              <svg viewBox="0 0 24 24" data-lucide="skip-forward"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -96,6 +116,10 @@
         </button>
         <input id="impName" class="imp-name" maxlength="60" aria-label="Picture name" />
         <div id="impTitle" class="imp-title"></div>
+        <button class="btn imp-folder" id="impFolder" title="Folder the pictures go into">
+          <svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <span id="impFolderName"></span>
+        </button>
         <button class="btn primary" id="impAdd">Add</button>
       </header>
       <div class="imp-queue" id="impQueue">
@@ -202,6 +226,17 @@
         <p class="small">The beads get a fresh shuffle and your progress on this picture is lost.</p>
         <div class="modal-actions"><button class="btn" id="resetCancel">Cancel</button>
           <button class="btn primary" id="resetOk">Start over</button></div>
+      </div>
+    </div>
+
+    <!-- Folder picker (ui/folders.js) -->
+    <div id="folderPick" class="modal">
+      <div class="modal-card">
+        <h2 id="folderPickTitle">Choose a folder</h2>
+        <div id="folderPickList" class="folder-pick-list"></div>
+        <div class="folder-new"><input id="folderPickName" maxlength="40" placeholder="New folder" aria-label="New folder name" />
+          <button class="btn" id="folderPickNew">Create</button></div>
+        <div class="modal-actions"><button class="btn" id="folderPickCancel">Cancel</button></div>
       </div>
     </div>
 

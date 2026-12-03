@@ -5,6 +5,7 @@ import { App as CapApp } from '@capacitor/app';
 import { store } from './platform/storage.js';
 import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui/settings.js';
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
+import { initFolders, isFolderOpen, closeFolder, isPickerOpen, closePicker } from './ui/folders.js';
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
@@ -17,6 +18,7 @@ import { initInput } from './play/input.js';
 import { initReset, isResetOpen, closeReset } from './play/reset.js';
 
 initLibrary();
+initFolders();
 initImport();
 initImportEditor();
 initSettings();
@@ -29,11 +31,13 @@ initReset();
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
-    if (isBuildsOpen()) closeBuilds();
+    if (isPickerOpen()) closePicker();
+    else if (isBuildsOpen()) closeBuilds();
     else if (isSettingsOpen()) closeSettings();
     else if (isImporterOpen()) closeImporter();
     else if (isResetOpen()) closeReset();
     else if (P.game) goMenu();
+    else if (isFolderOpen()) closeFolder();
     else CapApp.exitApp();
   });
   CapApp.addListener('pause', saveNow);

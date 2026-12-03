@@ -1,7 +1,8 @@
 // Bulk import view: every picture as a tile, processed with shared settings; pictures that look different are
 // flagged and can be tuned on their own in the editor. The shared-settings rules are core/import-bulk.js.
 import { $, toast } from './dom.js';
-import { addLevel, renderLibrary } from './library.js';
+import { addLevel } from './library.js';
+import { showFolder } from './folders.js';
 import { decodeBlob } from '../platform/image-files.js';
 import { autoSettings, processImage } from '../core/import-pipeline.js';
 import { sharedDefaults, applyShared, bulkWarnings } from '../core/import-bulk.js';
@@ -145,8 +146,8 @@ export function drawTile(i) {
   it.el.querySelector('input').checked = it.include;
 }
 
-/** Add every included picture with its settings, then leave the editor. */
-export async function addAll() {
+/** Add every included picture with its settings into `folder`, then leave the editor and open that folder. */
+export async function addAll(folder) {
   if (B.adding) return;
   B.adding = true;
   const list = B.items.filter((it) => it.include);
@@ -155,13 +156,13 @@ export async function addAll() {
     for (const it of list) {
       if (!it.level && !it.err) process(it);
       if (!it.level) continue;
-      await addLevel(it.name, it.level);
+      await addLevel(it.name, it.level, folder);
       added++;
       toast(`Added ${added} of ${list.length}…`, 60000);
     }
   } catch (e) { toast('Could not save: ' + (e.message || e), 4000); }
   B.adding = false;
   closeImporter(true);
-  renderLibrary();
-  toast(added === 1 ? 'Added 1 picture' : `Added ${added} pictures`, 3000);
+  showFolder(added ? folder : null);
+  toast((added === 1 ? 'Added 1 picture' : `Added ${added} pictures`) + (added ? ` to ${folder}` : ''), 3000);
 }
