@@ -30,12 +30,14 @@ test('library shows the starter pictures', async ({ page }) => {
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
   await expect(page.locator('#levels .card .name')).toHaveText(SAMPLES);
   await expect(page.locator('#updateBar')).toBeHidden(); // self-update is Android-only
+  await expect(page.locator('#buildBar')).toBeHidden(); // so is the PR build switcher
 });
 
 test('settings modal opens, toggles and closes', async ({ page }) => {
   await page.click('#settingsBtn');
   await expect(page.locator('#settings')).toHaveClass(/show/);
   await expect(page.locator('#versionInfo')).toHaveText(/^Version \d+\.\d+\.\d+ · build \d+ · \w+$/);
+  await expect(page.locator('#buildsRow')).toBeHidden();
   await page.locator('#optSound').uncheck();
   await page.click('#settingsClose');
   await expect(page.locator('#settings')).not.toHaveClass(/show/);
