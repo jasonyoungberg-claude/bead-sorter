@@ -15,8 +15,17 @@ const previews = existsSync(prDir) ? readdirSync(prDir).filter((d) => /^\d+$/.te
 let apk = null;
 try { apk = JSON.parse(readFileSync(join(site, 'apk', 'version.json'), 'utf8')); } catch {}
 
-const rows = previews.map((p) => `<li><a href="${p.number}/">PR #${p.number}</a> ${esc(p.title || '')}
-  <small>${esc(p.branch || '')} · ${esc((p.sha || '').slice(0, 7))} · ${esc(p.updated || '')}</small></li>`).join('\n');
+// PRs that rebuild the APK also publish a test APK at pr/<n>/apk/ (see android.yml).
+const testApk = (n) => {
+  try { return JSON.parse(readFileSync(join(prDir, String(n), 'apk', 'version.json'), 'utf8')); } catch { return null; }
+};
+
+const rows = previews.map((p) => {
+  const t = testApk(p.number);
+  return `<li><a href="${p.number}/">PR #${p.number}</a> ${esc(p.title || '')}
+  ${t ? `· <a href="${p.number}/apk/${esc(t.apk)}">Test APK</a> (build ${esc(t.build)})` : ''}
+  <small>${esc(p.branch || '')} · ${esc((p.sha || '').slice(0, 7))} · ${esc(p.updated || '')}</small></li>`;
+}).join('\n');
 
 mkdirSync(prDir, { recursive: true });
 writeFileSync(join(prDir, 'index.html'), `<!doctype html>

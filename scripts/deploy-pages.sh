@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish into the gh-pages branch that GitHub Pages serves. Used by the Pages and Android APK workflows.
 #
-#   deploy-pages.sh <src-dir> <dest>   copy src-dir to <dest> ("." = site root, which keeps pr/ and apk/)
+#   deploy-pages.sh <src-dir> <dest>   copy src-dir to <dest> ("." = site root, which keeps pr/ and apk/;
+#                                      any other <dest> keeps its own apk/, e.g. pr/12/apk from the APK workflow)
 #   deploy-pages.sh --remove <dest>    delete <dest>, e.g. pr/12 when a PR closes
 #
 # gh-pages is kept as a single commit (force-pushed with a lease) so APKs and previews don't pile up in history.
@@ -32,8 +33,8 @@ for attempt in 1 2 3 4 5; do
     find . -mindepth 1 -maxdepth 1 ! -name .git ! -name pr ! -name apk -exec rm -rf {} +
     cp -a "$SRC"/. ./
   else
-    rm -rf "./$DEST"
     mkdir -p "$DEST"
+    find "./$DEST" -mindepth 1 -maxdepth 1 ! -name apk -exec rm -rf {} +
     cp -a "$SRC"/. "$DEST"/
   fi
   touch .nojekyll

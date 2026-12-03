@@ -3,6 +3,19 @@
 A relaxing sorting game: import pixel art, and every pixel becomes a bead hole. Beads start in the wrong holes;
 sort them back by color to reveal the picture.
 
+**▶ [Play in your browser](https://jasonyoungberg-claude.github.io/bead-sorter/)** ·
+**📱 [Install on Android](https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk)** ·
+[Test builds of open pull requests](https://jasonyoungberg-claude.github.io/bead-sorter/pr/)
+
+On Android, open the downloaded APK and allow installs from your browser when asked. The installed app checks for
+new versions on its own and offers an **Update** button.
+
+Every open pull request has a browser preview at `/pr/<number>/`. A preview starts with a copy of your saves from the
+main version and then keeps its own (Settings → PR saves → **Copy again** to start over). The installed Android app
+can run most of them too ([Testing pull requests in the app](#testing-pull-requests-in-the-app)). Pull requests that
+change the Android app instead get a test APK, linked in a comment on the PR, that installs next to the real game as
+"Bead Sorter (test)" with a purple icon.
+
 ## Rules
 - Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count). Long-press to pick up just one.
 - Tap an empty hole of that color: the selected beads fill that hole and the touching empty holes of the same color.
@@ -40,11 +53,6 @@ Requires Node 24+ (Capacitor 9). Before the first `test:e2e` outside CI, run `np
 `src/platform` the browser and device services, `src/render` the WebGL2 renderer, `src/ui` the menu screen and
 `src/play` the play screen. See [CLAUDE.md](CLAUDE.md) for the full module map and contribution conventions.
 
-## Play online
-The latest `main` is at https://jasonyoungberg-claude.github.io/bead-sorter/ and every open pull request has a
-preview at `/pr/<number>/` (all previews: `/pr/`). A preview starts with a copy of your saves from the main version
-and then keeps its own (Settings → PR saves → **Copy again** to start over).
-
 ## Android APK
 Needs JDK 21 and the Android SDK (Android Studio installs both).
 ```
@@ -52,9 +60,9 @@ npm run android            # build web + copy into android/
 cd android && ./gradlew assembleDebug
 # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
-Or open `android/` in Android Studio and press Run. `.github/workflows/android.yml` builds the debug APK on every push to
-`main` (and on PRs that touch Android or dependency files) and attaches it to the workflow run. `ci.yml` runs the
-tests and build on every PR.
+Or open `android/` in Android Studio and press Run. Debug builds are the test app ("Bead Sorter (test)", purple icon,
+app ID `com.beadsorter.app.test`). `.github/workflows/android.yml` builds the APK on every push to `main` and on PRs
+that touch Android or dependency files; `ci.yml` runs the tests and build on every PR.
 
 ## Android releases
 Every push to `main` builds a release APK signed with the project's permanent key and publishes it to
@@ -73,9 +81,10 @@ returns to the installed version.
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and
-`ANDROID_KEY_ALIAS`. Only `main` builds can read them. PRs that touch Android files build a debug APK (download it from the
-workflow run) that installs as a separate "Bead Sorter (test)" app with its own saves and no self-update; each one is
-signed with a throwaway key, so uninstall the previous test app before installing a newer one. Losing the key means the app can't be updated anymore, so keep a backup.
+`ANDROID_KEY_ALIAS`. Only `main` builds can read them. PRs that touch Android files build a debug APK, published at
+`/pr/<number>/apk/bead-sorter-test.apk` and linked in a comment on the PR, that installs as a separate
+"Bead Sorter (test)" app with its own saves and no self-update; each one is signed with a throwaway key, so uninstall
+the previous test app before installing a newer one. Losing the key means the app can't be updated anymore, so keep a backup.
 
 Creating the key (needs `keytool`, which comes with any JDK, including the one inside Android Studio):
 ```
