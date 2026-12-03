@@ -21,7 +21,6 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.0.0",
     "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/haptics": "^9.0.0",
     "fflate": "^0.8.3"
   },
   "devDependencies": {

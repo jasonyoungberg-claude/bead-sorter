@@ -1,0 +1,218 @@
+// Bead flights. Each committed move becomes a stream that launches its beads one at a time, in the selection's flight
+// order, from their lifted spots (or tray slots) into their holes (or tray slots). A move made from the same selection
+// while its stream is still launching joins that stream, and the beads alternate between the destinations.
+// Also tracks tray beads still waiting to leave (outgoing) next to P.pending (tray beads still arriving).
+import { P, renderer, now } from './state.js';
+import { slotOf, slotPos, refreshTray } from './tray.js';
+import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.js';
+import { setArrival } from './loop.js';
+import { sfx } from '../platform/audio.js';
+import { haptic } from '../platform/haptics.js';
+
+const TOTAL = 1.6;       // a whole stream launches within about this long...
+const GAP = 0.05;        // ...with at most this between two beads
+const MAX_SPRITES = 2500; // longer streams only draw some of their flights; the rest land instantly
+
+let game = null, streams = [], outgoing = null, settle = [], nextId = 1;
+function ensure() {
+  if (game === P.game) return;
+  game = P.game; streams = []; settle = [];
+  outgoing = new Uint32Array(game ? game.n + 1 : 1);
+}
+
+/** Tray beads of color c that a move has taken but that haven't taken off yet (still drawn in the tray). */
+export function outgoingCount(c) { ensure(); return outgoing[c] || 0; }
+/** A fresh id for a new selection; moves from selections with the same id share a stream. */
+export function newSelId() { return nextId++; }
+
+const flightDur = (dist) => 0.17 + 0.11 * Math.min(1, dist / 500);
+const cellScreen = (i, lift = 0) => {
+  const w = P.game.w, v = P.view, x = i % w, y = (i - x) / w;
+  return { x: v.tx + (x + 0.5) * v.scale, y: v.ty + (y + 0.5 - LIFT * lift) * v.scale };
+};
+
+/** Start presenting a committed move. res: { rec, from, to } from Game; sel: the selection it came from (or null). */
+export function startMove(res, sel) {
+  ensure();
+  const c = res.rec.c, k = res.rec.k, from = res.from, to = res.to, t = now();
+  // Finish everything first when the screen is behind the game for this move: a destination still holds a bead
+  // waiting to leave, or a source bead hasn't arrived yet (e.g. moving beads an undo is still putting back).
+  if (clash(from, to, c, k, t)) flushAll();
+  const dest = to ? { kind: 'b', cells: to, next: 0, left: k } : { kind: 't', left: k };
+  if (!to) P.pending[c] += k;
+  let n = k;
+  if (from) holdCells(from);
+  else {
+    // Tray beads: take ones sitting in the tray first; beads still on their way there change course instead.
+    // (the game's tray count before this move = beads sitting there + beads still on their way)
+    const before = P.game.tray[c] + k, sitting = Math.max(0, before - P.pending[c]);
+    n = Math.min(k, sitting);
+    if (n < k) redirect(c, k - n, to.subarray(n), t);
+    outgoing[c] += n;
+    refreshTray();
+    if (n < k) dest.cells = to.subarray(0, n), dest.left = n;
+  }
+  if (!n) return;
+  const id = sel && sel.id;
+  const joined = from && id && streams.find((s) => s.id === id && s.c === c && s.cells && s.next < s.n);
+  if (joined) {
+    // Same selection, still launching: append the new beads and alternate destinations from here on.
+    joined.cells = concat(joined.cells, from, joined.n);
+    joined.n += k;
+    joined.dests.push(dest);
+    joined.gap = Math.min(GAP, TOTAL / (joined.n - joined.next));
+    return;
+  }
+  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, gap: Math.min(GAP, TOTAL / n),
+    sparse: Math.max(1, Math.ceil(n / MAX_SPRITES)) });
+}
+
+function clash(from, to, c, k, t) {
+  const r = renderer;
+  if (to) for (let n = 0; n < k; n++) if (r.flags[to[n]] === WAITING) return true;
+  if (from) for (let n = 0; n < k; n++) {
+    const i = from[n];
+    if ((r.cells[i * 4 + 2] | (r.cells[i * 4 + 3] << 8)) !== c || r.anim[i] > t) return true;
+  }
+  return false;
+}
+
+function concat(a, b, len) { const out = new Int32Array(len + b.length); out.set(a.subarray(0, len)); out.set(b, len); return out; }
+
+/** Send r beads of color c that are headed for the tray to board cells instead (a tray move took them). */
+function redirect(c, r, cells, t) {
+  let k = 0;
+  // In the air: turn around from where they are now, newest first.
+  const air = P.flights.filter((f) => f.c === c && f.dst.kind === 't').sort((a, b) => b.t0 - a.t0);
+  for (const f of air) {
+    if (k >= r) break;
+    const p = flightPos(f, t), i = cells[k++], d = cellScreen(i);
+    Object.assign(f, { src: { kind: 'p', x: p.x, y: p.y, r: p.r }, dst: { kind: 'b', i }, t0: t, dur: flightDur(Math.hypot(d.x - p.x, d.y - p.y)) });
+    renderer.setBead(i, c); setArrival(i, t + f.dur);
+    P.pending[c]--;
+  }
+  // Not launched yet: those stream slots now go straight to the board.
+  for (const s of streams) {
+    if (k >= r) break;
+    if (s.c !== c) continue;
+    for (const d of s.dests) {
+      if (d.kind !== 't' || !d.left || k >= r) continue;
+      const m = Math.min(d.left, r - k);
+      d.left -= m; P.pending[c] -= m;
+      s.dests.push({ kind: 'b', cells: cells.subarray(k, k + m), next: 0, left: m });
+      k += m;
+    }
+  }
+}
+
+/** Is anything of color c still waiting to launch or in the air? */
+function busy(c) {
+  return streams.some((s) => s.c === c && s.next < s.n) || P.flights.some((f) => f.c === c);
+}
+/** Run fn once every bead of color c has landed (for the color-complete and win effects). */
+export function onSettled(c, fn) { ensure(); settle.push({ c, fn }); }
+
+/** Land everything at once, without animation (before undo/redo, so the board matches the game again). */
+export function flushAll() {
+  ensure();
+  const t = now();
+  for (const s of streams) while (s.next < s.n) launch(s, t, true);
+  streams = [];
+  for (const f of P.flights) land(f, t, true);
+  P.flights = [];
+  refreshTray();
+}
+
+function launch(s, t0, instant = false) {
+  const c = s.c, k = s.next++;
+  // source
+  let src;
+  if (s.cells) {
+    const i = s.cells[k];
+    const h = height(i, t0);
+    if (renderer.flags[i] === WAITING || renderer.flags[i] === LIFTED) renderer.setFlag(i, 0);
+    renderer.setBead(i, 0);
+    src = { kind: 'b', i, h };
+  } else {
+    const list = P.trayList, p = slotPos(slotOf(list, c, 0));
+    src = { kind: 'p', x: p.x, y: p.y, r: P.tray.s / 2 };
+    outgoing[c]--;
+    refreshTray();
+  }
+  // destination: round-robin over this stream's destinations that still have room
+  let d = null;
+  for (let tries = 0; tries < s.dests.length && !d; tries++) {
+    const cand = s.dests[s.rr++ % s.dests.length];
+    if (cand.left > 0) d = cand;
+  }
+  if (!d) return; // can't happen: sources and destination slots match
+  d.left--;
+  const dst = d.kind === 'b' ? { kind: 'b', i: d.cells[d.next++] } : { kind: 't' };
+  const sp = srcPos(src), dp = dst.kind === 'b' ? cellScreen(dst.i) : trayTarget(c, 0);
+  const f = { c, src, dst, t0, dur: flightDur(Math.hypot(dp.x - sp.x, dp.y - sp.y)) };
+  if (dst.kind === 'b') { renderer.setBead(dst.i, c); setArrival(dst.i, instant ? 0 : t0 + f.dur); }
+  if (instant || k % s.sparse) { land(f, t0, true); return; }
+  P.flights.push(f);
+  sfx.lift(); haptic.lift();
+}
+
+function land(f, t, silent = false) {
+  if (f.dst.kind === 't') P.pending[f.c] = Math.max(0, P.pending[f.c] - 1);
+  else if (silent) setArrival(f.dst.i, Math.min(t, f.t0 + f.dur));
+  if (!silent) { sfx.drop(f.dst.kind === 't'); haptic.drop(); }
+}
+
+/** Screen spot of the j-th still-arriving tray bead of color c (arrivals fill the color's last slots in order). */
+function trayTarget(c, j) {
+  const e = P.trayList.find((x) => x[0] === c), cnt = e ? e[1] : 0;
+  const p = slotPos(slotOf(P.trayList, c, Math.max(0, cnt - P.pending[c] + j)));
+  return { x: p.x, y: p.y, r: P.tray.s / 2 };
+}
+
+/** Screen spot and radius of a flight's start: a lifted board cell (follows panning) or a fixed screen point. */
+function srcPos(s) {
+  if (s.kind !== 'b') return s;
+  const p = cellScreen(s.i, s.h);
+  return { x: p.x, y: p.y, r: P.view.scale / 2 * (1 + 0.05 * s.h) };
+}
+
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+function flightPos(f, t, arriving = null) {
+  const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src);
+  const d = f.dst.kind === 'b' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
+  const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = Math.sin(Math.PI * q) * Math.min(30, dist * 0.1);
+  return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) };
+}
+
+/** Per frame, before anything is drawn: launch beads that are due, land finished flights, run settled callbacks.
+ * (Landing before the tray is drawn matters: the frame loop may stop after this frame, and a bead that landed
+ * after the tray was drawn would stay invisible until something else redraws.) */
+export function updateFlights(t) {
+  ensure();
+  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += s.gap; }
+  streams = streams.filter((s) => s.next < s.n);
+  const keep = [];
+  for (const f of P.flights) {
+    if (t >= f.t0 + f.dur) { land(f, t); continue; }
+    keep.push(f);
+  }
+  P.flights = keep;
+  if (settle.length) {
+    const due = settle.filter((e) => !busy(e.c));
+    if (due.length) { settle = settle.filter((e) => busy(e.c)); for (const e of due) e.fn(); }
+  }
+}
+
+/** Per frame: draw the beads in the air. */
+export function drawFlights(r, t) {
+  const seen = new Map(); // per color: arriving tray flights drawn so far
+  for (const f of P.flights) {
+    let arriving = null;
+    if (f.dst.kind === 't') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
+    const p = flightPos(f, t, arriving);
+    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
+  }
+}
+
+/** Is a stream still launching, a bead in the air, or an effect waiting for one? */
+export function flightsBusy() { ensure(); return streams.length > 0 || P.flights.length > 0 || settle.length > 0; }

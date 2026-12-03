@@ -21,8 +21,7 @@ export function celebrateWin(at) {
   const g = P.game;
   startFlash(-1, at);
   P.flash.speed *= 0.8;
-  sfx.win(); haptic.success();
-  setTimeout(() => haptic.success(), 300);
+  sfx.win(); haptic.win();
   const W = canvas.clientWidth, H = canvas.clientHeight;
   for (let i = 0; i < 70; i++) {
     const c = 1 + Math.floor(Math.random() * g.n);

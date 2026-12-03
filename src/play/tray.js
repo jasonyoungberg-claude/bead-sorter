@@ -1,11 +1,13 @@
 // Tray model: which color sits in which slot, and slot ↔ screen position math.
 import { P } from './state.js';
+import { outgoingCount } from './flights.js';
 
-/** Rebuild P.trayList ([[color, count], ...] in color order) from the game's tray counts. */
+/** Rebuild P.trayList ([[color, count], ...] in color order) from the game's tray counts. Beads a move has taken
+ * but that haven't taken off yet stay listed, first in their color (see flights.js). */
 export function refreshTray() {
   const g = P.game;
   const list = [];
-  for (let c = 1; c <= g.n; c++) if (g.tray[c]) list.push([c, g.tray[c]]);
+  for (let c = 1; c <= g.n; c++) { const k = g.tray[c] + outgoingCount(c); if (k) list.push([c, k]); }
   P.trayList = list;
 }
 /** Slot index of the ord-th bead of color c in a given tray list. */

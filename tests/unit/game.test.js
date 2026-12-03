@@ -171,3 +171,31 @@ describe('findEmpty', () => {
     expect(g.findEmpty(2, 0)).toBe(-1);
   });
 });
+
+describe('flight order (costOrder) and selection depth', () => {
+  // All holes want color 2 and hold color 1, so every bead is selectable as one group.
+  const grid = (w, h, beads) => new Game(makeLevel(w, h, new Array(w * h).fill(2)), makeState(beads, 2));
+
+  it('orders by path cost, then clockwise from straight up', () => {
+    const g = grid(3, 3, new Array(9).fill(1));
+    // centre; up, right, down, left (cost 1); then the diagonals up-right, down-right, down-left, up-left (√2)
+    expect([...g.selectBoard(4, false).cells]).toEqual([4, 1, 5, 7, 3, 2, 8, 6, 0]);
+    // from a corner: right and down cost 1, the diagonal √2, then 2 before 1+√2 before 2√2
+    expect([...g.selectBoard(0, false).cells]).toEqual([0, 1, 3, 4, 2, 6, 5, 7, 8]);
+  });
+
+  it('routes around obstacles and reports chessboard depth', () => {
+    // 3x3 with a wall in the middle column except the bottom: cells 1 and 4 hold another color.
+    const g = grid(3, 3, [1, 2, 1, 1, 2, 1, 1, 1, 1]);
+    const sel = g.selectBoard(0, false);
+    expect([...sel.cells]).toEqual([0, 3, 6, 7, 8, 5, 2]);
+    expect([...sel.depth]).toEqual([0, 1, 2, 2, 3, 3, 4]);
+  });
+
+  it('stops after limit cells and is deterministic', () => {
+    const g = grid(5, 5, new Array(25).fill(1));
+    const a = [...g.costOrder(12, () => true, 6)], b = [...g.costOrder(12, () => true, 6)];
+    expect(a).toEqual([12, 7, 13, 17, 11, 8]);
+    expect(b).toEqual(a);
+  });
+});

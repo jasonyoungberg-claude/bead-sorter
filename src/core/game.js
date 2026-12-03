@@ -45,13 +45,18 @@ export class Game {
   }
 
   // BFS over 8-neighbours (edges and corners) accepting cells where pred(j) is true. Returns cells in BFS order.
-  flood(start, pred, limit = Infinity) {
+  // With withDepth, this.depthAt[cell] gets each reached cell's step count from start (capped at 65535).
+  flood(start, pred, limit = Infinity, withDepth = false) {
     const { w, h, queue, mark } = this;
     const g = this.nextGen();
     let head = 0, tail = 0;
+    if (withDepth && !this.depthAt) this.depthAt = new Uint16Array(w * h);
+    const depthAt = this.depthAt;
     queue[tail++] = start; mark[start] = g;
+    if (withDepth) depthAt[start] = 0;
     scan: while (head < tail && tail < limit) {
       const i = queue[head++];
+      const di = withDepth ? Math.min(65535, depthAt[i] + 1) : 0;
       const x = i % w, y = (i - x) / w;
       const x0 = x > 0 ? x - 1 : x, x1 = x < w - 1 ? x + 1 : x;
       const y0 = y > 0 ? y - 1 : y, y1 = y < h - 1 ? y + 1 : y;
@@ -59,6 +64,7 @@ export class Game {
         for (let nx = x0, j = ny * w + x0; nx <= x1; nx++, j++) {
           if (mark[j] === g || !pred(j)) continue;
           mark[j] = g; queue[tail++] = j;
+          if (withDepth) depthAt[j] = di;
           if (tail >= limit) break scan;
         }
       }
@@ -66,13 +72,87 @@ export class Game {
     return queue.slice(0, Math.min(tail, limit));
   }
 
+  // Cells reachable from start through 8-neighbours where pred(j) is true, in order of path cost from start: an
+  // orthogonal step costs 1 and a diagonal step costs √2, around obstacles. Equal costs go clockwise starting
+  // straight up from start, then by discovery order. Stops after `limit` cells.
+  // Dijkstra with unit-wide buckets: every step costs at least 1, so once the search reaches bucket b (costs in
+  // [b, b+1)) nothing can still lower a cost inside it. Each bucket is sorted once, so the work is about n log(ring).
+  costOrder(start, pred, limit = Infinity) {
+    const { w, h, mark, queue: out } = this;
+    const size = w * h;
+    if (!this.dist) this.dist = new Float64Array(size);
+    const dist = this.dist;
+    const seen = this.nextGen(), done = this.nextGen();
+    let pc = new Int32Array(256), pn = new Int32Array(256), np = 0; // bucket entries: cell, next entry
+    let heads = new Int32Array(64).fill(-1);
+    let cand = new Int32Array(256), key = new Float64Array(256), idx = new Int32Array(256);
+    const sx = start % w, sy = (start - sx) / w;
+    let n = 0;
+    mark[start] = seen; dist[start] = 0; pc[0] = start; pn[0] = -1; heads[0] = 0; np = 1;
+    for (let b = 0; b < heads.length && n < limit; b++) {
+      let m = 0;
+      for (let e = heads[b]; e >= 0; e = pn[e]) {
+        const j = pc[e];
+        if (mark[j] !== seen || Math.floor(dist[j]) !== b) continue; // finished, or moved to a lower bucket
+        mark[j] = done;
+        if (m === cand.length) { const c2 = new Int32Array(m * 2); c2.set(cand); cand = c2; key = new Float64Array(m * 2); idx = new Int32Array(m * 2); }
+        cand[m++] = j;
+      }
+      if (m > 1) {
+        // One number per cell, sorted natively: cost within the bucket (to 2^-20; equal costs are equal sums of 1s
+        // and √2s), then the clockwise angle from straight up (2^14 steps), then the cell's slot in cand (2^19).
+        const big = m > 524288;
+        for (let k = 0; k < m; k++) {
+          const j = cand[k], x = j % w, dx = x - sx, dy = sy - (j - x) / w, a = Math.abs(dx) + Math.abs(dy);
+          const ang = dx >= 0 && dy > 0 ? dx / a : dx > 0 ? 1 - dy / a : dy < 0 ? 2 - dx / a : 3 + dy / a;
+          const q = Math.min(1048575, Math.round((dist[j] - b) * 1048576)) * 16384 + Math.min(16383, Math.floor(ang * 4096));
+          key[k] = big ? q : q * 524288 + k; idx[k] = k;
+        }
+        if (big) {
+          const ix = idx.subarray(0, m);
+          ix.sort((p, q) => key[p] - key[q] || cand[p] - cand[q]);
+          for (let k = 0; k < m; k++) key[k] = cand[ix[k]];
+        } else {
+          key.subarray(0, m).sort();
+          for (let k = 0; k < m; k++) key[k] = cand[key[k] % 524288];
+        }
+        for (let k = 0; k < m; k++) cand[k] = key[k];
+      }
+      for (let k = 0; k < m && n < limit; k++) {
+        const i = cand[k];
+        out[n++] = i;
+        const x = i % w, y = (i - x) / w, di = dist[i];
+        for (let ny = y > 0 ? y - 1 : y; ny <= y + 1 && ny < h; ny++) {
+          for (let nx = x > 0 ? x - 1 : x; nx <= x + 1 && nx < w; nx++) {
+            const j = ny * w + nx, mj = mark[j];
+            if (mj === done) continue; // includes i itself
+            const d = di + (nx !== x && ny !== y ? Math.SQRT2 : 1);
+            if (mj === seen) { if (d >= dist[j] - 1e-9) continue; } else if (!pred(j)) continue;
+            mark[j] = seen; dist[j] = d;
+            const bj = Math.floor(d);
+            if (bj >= heads.length) { const nh = new Int32Array(Math.max(bj + 1, heads.length * 2)).fill(-1); nh.set(heads); heads = nh; }
+            if (np === pc.length) { const a2 = new Int32Array(np * 2), n2 = new Int32Array(np * 2); a2.set(pc); n2.set(pn); pc = a2; pn = n2; }
+            pc[np] = j; pn[np] = heads[bj]; heads[bj] = np++;
+          }
+        }
+      }
+    }
+    return out.slice(0, n);
+  }
+
+  /** Board selection from cell i: cells in flight order (costOrder) and each one's chessboard step count from i
+   * around obstacles (depth, for the rise animation). single picks just cell i. */
   selectBoard(i, single) {
     const c = this.beads[i];
     if (!c || this.isLocked(i)) return null;
-    if (single) return { src: 'board', color: c, cells: Int32Array.of(i), single: true };
+    if (single) return { src: 'board', color: c, cells: Int32Array.of(i), depth: Uint16Array.of(0), single: true };
     const { beads, target } = this;
-    const cells = this.flood(i, (j) => beads[j] === c && target[j] !== c);
-    return { src: 'board', color: c, cells, single: false };
+    const pred = (j) => beads[j] === c && target[j] !== c;
+    this.flood(i, pred, Infinity, true);
+    const cells = this.costOrder(i, pred);
+    const depth = new Uint16Array(cells.length);
+    for (let k = 0; k < cells.length; k++) depth[k] = this.depthAt[cells[k]];
+    return { src: 'board', color: c, cells, depth, single: false };
   }
 
   selectTray(c, single) {
@@ -89,7 +169,7 @@ export class Game {
     const c = sel.color;
     const want = single ? 1 : this.selCount(sel);
     const { beads, target } = this;
-    const to = this.flood(t, (j) => beads[j] === 0 && target[j] === c, want);
+    const to = this.costOrder(t, (j) => beads[j] === 0 && target[j] === c, want);
     const k = to.length;
     const rec = { c, k, from: sel.src === 'board' ? sel.cells.slice(0, k) : null, to, unlock: -1 };
     return this.commit(rec);

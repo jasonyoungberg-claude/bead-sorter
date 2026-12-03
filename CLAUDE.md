@@ -32,7 +32,7 @@ src/
   main.js              Entry point: calls each module's init*(), then boots. Wiring only, no logic.
   style.css            All styles.
   core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
-    game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
+    game.js            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
     level.js           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
     placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
@@ -43,7 +43,7 @@ src/
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
     audio.js           Synthesized Web Audio effects (sfx.*).
-    haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
+    haptics.js         Haptic effects (haptic.*) as data for the native BeadHaptics bridge; APK only, never navigator.vibrate.
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
@@ -63,7 +63,9 @@ src/
     view.js            Layout of board and tray, view transform (fit, clamp, zoom, center).
     tray.js            Tray slot model and slot ↔ screen math.
     selection.js       setSel / selHas (selection highlight).
-    moves.js           Presenting moves: flight animation, afterMove, undo/redo.
+    lift.js            Lifted beads: selection rises in waves from the tapped bead, waiting beads, falling back.
+    flights.js         Flight streams: one bead at a time in flight order, alternating destinations, tray in/out.
+    moves.js           Presenting moves: afterMove (starts flights, color-complete effects), undo/redo.
     effects.js         Color-complete ripple, sparkles, win celebration.
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
@@ -74,6 +76,7 @@ tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
+  app/src/main/java/com/beadsorter/app/HapticsPlugin.java  Generic haptics bridge: plays effects the JS describes.
   app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
