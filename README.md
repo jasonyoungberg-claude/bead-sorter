@@ -63,8 +63,9 @@ once to allow installs from Bead Sorter ("Install unknown apps"), then asks to c
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and
-`ANDROID_KEY_ALIAS`. Only `main` builds can read them; PR builds produce a debug APK, which can't update a copy signed
-with the release key. Losing the key means the app can't be updated anymore, so keep a backup.
+`ANDROID_KEY_ALIAS`. Only `main` builds can read them. PRs that touch Android files build a debug APK (download it from the
+workflow run) that installs as a separate "Bead Sorter (test)" app with its own saves and no self-update; each one is
+signed with a throwaway key, so uninstall the previous test app before installing a newer one. Losing the key means the app can't be updated anymore, so keep a backup.
 
 Creating the key (needs `keytool`, which comes with any JDK, including the one inside Android Studio):
 ```

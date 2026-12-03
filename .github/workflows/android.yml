@@ -38,6 +38,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle # reuse Gradle downloads and build caches between runs
       # ubuntu-latest ships the Android SDK (ANDROID_HOME); setup-android@v3 fails installing the removed 'tools' package.
       - name: Version
         run: |
@@ -57,7 +58,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          BUILD_CHANNEL: main
+          # PR builds are test apps: their channel turns off self-update and labels the version with the PR number.
+          BUILD_CHANNEL: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || 'main' }}
       - run: npx cap sync android
       - name: Gradle
         working-directory: android

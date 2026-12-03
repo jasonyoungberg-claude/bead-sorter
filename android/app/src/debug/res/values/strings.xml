@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Debug (test) builds install next to the real game as a separate app; see applicationIdSuffix in build.gradle. -->
+<resources>
+    <string name="app_name">Bead Sorter (test)</string>
+    <string name="title_activity_main">Bead Sorter (test)</string>
+</resources>
