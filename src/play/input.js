@@ -3,11 +3,12 @@
 import { $, toast } from '../ui/dom.js';
 import { sfx, unlockAudio } from '../platform/audio.js';
 import { haptic } from '../platform/haptics.js';
-import { P, canvas, renderer } from './state.js';
+import { P, canvas } from './state.js';
 import { clampView, fitView, zoomAt, centerOnCell } from './view.js';
 import { slotAt, slotColor } from './tray.js';
 import { setSel, selHas } from './selection.js';
 import { afterMove, doUndo } from './moves.js';
+import { newSelId } from './flights.js';
 import { kick } from './loop.js';
 
 const LONG_MS = 420, MOVE_TOL = 9;
@@ -32,36 +33,34 @@ function handleTap(x, y, long) {
     if (g.isLocked(i)) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
     if (!long && selHas(i)) { setSel(null); sfx.deselect(); return; }
     const sel = g.selectBoard(i, long);
-    setSel(sel);
-    sfx.select(sel.cells.length);
-    if (!long) haptic.tap();
+    sel.id = newSelId();
+    setSel(sel); // the beads rise in waves from here, with their own ticks
     return;
   }
   // empty hole
   if (!P.sel) return;
   if (g.target[i] !== P.sel.color) { errorFx(); return; }
-  const sel = P.sel, oldList = P.trayList;
+  const sel = P.sel;
   const res = g.moveToBoard(sel, i, long);
   if (!res) return;
   // remaining selection
   let rest = null;
   if (sel.src === 'board') {
     const left = sel.cells.slice(res.rec.k).filter((j) => g.beads[j] === sel.color && !g.isLocked(j));
-    if (left.length) rest = { ...sel, cells: Int32Array.from(left) };
+    if (left.length) rest = { ...sel, cells: Int32Array.from(left), depth: null };
   } else {
     const left = Math.min(sel.count - res.rec.k, g.tray[sel.color]);
     if (left > 0) rest = { ...sel, count: left };
   }
-  if (sel.src === 'board') for (const j of sel.cells) renderer.setFlag(j, 0);
-  P.sel = null;
-  afterMove(res, oldList, { trayFromFirst: true });
+  // The moved beads wait lifted for their turn to fly; the rest stay selected until the next move or a deselect.
+  afterMove(res, { sel });
   setSel(rest);
 }
 
 function tapTray(x, y, long) {
   const g = P.game;
   if (P.sel && P.sel.src === 'board') {
-    const sel = P.sel, oldList = P.trayList;
+    const sel = P.sel;
     const res = g.moveToTray(sel, long);
     if (!res) return;
     if (res.full) {
@@ -69,11 +68,9 @@ function tapTray(x, y, long) {
       toast(g.capacity < g.maxCap ? 'Tray is full. Finish a color to unlock more slots' : 'Tray is full', 2000);
       return;
     }
-    for (const j of sel.cells) renderer.setFlag(j, 0);
-    P.sel = null;
     const left = sel.cells.slice(res.rec.k);
-    afterMove(res, oldList, {});
-    setSel(left.length ? { ...sel, cells: left } : null);
+    afterMove(res, { sel });
+    setSel(left.length ? { ...sel, cells: left, depth: null } : null);
     return;
   }
   const k = slotAt(x, y);
@@ -81,6 +78,7 @@ function tapTray(x, y, long) {
   if (!hit) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
   if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { setSel(null); sfx.deselect(); return; }
   const sel = g.selectTray(hit.c, long);
+  sel.id = newSelId();
   setSel(sel);
   sfx.select(sel.count);
   if (!long) haptic.tap();
@@ -178,6 +176,8 @@ function initPointer() {
     else { P.view.tx -= e.deltaX; P.view.ty -= dy; clampView(); kick(); }
   }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // No browser long-press gesture (and its system buzz): the game plays its own long-press haptic.
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 }
 
 export function initInput() {

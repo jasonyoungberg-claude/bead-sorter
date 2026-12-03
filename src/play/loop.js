@@ -1,7 +1,9 @@
 // Frame loop: draws only while something is animating. Call kick() after any change that needs a redraw.
 import { P, renderer, now } from './state.js';
 import { clampView, boardToScreen } from './view.js';
-import { slotOf, slotPos } from './tray.js';
+import { slotPos } from './tray.js';
+import { drawFlights, flightsBusy, outgoingCount } from './flights.js';
+import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
 import { fpsCap, pixelRatio } from '../ui/graphics.js';
 import { frameLimiter } from '../core/graphics.js';
 
@@ -49,11 +51,12 @@ function frame(ts) {
   const rad = tr.s / 2;
   let k = 0;
   for (const [c, cnt] of P.trayList) {
-    const hiddenFrom = cnt - P.pending[c];
+    // a color's slots: beads about to take off (lifted), beads sitting, then empty slots for beads still arriving
+    const hiddenFrom = cnt - P.pending[c], out = outgoingCount(c);
     for (let o = 0; o < cnt; o++, k++) {
       const p = slotPos(k);
       if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
-      const sel = selTray && selTray.color === c && o < selTray.count ? 1 : 0;
+      const sel = o < out || (selTray && selTray.color === c && o - out < selTray.count) ? 1 : 0;
       r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel);
     }
   }
@@ -61,23 +64,8 @@ function frame(ts) {
     const p = slotPos(k);
     r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.capacity ? 1 : 2, boardSel && k < g.capacity ? 1 : 0);
   }
-  // flights
-  const keep = [];
-  for (const f of P.flights) {
-    const p = (t - f.t0) / f.dur;
-    if (p >= 1) { if (f.dst.kind === 't') P.pending[f.c] = Math.max(0, P.pending[f.c] - 1); continue; }
-    keep.push(f);
-    const sp = f.src.kind === 'b' ? boardToScreen(f.src.x, f.src.y) : f.src;
-    const sr = f.src.kind === 'b' ? v.scale / 2 : rad;
-    const dp = f.dst.kind === 'b' ? boardToScreen(f.dst.x, f.dst.y) : slotPos(slotOf(P.trayList, f.c, f.dst.ord));
-    const dr = f.dst.kind === 'b' ? v.scale / 2 : rad;
-    const q = Math.max(0, p), e = ease(q);
-    const dist = Math.hypot(dp.x - sp.x, dp.y - sp.y);
-    const lift = Math.sin(Math.PI * q) * Math.min(36, dist * 0.12);
-    const rr = Math.max(2.5, sr + (dr - sr) * e) * (1 + 0.1 * Math.sin(Math.PI * q));
-    r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
-  }
-  P.flights = keep;
+  drawLifted(r, t);
+  drawFlights(r, t);
   // sparkles
   const sk = [];
   for (const s of P.sparkles) {
@@ -88,9 +76,10 @@ function frame(ts) {
     r.sprite(s.x, s.y, s.r * (1 - a * 0.5), s.rgb, 3, 0, 1 - a);
   }
   P.sparkles = sk;
-  r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash });
+  r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash,
+    liftMin: LIFT_MIN_SCALE });
   P.dirtyFrame = false;
   // keep animating while something moves
-  const anim = P.flights.length || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) || boardSel;
+  const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t);
   if (anim || P.dirtyFrame) kick();
 }

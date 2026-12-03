@@ -1,5 +1,5 @@
 // Small synthesized sound kit (no audio files). Soft, short, pentatonic; the frequent sounds are kept quiet.
-let ctx = null, master = null, enabled = true, noiseBuf = null;
+let ctx = null, master = null, enabled = true, noiseBuf = null, lastLift = 0, lastDrop = 0;
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -53,21 +53,20 @@ export const sfx = {
     if (n > 1) click(t + 0.03, 1.12, 0.3);
   },
   deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.35); },
-  // schedule landing plinks; delays in seconds from now
-  land(delays, toTray = false) {
+  /** Selection rising in waves: a click per wave (seconds from now), loud for the first few, then fading out. */
+  rise(waves) {
     if (!ok()) return;
     const now = ctx.currentTime;
-    const n = delays.length;
-    // A few soft clicks, with a gentle rising note on only the first handful and the last one.
-    const maxNotes = 8;
-    const stride = Math.max(1, Math.ceil(n / maxNotes));
-    const base = toTray ? 67 : 72;
-    let k = 0;
-    for (let i = 0; i < n; i += stride, k++) {
-      const t = now + delays[i], last = i + stride >= n;
-      click(t, toTray ? 0.75 : 0.95 + k * 0.01, 0.42);
-      if (k < 4 || last) tone(midi(base + PENTA[Math.min(4, k)]), t, 0.14, last ? 0.027 : 0.02, 'sine', 0.003);
-    }
+    waves.forEach((d, k) => click(now + d, 1.0 + k * 0.025, (k < 3 ? 0.5 : 0.5 * Math.pow(0.6, k - 2)) * (k ? 0.8 : 1)));
+  },
+  /** A bead taking off (weak), throttled so long runs don't pile up. */
+  lift() { if (!ok() || ctx.currentTime - lastLift < 0.03) return; lastLift = ctx.currentTime; click(lastLift, 1.15, 0.16); },
+  /** A bead landing (weak), throttled. toTray lands lower. */
+  drop(toTray = false) {
+    if (!ok() || ctx.currentTime - lastDrop < 0.03) return;
+    const t = lastDrop = ctx.currentTime;
+    click(t, toTray ? 0.75 : 0.9, 0.22);
+    tone(midi(toTray ? 67 : 72), t, 0.08, 0.008, 'sine', 0.003);
   },
   error() {
     if (!ok()) return;

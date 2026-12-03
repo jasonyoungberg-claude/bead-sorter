@@ -48,6 +48,7 @@ uniform usampler2D uCells; uniform usampler2D uFlags; uniform sampler2D uAnim; u
 uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvasH; uniform float uTime;
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform vec3 uBg;
+uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
 out vec4 o;
 ${COMMON}
 vec3 pal(uint i){ int k = int(i) - 1; return texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).rgb; }
@@ -66,12 +67,13 @@ void main(){
   vec3 plate = mix(PLATE, tc, 0.42);
   plate *= 1.0 + 0.05 * clamp(-(f.x + f.y), -1.0, 1.0);
   uint fl = texelFetch(uFlags, c, 0).r;
-  bool sel = (fl & 1u) != 0u;
+  bool sel = fl == 1u; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
   float arr = texelFetch(uAnim, c, 0).r;
   bool hidden = uTime < arr;
-  bool empty = bd == 0u || hidden;
+  bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
+  bool empty = bd == 0u || hidden || lifted;
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
-  bool want = empty && int(t) == uSel;
+  bool want = (bd == 0u || hidden) && int(t) == uSel;
   vec3 col = holeCol(f, tc, aa, plate, want ? 0.9 : 0.7);
   vec3 flatCol;
   if (empty) {
@@ -367,6 +369,7 @@ export class Renderer {
       gl.uniform2f(u.uFlashP, s.flash ? s.flash.x : 0, s.flash ? s.flash.y : 0);
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
+      gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel

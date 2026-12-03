@@ -32,7 +32,7 @@ src/
   main.js              Entry point: calls each module's init*(), then boots. Wiring only, no logic.
   style.css            All styles.
   core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
-    game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
+    game.js            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
     level.js           Seeded RNG, scramble (starting layout), tray size plan.
     pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
     pack.js            Binary save container (JSON header + typed arrays).
@@ -62,7 +62,9 @@ src/
     view.js            Layout of board and tray, view transform (fit, clamp, zoom, center).
     tray.js            Tray slot model and slot ↔ screen math.
     selection.js       setSel / selHas (selection highlight).
-    moves.js           Presenting moves: flight animation, afterMove, undo/redo.
+    lift.js            Lifted beads: selection rises in waves from the tapped bead, waiting beads, falling back.
+    flights.js         Flight streams: one bead at a time in flight order, alternating destinations, tray in/out.
+    moves.js           Presenting moves: afterMove (starts flights, color-complete effects), undo/redo.
     effects.js         Color-complete ripple, sparkles, win celebration.
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.

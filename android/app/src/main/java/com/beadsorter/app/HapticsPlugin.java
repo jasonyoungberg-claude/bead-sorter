@@ -28,6 +28,7 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.os.vibrator.VibratorEnvelopeEffectInfo;
 import android.os.vibrator.VibratorFrequencyProfile;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -65,6 +66,10 @@ public class HapticsPlugin extends Plugin {
         } else {
             vibrator = ctx.getSystemService(Vibrator.class);
         }
+        // The WebView's own long-press buzz would double the game's: turn off the view's automatic haptics. The
+        // game plays its own, and 'feedback' effects below pass FLAG_IGNORE_VIEW_SETTING to still work.
+        final View view = getBridge() != null ? getBridge().getWebView() : null;
+        if (view != null) view.post(() -> view.setHapticFeedbackEnabled(false));
     }
 
     @PluginMethod
@@ -260,7 +265,7 @@ public class HapticsPlugin extends Plugin {
     /** View.performHapticFeedback on the WebView: no permission needed and it follows the system touch setting. */
     private boolean feedback(JSONObject e) throws JSONException {
         if (Build.VERSION.SDK_INT < e.optInt("minSdk", 0)) return false;
-        final int constant = e.getInt("constant"), flags = e.optInt("flags", 0);
+        final int constant = e.getInt("constant"), flags = e.optInt("flags", 0) | HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING;
         final View view = getBridge() != null ? getBridge().getWebView() : null;
         if (view == null) return false;
         view.post(() -> view.performHapticFeedback(constant, flags));

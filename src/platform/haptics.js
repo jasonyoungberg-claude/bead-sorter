@@ -47,21 +47,30 @@ function pauses(times, len) {
   return times.map((at) => { const d = Math.max(0, at - end); end += d + len; return d; });
 }
 
+let lastBeat = 0;
+function beat(scale, amp) {
+  const t = performance.now();
+  if (t - lastBeat < 45) return;
+  lastBeat = t;
+  play([prims(['tick', scale]), oneShot(6, amp)], 'media');
+}
+
 export const haptic = {
   tap() { const t = performance.now(); if (t - lastTap < 40) return; lastTap = t; play(FX.tap, 'touch'); },
   long() { play(FX.long, 'touch'); },
-  /** Soft ticks as beads land; delays in seconds from now. One native call schedules the whole run. */
-  land(delays) {
-    if (!delays.length) return;
-    const last = delays.length - 1, n = Math.min(delays.length, 6), times = [];
-    for (let k = 0; k < n; k++) times.push(Math.round(delays[n > 1 ? Math.round(k * last / (n - 1)) : last] * 1000));
-    // Primitive pauses count from the end of the previous primitive, so they need the tick's own length.
+  /** Selection rising in waves (seconds from now): a tick per wave, fading after the first few. */
+  rise(waves) {
+    const ms = waves.slice(0, 8).map((d) => Math.round(d * 1000));
     const tick = Math.max(0, hapticsInfo()?.primitives?.tick ?? 10);
-    const steps = pauses(times, tick).map((d, k) => ['tick', k === n - 1 ? 0.5 : 0.3, d]);
-    const wave = pauses(times, 8), timings = [], amplitudes = [];
-    for (const d of wave) { timings.push(d, 8); amplitudes.push(0, 60); }
-    play([prims(...steps), { type: 'waveform', timings, amplitudes }], 'media');
+    const scale = (k) => (k < 2 ? 0.45 : 0.45 * Math.pow(0.65, k - 1));
+    const steps = pauses(ms, tick).map((d, k) => ['tick', scale(k), d]);
+    const wave = pauses(ms, 6), timings = [], amplitudes = [];
+    wave.forEach((d, k) => { timings.push(d, 6); amplitudes.push(0, Math.round(80 * scale(k) / 0.45)); });
+    play([prims(...steps), { type: 'waveform', timings, amplitudes }], 'touch');
   },
+  /** A bead taking off or landing: a very light tick, throttled so long runs stay a gentle patter. */
+  lift() { beat(0.15, 25); },
+  drop() { beat(0.25, 40); },
   /** A color is finished; unlocked adds the tray-slot flourish (one effect, so neither cuts the other off). */
   complete(unlocked) { play(unlocked ? FX.unlock : FX.complete, 'media'); },
   error() { play(FX.error, 'touch'); },
