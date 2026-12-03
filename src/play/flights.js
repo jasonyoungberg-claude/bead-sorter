@@ -210,7 +210,7 @@ export function drawFlights(r, t) {
     let arriving = null;
     if (f.dst.kind === 't') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
     const p = flightPos(f, t, arriving);
-    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
+    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c]);
   }
 }
 

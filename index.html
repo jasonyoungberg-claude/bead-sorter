@@ -52,7 +52,7 @@
           <button class="btn icon ghost" id="folderMore" title="Folder options">
             <svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
           </button>
-          <div class="menu" id="folderMenu"><button data-a="rename">Rename folder</button><button data-a="delete" class="danger">Delete folder</button></div>
+          <div class="menu" id="folderMenu"></div>
         </div>
       </div>
       <div id="levels" class="levels"></div>
@@ -89,6 +89,7 @@
       </header>
       <div id="trayLabel" class="tray-label"></div>
       <div id="selBadge" class="sel-badge"></div>
+      <div id="perf" class="perf"></div>
       <div id="winPanel" class="win">
         <div class="win-card">
           <div class="win-title">Complete!</div>
@@ -199,6 +200,16 @@
         <h2>Settings</h2>
         <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
         <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
+        <label class="row bead-row"><span>Bead shape</span>
+          <select id="optShape"><option value="circle">Circle</option><option value="square">Square</option>
+            <option value="octagon">Octagon</option><option value="gem">Gem</option></select></label>
+        <label class="row bead-row"><span>Symbols<small class="small">On colors that look alike</small></span>
+          <select id="optSymbols"><option value="off">Off</option><option value="close">Very similar</option>
+            <option value="similar">Similar</option></select></label>
+        <label class="row bead-row"><span>Color vision<small class="small">Decides which colors look alike</small></span>
+          <select id="optVision"><option value="typical">Typical</option><option value="protan">Red-blind</option>
+            <option value="deutan">Green-blind</option><option value="tritan">Blue-blind</option>
+            <option value="mono">No color</option></select></label>
         <div class="row gfx-row"><span>Graphics<small class="small" id="gfxSummary"></small></span>
           <div class="seg" id="gfxPreset"><button data-preset="low">Low</button><button data-preset="medium">Medium</button><button
             data-preset="high">High</button></div></div>
@@ -207,13 +218,12 @@
         <div class="gfx-adv" id="gfxAdv">
           <label class="row"><span>Frame rate</span><select id="optFps"></select></label>
           <label class="row"><span>Resolution<small class="small" id="resInfo"></small></span>
-            <input type="range" id="optRes" min="25" max="100" step="5" /></label>
+            <input type="range" id="optRes" min="0" max="15" step="1" /></label>
         </div>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
-        <div class="row builds-row" id="prSavesRow"><span>PR saves<small class="small">A copy of your real saves, made the
-          first time this PR build ran. Changes here never touch the real ones.</small></span>
-          <button class="btn" id="prSavesReset">Copy again</button></div>
-        <div class="row builds-row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="row saves-row" id="savesRow"><span>Saves<small class="small">Export, import or reset</small></span>
+          <button class="btn" id="savesBtn">Manage…</button></div>
+        <div class="row dev-row" id="devRow"><span>Developer</span><button class="btn" id="devBtn">Open…</button></div>
         <p class="small version" id="versionInfo"></p>
         <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
       </div>
@@ -244,11 +254,62 @@
     <div id="builds" class="modal">
       <div class="modal-card">
         <h2>Pull request builds</h2>
-        <p class="small">Run a pull request's version of the game in this app, without installing anything. A PR build
-          starts with a copy of your saves and never changes the real ones. Builds that change Android files need
-          their test APK instead.</p>
+        <p class="small">Try a pull request's version of the game. In the app it runs in place, without installing
+          anything, until the app restarts; builds that change Android files need their test APK instead. PR builds
+          keep their own saves and never change the real ones.</p>
         <div id="buildList" class="build-list"></div>
         <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu (ui/dev.js): tap the version line in Settings 5 times to show it -->
+    <div id="dev" class="modal">
+      <div class="modal-card">
+        <h2>Developer</h2>
+        <label class="row dev-opt"><span>Infinite tray<small class="small">The tray takes any number of beads</small></span>
+          <input type="checkbox" id="devTray" /></label>
+        <label class="row dev-opt"><span>Performance overlay<small class="small">Frame rate and timings over the board</small></span>
+          <input type="checkbox" id="devPerf" /></label>
+        <label class="row dev-opt"><span>Test boards<small class="small">Edge cases and huge boards in the library</small></span>
+          <input type="checkbox" id="devBoards" /></label>
+        <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
+          <input type="checkbox" id="devAnyHole" /></label>
+        <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
+          <button class="btn primary" id="devClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Save management (ui/saves.js) -->
+    <div id="saves" class="modal">
+      <div class="modal-card saves-card">
+        <h2>Saves</h2>
+        <p class="small" id="savesWhere"></p>
+        <h3>Export</h3>
+        <div class="saves-buttons"><button class="btn" id="saveCopy">Copy as text</button>
+          <button class="btn" id="saveDownload">Download file</button></div>
+        <h3>Import</h3>
+        <textarea id="saveText" rows="3" spellcheck="false" placeholder="Paste save text here"></textarea>
+        <div class="saves-buttons"><button class="btn" id="saveImportText">Import text</button>
+          <label class="btn">Upload file<input id="saveFile" type="file" accept=".beadsave,application/octet-stream" hidden /></label></div>
+        <h3>Reset</h3>
+        <div class="saves-buttons saves-stack">
+          <button class="btn" id="saveFromMain">Copy from main</button>
+          <button class="btn" id="saveResetProgress">Reset all progress</button>
+          <button class="btn danger" id="saveResetAll">Reset everything</button>
+          <button class="btn danger" id="saveDeletePr">Delete all PR saves</button>
+        </div>
+        <div class="modal-actions"><button class="btn primary" id="savesClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Confirmation popup for the real game's saves (ui/saves.js) -->
+    <div id="confirm" class="modal">
+      <div class="modal-card">
+        <h2 id="confirmTitle"></h2>
+        <p class="small" id="confirmText"></p>
+        <div class="modal-actions"><button class="btn" id="confirmCancel">Cancel</button>
+          <button class="btn primary" id="confirmOk"></button></div>
       </div>
     </div>
 

@@ -105,6 +105,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* Graphics settings (ui/graphics.js) */
 .gfx-row span small, .gfx-adv .row span small { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bead-row span small { display: block; margin-top: 2px; }
+.bead-row select:disabled { opacity: 0.5; }
 .seg { display: flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; flex-shrink: 0; }
 .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
   padding: 6px 10px; border-radius: 8px; cursor: pointer; }
@@ -125,11 +127,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .update-bar span { flex: 1; font-size: 14px; }
 .small.version { margin-top: 14px; font-variant-numeric: tabular-nums; }
 
-/* Build switcher (Android app, ui/builds.js) */
-.builds-row { display: none; }
-.builds-row.show { display: flex; }
-#prSavesRow span small { display: block; margin-top: 2px; }
-#prSavesReset { white-space: nowrap; }
+/* Build switcher (ui/builds.js) */
 .build-list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; margin: 10px 0; }
 .build-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; text-align: left; font: inherit; color: var(--text);
   background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
@@ -243,10 +241,16 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .fcard .meta { color: var(--muted); font-size: 12px; }
 .fcard .bar { height: 5px; border-radius: 3px; background: var(--panel2); margin-top: 6px; overflow: hidden; }
 .fcard .bar > div { height: 100%; background: #2fbf71; }
-.fplay { position: absolute; top: 6px; right: 6px; width: 38px; height: 38px; border: 0; border-radius: 50%;
-  background: linear-gradient(180deg, #ff8aa1, #f2637f); color: #fff; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; box-shadow: 0 4px 10px #0006; }
-.fplay svg { width: 19px; height: 19px; }
+.fcard .more { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; border: 0; border-radius: 10px;
+  background: #0007; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.fcard .more svg { width: 18px; height: 18px; }
+.fcard .menu { position: absolute; top: 40px; right: 6px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }
+.fcard .menu.open { display: block; }
+.fcard .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.fcard .menu button:hover { background: #ffffff10; }
+.fcard .menu button.danger { color: #ff8a8a; }
 .folder-bar { display: none; align-items: center; gap: 6px; margin: 12px 0 14px; }
 #menu.in-folder .folder-bar { display: flex; }
 #menu.in-folder > .hint { display: none; }
@@ -279,4 +283,31 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #impFolderName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 #importer.tune #impFolder { display: none; }
 #importer.bulk .imp-folder { max-width: 52vw; }
-#menu.protected-folder .folder-more { display: none; }
+/* Developer menu (ui/dev.js), its test-board section in the library and the performance overlay (play/perf.js) */
+.dev-row { display: none; }
+.dev-row.show { display: flex; }
+.dev-opt span small { display: block; margin-top: 2px; }
+.small.version { cursor: default; user-select: none; }
+.levels > .hint, .levels-head { grid-column: 1 / -1; }
+.levels-head { margin: 18px 2px 0; font-size: 16px; color: var(--muted); }
+.perf { position: absolute; left: 8px; top: calc(var(--st) + 62px); display: none; padding: 6px 8px; border-radius: 8px;
+  background: #000a; color: #d8ffd8; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre;
+  pointer-events: none; z-index: 5; }
+.perf.show { display: block; }
+
+/* Save management (ui/saves.js) */
+.saves-row span small { display: block; margin-top: 2px; }
+.saves-card { max-height: 92vh; overflow-y: auto; }
+.saves-card h3 { margin: 14px 0 6px; font-size: 14px; color: var(--muted); }
+.saves-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.saves-buttons .btn { flex: 1; justify-content: center; white-space: nowrap; }
+.saves-stack { flex-direction: column; }
+.saves-card [hidden] { display: none; }
+.btn.danger { color: #ff8a8a; }
+.btn.armed { background: #5a2430; border-color: #ff8a8a; color: #fff; }
+#saveText { width: 100%; box-sizing: border-box; margin-bottom: 8px; resize: vertical; background: var(--panel2);
+  color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 12px/1.3 ui-monospace,
+  Menlo, Consolas, monospace; word-break: break-all; }
+#confirm { z-index: 25; }
+#buildsRow[hidden], #devHide[hidden] { display: none; }
+.saves-stack .btn { flex: none; min-height: 40px; }

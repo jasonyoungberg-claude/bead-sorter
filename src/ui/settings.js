@@ -16,8 +16,10 @@ export function applySettings() {
 }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
-/** PR builds: forget this build's own settings (store.resetCopy() does the same for saves). */
-export function forgetSettings() { if (STORAGE_SUFFIX) try { localStorage.removeItem(KEY); } catch {} }
+/** Forget this build's saved settings (reset everything; a PR build then starts from the real game's again). */
+export function forgetSettings() { try { localStorage.removeItem(KEY); } catch {} }
+/** Replace this build's saved settings (importing a save). Takes effect on the next load. */
+export function replaceSettings(obj) { try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch {} }
 
 export function isSettingsOpen() { return $('settings').classList.contains('show'); }
 export function closeSettings() { $('settings').classList.remove('show'); }

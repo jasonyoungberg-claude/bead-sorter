@@ -2,16 +2,18 @@
 import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { kick } from '../play/loop.js';
-import { PRESETS, DEFAULT_PRESET, RES_MIN, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetOf }
+import { RES_STEPS, resStep, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics }
   from '../core/graphics.js';
 
 let hz = 60; // display refresh rate, measured from requestAnimationFrame
 let advOpen = false;
 
+const native = () => window.devicePixelRatio || 1;
+const current = () => resolveGraphics(settings, native());
 /** Frame-rate cap for the play loop: 0 means every display frame. */
-export function fpsCap() { return effectiveFps(settings.fps, hz); }
+export function fpsCap() { return effectiveFps(current().fps, hz); }
 /** Device pixels per CSS pixel to render the board canvas at. */
-export function pixelRatio() { return renderPixelRatio(window.devicePixelRatio || 1, settings.res); }
+export function pixelRatio() { return renderPixelRatio(native(), current().res); }
 
 function measureHz(frames = 40) {
   return new Promise((resolve) => {
@@ -22,41 +24,41 @@ function measureHz(frames = 40) {
 }
 async function detectHz() { hz = await measureHz(); syncGraphics(); }
 
-function setGraphics(fps, res) {
-  settings.fps = fps; settings.res = res;
+/** Pick a preset by name, or 'custom' with the given values. */
+function setGraphics(gfx, fps, res) {
+  settings.gfx = gfx;
+  if (gfx === 'custom') { settings.fps = fps; settings.res = res; }
   saveSettings(); syncGraphics(); kick();
 }
 
 /** Bring the graphics controls in the settings modal in line with `settings`. */
 export function syncGraphics() {
-  const preset = presetOf(settings.fps, settings.res), cap = fpsCap(), pct = Math.round(settings.res * 100);
+  const { preset, res } = current(), cap = fpsCap(), pct = Math.round(res * 100);
   for (const b of $('gfxPreset').querySelectorAll('button')) b.classList.toggle('on', b.dataset.preset === preset);
   const r = pixelRatio(), px = `${Math.round(window.innerWidth * r)}×${Math.round(window.innerHeight * r)}`;
   $('gfxSummary').textContent = `${preset === 'custom' ? 'Custom · ' : ''}${cap || hz} fps · ${pct}%`;
   const sel = $('optFps');
   sel.innerHTML = fpsChoices(hz).map((c, i) => `<option value="${i ? c : 0}">${i ? c + ' fps' : `Max (${c} fps)`}</option>`).join('');
   sel.value = String(cap);
-  $('optRes').value = String(pct);
+  $('optRes').value = String(resStep(res));
   $('resInfo').textContent = `${pct}% · ${px} pixels`;
   $('gfxAdv').classList.toggle('show', advOpen);
   $('gfxAdvBtn').classList.toggle('open', advOpen);
 }
 
 export function initGraphics() {
-  // Saves from before graphics settings start on the default preset.
-  if (!(settings.fps >= 0) || !(settings.res > 0)) Object.assign(settings, PRESETS[DEFAULT_PRESET]);
-  $('optRes').min = String(RES_MIN * 100);
+  Object.assign($('optRes'), { min: '0', max: String(RES_STEPS.length - 1), step: '1' }); // index into RES_STEPS
   $('settingsBtn').addEventListener('click', () => {
-    advOpen = presetOf(settings.fps, settings.res) === 'custom';
+    advOpen = current().preset === 'custom';
     syncGraphics(); detectHz();
   });
   $('gfxPreset').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-preset]');
-    if (b) { const p = PRESETS[b.dataset.preset]; setGraphics(p.fps, p.res); }
+    if (b) setGraphics(b.dataset.preset);
   });
   $('gfxAdvBtn').addEventListener('click', () => { advOpen = !advOpen; syncGraphics(); });
-  $('optFps').addEventListener('change', (e) => setGraphics(Number(e.target.value), settings.res));
-  $('optRes').addEventListener('input', (e) => setGraphics(settings.fps, Number(e.target.value) / 100));
+  $('optFps').addEventListener('change', (e) => setGraphics('custom', Number(e.target.value), current().res));
+  $('optRes').addEventListener('input', (e) => setGraphics('custom', current().fps, RES_STEPS[Number(e.target.value)]));
   window.addEventListener('resize', () => { if ($('settings').classList.contains('show')) syncGraphics(); });
   syncGraphics();
 }

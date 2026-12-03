@@ -1,15 +1,12 @@
 // Folders on the menu: folder cards, the open folder's bar (Play random, rename, delete) and the folder picker.
 // Folder names and board order are core/folders.js; the board cards themselves are ui/library.js.
 import { $, toast } from './dom.js';
-import { metas, saveMetas, renderLibrary, deleteLevels } from './library.js';
+import { metas, saveMetas, renderLibrary, deleteLevels, resetProgress } from './library.js';
 import { openLevel } from '../play/session.js';
 import {
-  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, STARTERS,
+  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder,
 } from '../core/folders.js';
 
-const ICON_SHUFFLE = '<svg viewBox="0 0 24 24" data-lucide="shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/>' +
-  '<path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/>' +
-  '<path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1' +
   '-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
 
@@ -51,14 +48,12 @@ export function renderFolderBar() {
   $('menu').classList.toggle('in-folder', folder !== null);
   if (folder === null) return;
   $('folderName').textContent = folder;
-  $('menu').classList.toggle('protected-folder', isProtectedFolder(folder)); // no rename or delete
   const boards = boardsIn(metas, folder), done = boards.filter((m) => m.done).length;
   $('folderCount').textContent = `${boards.length} ${boards.length === 1 ? 'picture' : 'pictures'} · ${done} done`;
-  const del = $('folderMenu').querySelector('[data-a=delete]');
-  delete del.dataset.armed; del.textContent = 'Delete folder';
+  $('folderMenu').classList.remove('open');
 }
 
-/** All folders as cards: up to four pictures, counts, and a Play random button. */
+/** All folders as cards: up to four pictures, counts, and a menu (Play random, Rename, Reset progress, Delete). */
 export function renderFolderCards(el) {
   for (const f of folderList(metas)) {
     const card = document.createElement('div');
@@ -66,13 +61,19 @@ export function renderFolderCards(el) {
     card.className = 'fcard';
     card.innerHTML = `
       <div class="fthumbs n${shown.length}">${shown.map(() => '<div><img alt="" /></div>').join('')}</div>
-      <button class="fplay" title="Play a random picture">${ICON_SHUFFLE}</button>
+      <button class="more" aria-label="Folder options">${ICON_MORE}</button><div class="menu"></div>
       <div class="info"><div class="name">${ICON_FOLDER}<span></span></div>
         <div class="meta">${f.total} ${f.total === 1 ? 'picture' : 'pictures'} · ${f.done} done</div>
         <div class="bar"><div style="width:${Math.round((f.done / f.total) * 100)}%"></div></div></div>`;
     card.querySelectorAll('img').forEach((img, i) => { img.src = shown[i].thumb; });
     card.querySelector('.name span').textContent = f.name;
-    card.querySelector('.fplay').addEventListener('click', (e) => { e.stopPropagation(); playRandom(f.name); });
+    const menu = card.querySelector('.menu');
+    card.querySelector('.more').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(menu, folderMenuHtml(f.name, true)); });
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const b = e.target.closest('button');
+      if (b) folderAction(f.name, b.dataset.a, b, menu);
+    });
     card.addEventListener('click', () => showFolder(f.name));
     el.appendChild(card);
   }
@@ -112,7 +113,7 @@ function donePick(name) {
 function pickNew() {
   const name = cleanFolderName($('folderPickName').value);
   if (!name) { toast('Type a name for the new folder'); $('folderPickName').focus(); return; }
-  if (isProtectedFolder(name)) { toast(`${STARTERS} is kept for the starter pictures`); $('folderPickName').focus(); return; }
+  if (isProtectedFolder(name)) { toast(`${name} is a built-in folder: pick another name`); $('folderPickName').focus(); return; }
   donePick(name);
 }
 export const isPickerOpen = () => !!F.pick;
@@ -129,24 +130,48 @@ export async function moveBoard(m) {
   toast(`Moved to ${to}`);
 }
 
-async function folderAction(a, btn) {
-  const folder = currentFolder();
-  if (folder === null || isProtectedFolder(folder)) return;
+const ICON_MORE = '<svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>' +
+  '<circle cx="5" cy="12" r="1"/></svg>';
+const ARMED = { reset: 'Tap again to reset every picture', delete: 'Tap again to delete every picture in it' };
+
+/** A folder's menu buttons: Play random (`play`), Rename, Reset progress, Delete; protected folders keep only
+ * Play random and Reset progress. */
+function folderMenuHtml(folder, play) {
+  const own = !isProtectedFolder(folder);
+  return (play ? '<button data-a="play">Play random</button>' : '') + (own ? '<button data-a="rename">Rename</button>' : '') +
+    '<button data-a="reset">Reset progress</button>' + (own ? '<button data-a="delete" class="danger">Delete</button>' : '');
+}
+
+/** Run a folder menu action; reset and delete ask for a second tap on the same button. */
+async function folderAction(folder, a, btn, menu) {
+  const close = () => menu.classList.remove('open');
+  if (a === 'play') { close(); playRandom(folder); return; }
+  if (isProtectedFolder(folder) && (a === 'rename' || a === 'delete')) return;
+  if (ARMED[a] && !btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = ARMED[a]; return; }
+  close();
+  const boards = boardsIn(metas, folder), n = boards.length, pics = `${n} ${n === 1 ? 'picture' : 'pictures'}`;
   if (a === 'rename') {
-    $('folderMenu').classList.remove('open');
     const v = cleanFolderName(prompt('Folder name', folder));
     if (!v || v === folder) return;
-    if (isProtectedFolder(v)) { toast(`${STARTERS} is kept for the starter pictures`); return; }
-    for (const m of metas) if (folderOf(m) === folder) m.folder = v;
+    if (isProtectedFolder(v)) { toast(`${v} is a built-in folder: pick another name`); return; }
+    for (const m of boards) m.folder = v;
     await saveMetas();
-    showFolder(v);
+    if (F.open === folder) showFolder(v); else renderLibrary();
+  } else if (a === 'reset') {
+    await resetProgress(boards);
+    toast(`Reset ${folder} (${pics})`);
   } else if (a === 'delete') {
-    if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Tap again to delete every picture in it'; return; }
-    $('folderMenu').classList.remove('open');
-    const n = await deleteLevels(boardsIn(metas, folder));
+    await deleteLevels(boards);
     showFolder(null);
-    toast(`Deleted ${folder} (${n} ${n === 1 ? 'picture' : 'pictures'})`);
+    toast(`Deleted ${folder} (${pics})`);
   }
+}
+
+/** Open a folder menu (closing any other), with its buttons fresh (no armed second tap). */
+function toggleMenu(menu, html) {
+  const open = !menu.classList.contains('open');
+  document.querySelectorAll('.card .menu.open, .fcard .menu.open, #folderMenu.open').forEach((x) => x.classList.remove('open'));
+  if (open) { menu.innerHTML = html; menu.classList.add('open'); }
 }
 
 export function initFolders() {
@@ -155,12 +180,16 @@ export function initFolders() {
   const menu = $('folderMenu');
   $('folderMore').addEventListener('click', (e) => {
     e.stopPropagation();
-    const del = menu.querySelector('[data-a=delete]');
-    delete del.dataset.armed; del.textContent = 'Delete folder';
-    menu.classList.toggle('open');
+    const f = currentFolder();
+    if (f !== null) toggleMenu(menu, folderMenuHtml(f, false));
   });
-  menu.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('button'); if (b) folderAction(b.dataset.a, b); });
-  document.addEventListener('click', () => menu.classList.remove('open'));
+  menu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('button'), f = currentFolder();
+    if (b && f !== null) folderAction(f, b.dataset.a, b, menu);
+  });
+  document.addEventListener('click', () => document.querySelectorAll('.fcard .menu.open, #folderMenu.open')
+    .forEach((x) => x.classList.remove('open')));
   $('folderPickCancel').addEventListener('click', closePicker);
   $('folderPick').addEventListener('click', (e) => { if (e.target === $('folderPick')) closePicker(); });
   $('folderPickNew').addEventListener('click', pickNew);

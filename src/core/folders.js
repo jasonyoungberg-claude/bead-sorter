@@ -2,14 +2,17 @@
 // Boards are library metas ({id, name, folder, progress, done, started, created}); folders are just names on them.
 
 export const UPLOADS = 'Uploads';
-export const STARTERS = 'Starter pictures';
+export const STARTERS = 'Built-in';
+export const DEBUG = 'Debug';
+const OLD_STARTERS = 'Starter pictures'; // the starters' folder in earlier previews of folders
 export const MAX_FOLDER_NAME = 40;
 
 export const folderOf = (m) => m.folder || UPLOADS;
 
-/** The starter pictures folder is protected: it can't be renamed, deleted or receive other pictures, and its
- * pictures can't be renamed, moved or deleted. No other folder may take its name. */
-export const isProtectedFolder = (name) => String(name || '').toLowerCase() === STARTERS.toLowerCase();
+/** Built-in (starter pictures) and Debug (developer test boards) are protected: they can't be renamed, deleted or
+ * receive other pictures, and their pictures can't be renamed, moved or deleted. No other folder may take their names. */
+const PROTECTED = [STARTERS, DEBUG].map((n) => n.toLowerCase());
+export const isProtectedFolder = (name) => PROTECTED.includes(String(name || '').toLowerCase());
 export const isProtectedBoard = (m) => isProtectedFolder(folderOf(m));
 
 /** Played at least one move. Older saves have no `started`: any progress counts. */
@@ -68,7 +71,7 @@ export const cleanFolderName = (s) => String(s || '').trim().replace(/\s+/g, ' '
 /** `base`, or `base 2`, `base 3`… so that no existing folder has that name. */
 export function uniqueFolderName(metas, base) {
   base = cleanFolderName(base) || 'New folder';
-  const taken = new Set(metas.map((m) => folderOf(m).toLowerCase()).concat(STARTERS.toLowerCase()));
+  const taken = new Set(metas.map((m) => folderOf(m).toLowerCase()).concat(PROTECTED));
   if (!taken.has(base.toLowerCase())) return base;
   for (let k = 2; ; k++) {
     const suffix = ' ' + k, name = base.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix;
@@ -76,37 +79,45 @@ export function uniqueFolderName(metas, base) {
   }
 }
 
-/** Id of a built-in starter picture ('starter-little-heart'). Starter levels come from the code, never the save. */
+/** Id of a built-in starter picture ('starter-little-heart'). Built-in levels come from the code, never the save. */
 export const starterId = (name) => 'starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Id of a developer test board (core/test-boards.js key). */
+export const debugId = (key) => 'debug-' + key;
+export const isBuiltinId = (id) => /^(starter|debug)-/.test(id);
 
-/** Fields of a starter picture's meta that come from the save; everything else is rebuilt from the code. */
+/** Fields of a built-in board's meta that come from the save; everything else is rebuilt from the code. */
 export const STARTER_SAVED = ['progress', 'done', 'started', 'played'];
 
 /**
- * Split the stored library into the player's own boards and saved progress for the built-in starters
- * (`starters`: [{id, name}]). An entry is a starter's if it has a starter id or, in saves from before built-in
- * starters, sits in the starter folder (or no folder) with a starter's name: the oldest such entry per name. Every
- * other entry is the player's own and ends up in a folder that isn't the protected one; broken entries are dropped.
- * Returns {own, progress: Map(starter id → stored entry), moved: [[old id, starter id]] for game states to carry over}.
+ * Split the stored library into the player's own boards and saved progress for the built-in boards (`builtins`:
+ * [{id, name, test?}], starters and test boards). An entry is a built-in's if it has its id or, in older saves that
+ * stored them like imports: a test board with the same `test` key, or an entry in a starter folder (or no folder)
+ * with a starter's name (the oldest such entry per name). Every other entry is the player's own and ends up in a
+ * folder that isn't protected; broken entries are dropped.
+ * Returns {own, progress: Map(built-in id → stored entry), moved: [[old id, built-in id]] for game states to carry over}.
  */
-export function splitStarters(stored, starters) {
-  const ids = new Set(starters.map((s) => s.id)), byName = new Map(starters.map((s) => [s.name, s.id]));
+export function splitBuiltins(stored, builtins) {
+  const ids = new Set(builtins.map((s) => s.id));
+  const byName = new Map(builtins.filter((s) => !s.test).map((s) => [s.name, s.id]));
+  const byTest = new Map(builtins.filter((s) => s.test).map((s) => [s.test, s.id]));
   const own = [], progress = new Map(), moved = [], legacy = [];
   for (const m of Array.isArray(stored) ? stored : []) {
     if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id) continue;
+    const inStarters = !m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS;
     if (ids.has(m.id)) { if (!progress.has(m.id)) progress.set(m.id, m); }
-    else if ((!m.folder || isProtectedFolder(m.folder)) && byName.has(m.name)) legacy.push(m);
-    else if (!m.id.startsWith('starter-')) own.push(m);
+    else if (m.test) { if (byTest.has(m.test)) legacy.push([m, byTest.get(m.test)]); else moved.push([m.id, null]); }
+    else if (inStarters && byName.has(m.name)) legacy.push([m, byName.get(m.name)]);
+    else if (!isBuiltinId(m.id)) own.push(m);
   }
-  legacy.sort((a, b) => (a.created || 0) - (b.created || 0));
-  for (const m of legacy) {
-    const id = byName.get(m.name);
-    if (progress.has(id)) own.push(m);
-    else { progress.set(id, m); moved.push([m.id, id]); }
+  legacy.sort((a, b) => (a[0].created || 0) - (b[0].created || 0));
+  for (const [m, id] of legacy) {
+    if (!progress.has(id)) { progress.set(id, m); moved.push([m.id, id]); }
+    else if (!m.test) own.push(m);
+    else moved.push([m.id, null]); // a duplicate test board: just remove it
   }
   for (const m of own) {
     if (typeof m.name !== 'string') m.name = 'Untitled';
-    if (!m.folder || isProtectedFolder(m.folder)) m.folder = UPLOADS;
+    if (!m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS) m.folder = UPLOADS;
   }
   return { own, progress, moved };
 }

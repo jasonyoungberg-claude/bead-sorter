@@ -107,7 +107,7 @@ export function drawLifted(r, t) {
       if (!c) continue;
       const e = height(i, t, f);
       r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - LIFT * e) * s, s / 2 * (1 + 0.05 * e), pal.subarray(c * 3, c * 3 + 3), 0,
-        f === LIFTED && e > 0.5 ? 1 : 0);
+        f === LIFTED && e > 0.5 ? 1 : 0, 1, r.symbols[c]);
     }
   }
 }

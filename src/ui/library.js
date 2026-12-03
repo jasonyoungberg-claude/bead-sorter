@@ -7,18 +7,31 @@ import { pack, unpack } from '../core/pack.js';
 import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
 import {
-  UPLOADS, STARTERS, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, splitStarters,
+  UPLOADS, STARTERS, DEBUG, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, debugId, splitBuiltins,
 } from '../core/folders.js';
+import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
+import { showTestBoards } from './dev.js';
 
 /**
- * Library entries, newest first: {id, name, folder, w, h, colors, cells, progress, done, started, created, played?, thumb}.
- * `started`: at least one move was played (an untouched board reshuffles each time it opens).
+ * Library entries, newest first: {id, name, folder, w, h, colors, cells, progress, done, started, created, played?,
+ * thumb, builtin?}. `started`: at least one move was played (an untouched board reshuffles each time it opens).
+ * `builtin`: a starter picture (folder Built-in) or a developer test board (folder Debug, listed only while the
+ * developer menu shows them), built from the code with only its progress saved.
  */
 export let metas = [];
-/** Built-in starters are saved as their progress only: their level and thumbnail always come from the code. */
-export const saveMetas = () => store.putJSON('meta', metas.map((m) => (m.builtin ?
-  Object.fromEntries(['id', 'name', 'folder', 'builtin', ...STARTER_SAVED].filter((k) => k in m).map((k) => [k, m[k]])) : m)));
+/** Saved progress of built-in boards that aren't listed now (Debug while hidden), kept so saving doesn't drop it. */
+let hiddenSaved = [];
+const savedFields = (m) => Object.fromEntries(['id', 'name', 'folder', 'builtin', ...STARTER_SAVED]
+  .filter((k) => k in m).map((k) => [k, m[k]]));
+/** Built-in boards are saved as their progress only: their level and thumbnail always come from the code. */
+export const savedMetas = () => metas.map((m) => (m.builtin ? savedFields(m) : m))
+  .concat(hiddenSaved.filter((h) => !metas.some((m) => m.id === h.id)));
+export const saveMetas = () => store.putJSON('meta', savedMetas());
+
+const countCells = (level) => { let n = 0; for (let i = 0; i < level.target.length; i++) if (level.target[i]) n++; return n; };
+const builtinMeta = (id, name, folder, level) => ({ id, name, folder, builtin: true, w: level.w, h: level.h,
+  colors: level.palette.length / 3, cells: countCells(level), progress: 0, done: false, started: false, created: 0, thumb: '' });
 
 /** The starter pictures, built from core/samples.js once: Map(id → {meta, level}). */
 let starters = null;
@@ -27,18 +40,63 @@ function starterBoards() {
   starters = new Map();
   for (const { name, level } of sampleLevels()) {
     const id = starterId(name);
-    let cells = 0;
-    for (let i = 0; i < level.target.length; i++) if (level.target[i]) cells++;
-    starters.set(id, { level, meta: { id, name, folder: STARTERS, builtin: true, w: level.w, h: level.h,
-      colors: level.palette.length / 3, cells, progress: 0, done: false, started: false, created: 0, thumb: '' } });
+    starters.set(id, { level, meta: builtinMeta(id, name, STARTERS, level) });
   }
   return starters;
 }
 
-/** A board's level {w, h, palette, target}: from the code for a starter picture, else from storage. */
+/** Test boards built so far (the big ones take a moment, so only once the developer menu shows them): Map(id → {meta, level}). */
+const debugBoards = new Map();
+function debugBoard(b) {
+  const id = debugId(b.key);
+  if (!debugBoards.has(id)) {
+    const level = b.make();
+    debugBoards.set(id, { level, meta: { ...builtinMeta(id, b.name, DEBUG, level), thumb: levelThumb(level) } });
+  }
+  return debugBoards.get(id);
+}
+
+/** Copy saved progress fields onto a built-in board's meta. */
+function applySaved(meta, saved) { if (saved) for (const k of STARTER_SAVED) if (saved[k] !== undefined) meta[k] = saved[k]; }
+
+let syncing = null;
+/** List the Debug folder's test boards while the developer menu shows them, and take them out when it doesn't. */
+export function syncDebugBoards() {
+  if (syncing) return syncing.then(syncDebugBoards);
+  const isDebug = (m) => m.builtin && m.folder === DEBUG;
+  const listed = metas.some(isDebug);
+  if (!showTestBoards()) {
+    if (listed) { hiddenSaved = hiddenSaved.concat(metas.filter(isDebug).map(savedFields)); metas = metas.filter((m) => !isDebug(m)); }
+    renderLibrary();
+    return Promise.resolve();
+  }
+  if (listed) { renderLibrary(); return Promise.resolve(); }
+  syncing = (async () => {
+    const slow = TEST_BOARDS.some((b) => !debugBoards.has(debugId(b.key)));
+    if (slow) toast('Building test boards…', 10000);
+    const list = [];
+    for (const b of TEST_BOARDS) {
+      if (slow) await new Promise((r) => setTimeout(r, 0)); // let the page paint between boards
+      const { meta } = debugBoard(b);
+      applySaved(meta, hiddenSaved.find((h) => h.id === meta.id));
+      list.push(meta);
+    }
+    hiddenSaved = hiddenSaved.filter((h) => !list.some((m) => m.id === h.id));
+    if (showTestBoards() && !metas.some(isDebug)) metas = metas.concat(list);
+    renderLibrary();
+    if (slow) toast('Test boards ready', 1400);
+  })().catch((e) => toast('Test boards failed: ' + e.message, 4000)).finally(() => { syncing = null; });
+  return syncing;
+}
+
+/** A board's level {w, h, palette, target}: from the code for a built-in board, else from storage. */
 export async function loadLevel(meta) {
-  const s = meta.builtin && starterBoards().get(meta.id);
-  if (s) return s.level;
+  if (meta.builtin) {
+    const s = starterBoards().get(meta.id) || debugBoards.get(meta.id);
+    if (s) return s.level;
+    const b = TEST_BOARDS.find((t) => debugId(t.key) === meta.id);
+    if (b) return debugBoard(b).level;
+  }
   const lb = await store.getBytes('L_' + meta.id);
   if (!lb) throw new Error('Level data missing');
   const L = unpack(lb);
@@ -81,28 +139,49 @@ export async function addLevel(name, level, folder = UPLOADS) {
 }
 
 /**
- * Load the library: the player's own boards from storage, plus the starter pictures built from the code with their
- * saved progress. Older saves stored the starters like imports: their game states move to the starter ids.
+ * Load the library: the player's own boards from storage, plus the built-in boards (starter pictures, and test boards
+ * while the developer menu shows them) built from the code with their saved progress. Older saves stored built-in
+ * boards like imports: their game states move to the built-in ids and their stored copies are deleted.
  */
 export async function loadLibrary() {
   let stored = null;
   try { stored = await store.getJSON('meta'); } catch (e) { console.warn('Unreadable library, starting fresh', e); }
-  const builtin = [...starterBoards().values()];
-  const { own, progress, moved } = splitStarters(stored, builtin.map((s) => s.meta));
+  const builtin = [...starterBoards().values()].map((s) => s.meta);
+  const tests = TEST_BOARDS.map((b) => ({ id: debugId(b.key), name: b.name, test: b.key }));
+  const { own, progress, moved } = splitBuiltins(stored, [...builtin, ...tests]);
   for (const [from, to] of moved) {
     try {
-      const st = await store.getBytes('S_' + from);
+      const st = to && await store.getBytes('S_' + from);
       if (st && !(await store.getBytes('S_' + to))) await store.putBytes('S_' + to, st);
       await store.del('L_' + from); await store.del('S_' + from);
     } catch (e) { console.warn('Could not carry over', from, e); }
   }
-  for (const { meta } of builtin) {
-    const saved = progress.get(meta.id);
-    if (saved) for (const k of STARTER_SAVED) if (saved[k] !== undefined) meta[k] = saved[k];
+  for (const meta of builtin) {
+    applySaved(meta, progress.get(meta.id));
     if (!meta.thumb) meta.thumb = levelThumb(starterBoards().get(meta.id).level);
   }
-  metas = [...own, ...builtin.map((s) => s.meta)];
+  hiddenSaved = tests.filter((t) => progress.has(t.id))
+    .map((t) => ({ ...savedFields(progress.get(t.id)), id: t.id, name: t.name, folder: DEBUG, builtin: true }));
+  metas = [...own, ...builtin];
   if (stored) await saveMetas();
+  if (showTestBoards()) syncDebugBoards(); // builds in the background; the library shows meanwhile
+}
+
+/** Start every board over, hidden test boards included (Saves → Reset progress). */
+export async function resetAllProgress() {
+  for (const h of hiddenSaved) await store.del('S_' + h.id);
+  hiddenSaved = [];
+  await resetProgress(metas);
+}
+
+/** Start boards over: their saved games are deleted and their progress cleared. */
+export async function resetProgress(list) {
+  for (const m of list) {
+    await store.del('S_' + m.id);
+    m.progress = 0; m.done = false; m.started = false; delete m.played;
+  }
+  await saveMetas();
+  renderLibrary();
 }
 
 /** Delete boards (metas) with their level and game state. Returns how many were deleted. */
@@ -148,13 +227,13 @@ export function renderLibrary() {
     menu.addEventListener('click', async (e) => {
       e.stopPropagation();
       const a = e.target.dataset.a;
-      if (a !== 'restart' && isProtectedBoard(m)) return; // starter pictures stay as they are
+      if (a !== 'restart' && isProtectedBoard(m)) return; // built-in boards stay as they are
       if (a === 'delete') {
         if (e.target.dataset.armed) {
           await deleteLevels([m]); renderLibrary();
         } else { e.target.dataset.armed = '1'; e.target.textContent = 'Tap again to delete'; }
       } else if (a === 'restart') {
-        await store.del('S_' + m.id); m.progress = 0; m.done = false; m.started = false; await saveMetas(); renderLibrary();
+        await resetProgress([m]);
         toast('Shuffled a fresh board');
       } else if (a === 'rename') {
         const v = prompt('Name', m.name);

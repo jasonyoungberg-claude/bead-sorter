@@ -1,5 +1,6 @@
 // Core rules. Board cells hold a bead color (0 = empty). Target colors come from the image.
 // A bead in a hole of its own color is locked. Beads only move into empty holes of their color, or into the tray.
+// Two developer rules (game.rules, set by ui/dev.js, never saved) relax that: an endless tray, and drops into any hole.
 
 export class Game {
   constructor(level, st) {
@@ -14,6 +15,7 @@ export class Game {
     this.undoStack = st.undo || [];
     this.redoStack = st.redo || [];
     this.moves = st.moves || 0;
+    this.rules = { infiniteTray: false, anyHole: false };
     const n = this.n;
     this.total = new Uint32Array(n + 1);
     this.correct = new Uint32Array(n + 1);
@@ -37,7 +39,9 @@ export class Game {
   get won() { return this.correctTotal === this.N; }
   isLocked(i) { const b = this.beads[i]; return b !== 0 && b === this.target[i]; }
   isDone(c) { return this.correct[c] === this.total[c]; }
-  trayFree() { return this.capacity - this.trayCount; }
+  /** Beads the tray can hold now: the unlocked slots, or Infinity with the infinite-tray rule. */
+  get trayCap() { return this.rules.infiniteTray ? Infinity : this.capacity; }
+  trayFree() { return this.trayCap - this.trayCount; }
 
   nextGen() {
     if (++this.gen === 0xffffffff) { this.mark.fill(0); this.gen = 1; }
@@ -162,14 +166,18 @@ export class Game {
 
   selCount(sel) { return sel ? (sel.src === 'board' ? sel.cells.length : sel.count) : 0; }
 
-  canDrop(sel, t) { return sel && this.beads[t] === 0 && this.target[t] === sel.color; }
+  /** An empty hole of the selection's color, or with the any-hole rule any empty hole. */
+  canDrop(sel, t) {
+    return !!sel && this.beads[t] === 0 && this.target[t] !== 0 && (this.rules.anyHole || this.target[t] === sel.color);
+  }
 
   moveToBoard(sel, t, single) {
     if (!this.canDrop(sel, t)) return null;
     const c = sel.color;
     const want = single ? 1 : this.selCount(sel);
     const { beads, target } = this;
-    const to = this.costOrder(t, (j) => beads[j] === 0 && target[j] === c, want);
+    const tc = target[t]; // the tapped hole's color: the drop fills it and its empty neighbours of that color
+    const to = this.costOrder(t, (j) => beads[j] === 0 && target[j] === tc, want);
     const k = to.length;
     const rec = { c, k, from: sel.src === 'board' ? sel.cells.slice(0, k) : null, to, unlock: -1 };
     return this.commit(rec);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
-  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, splitStarters,
+  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG,
 } from '../../src/core/folders.js';
 
 let n = 0;
@@ -56,36 +56,46 @@ describe('folders', () => {
     expect(uniqueFolderName(metas, '   ')).toBe('New folder');
     expect(uniqueFolderName([board('a', { folder: 'x'.repeat(40) })], 'x'.repeat(50))).toBe('x'.repeat(38) + ' 2');
     expect(cleanFolderName('  two   words ')).toBe('two words');
-    expect(uniqueFolderName([], 'starter Pictures')).toBe('starter Pictures 2'); // kept for the starters
+    expect(uniqueFolderName([], 'built-IN')).toBe('built-IN 2'); // kept for the built-in folders
+    expect(uniqueFolderName([], 'Debug')).toBe('Debug 2');
   });
 
-  it('protects the starter pictures folder', () => {
+  it('protects the Built-in and Debug folders', () => {
+    expect(STARTERS).toBe('Built-in');
     expect(isProtectedFolder(STARTERS)).toBe(true);
-    expect(isProtectedFolder('starter pictures')).toBe(true);
+    expect(isProtectedFolder('built-in')).toBe(true);
+    expect(isProtectedFolder(DEBUG)).toBe(true);
     expect(isProtectedFolder(UPLOADS)).toBe(false);
     expect(isProtectedBoard(board('Cactus', { folder: STARTERS }))).toBe(true);
+    expect(isProtectedBoard(board('2 beads', { folder: DEBUG }))).toBe(true);
     expect(isProtectedBoard(board('Mine', { folder: undefined }))).toBe(false);
   });
 
-  it('separates starter progress from the player\'s own boards', () => {
-    const starters = [{ id: starterId('Little heart'), name: 'Little heart' }, { id: starterId('Cactus'), name: 'Cactus' }];
-    expect(starters[0].id).toBe('starter-little-heart');
+  it('separates built-in progress from the player\'s own boards', () => {
+    const builtins = [{ id: starterId('Little heart'), name: 'Little heart' }, { id: starterId('Cactus'), name: 'Cactus' },
+      { id: debugId('pair'), name: '2 beads', test: 'pair' }];
+    expect(builtins[0].id).toBe('starter-little-heart');
+    expect(builtins[2].id).toBe('debug-pair');
     const stored = [
       { id: 'u1', name: 'Mine', folder: 'Art', created: 9 },
       { id: 'old2', name: 'Cactus', created: 5, progress: 0.4 }, // a second "Cactus" before folders: the player's own
       { id: 'old1', name: 'Cactus', created: 1, progress: 0.7 }, // the seeded starter from an older save
       { id: 'u2', name: 'Loose', created: 3 }, // before folders: goes to Uploads
-      { id: 'u3', name: 'Sneaky', folder: 'starter pictures', created: 4 }, // not a starter: out of the protected folder
+      { id: 'u3', name: 'Sneaky', folder: 'Built-in', created: 4 }, // not a starter: out of the protected folder
+      { id: 'u4', name: 'Older preview', folder: 'Starter pictures', created: 2 }, // the starters' earlier folder name
       { id: 'starter-little-heart', name: 'Broken name', progress: 0.2, done: false, started: true },
       { id: 'starter-gone', name: 'Removed starter' },
+      { id: 't1', name: '2 beads', test: 'pair', created: 6, done: true }, // a stored test board from before Debug
+      { id: 't2', name: 'Old test', test: 'removed', created: 7 }, // a test board the code no longer has
       null, 'junk', { name: 'no id' },
     ];
-    const { own, progress, moved } = splitStarters(stored, starters);
-    expect(own.map((m) => `${m.id} ${m.folder}`)).toEqual(['u1 Art', 'u2 Uploads', 'u3 Uploads', 'old2 Uploads']);
+    const { own, progress, moved } = splitBuiltins(stored, builtins);
+    expect(own.map((m) => `${m.id} ${m.folder}`)).toEqual(['u1 Art', 'u2 Uploads', 'u3 Uploads', 'u4 Uploads', 'old2 Uploads']);
     expect(progress.get('starter-cactus').progress).toBe(0.7);
     expect(progress.get('starter-little-heart').started).toBe(true);
-    expect(moved).toEqual([['old1', 'starter-cactus']]);
-    expect(splitStarters(null, starters)).toEqual({ own: [], progress: new Map(), moved: [] });
+    expect(progress.get('debug-pair').done).toBe(true);
+    expect(moved).toEqual([['t2', null], ['old1', 'starter-cactus'], ['t1', 'debug-pair']]);
+    expect(splitBuiltins(null, builtins)).toEqual({ own: [], progress: new Map(), moved: [] });
   });
 });
 

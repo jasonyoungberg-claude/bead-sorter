@@ -217,3 +217,47 @@ describe('saved state check', () => {
     expect(stateFitsLevel(level, null)).toBe(false);
   });
 });
+
+describe('developer rules', () => {
+  it('infinite tray takes beads past capacity; off again, the tray reports full', () => {
+    // 6x1: six color-1 beads sit in color-2 holes; capacity 2.
+    const g = new Game(makeLevel(6, 1, [2, 2, 2, 2, 2, 2]), makeState([1, 1, 1, 1, 1, 1], 2, { capacity: 2 }));
+    g.rules.infiniteTray = true;
+    expect(g.trayCap).toBe(Infinity);
+    const res = g.moveToTray(g.selectBoard(0, false), false);
+    expect(res.rec.k).toBe(6);
+    expect(g.trayCount).toBe(6);
+    g.rules.infiniteTray = false;
+    expect(g.trayFree()).toBe(-4);
+    g.undo();
+    expect(g.trayCount).toBe(0);
+    expect(g.moveToTray(g.selectBoard(0, false), false).rec.k).toBe(2);
+  });
+
+  it('any-hole rule drops into an empty hole of another color, filling its same-color neighbours', () => {
+    // 5x1 wants [1,1,2,2,2]; beads [2,2,0,0,1].
+    const g = new Game(makeLevel(5, 1, [1, 1, 2, 2, 2]), makeState([2, 2, 0, 0, 1], 2));
+    const sel1 = g.selectBoard(4, false); // the lone color-1 bead
+    expect(g.canDrop(sel1, 2)).toBe(false);
+    g.rules.anyHole = true;
+    expect(g.canDrop(sel1, 2)).toBe(true);
+    const res = g.moveToBoard(sel1, 3, false);
+    expect([...res.to]).toEqual([3]);
+    expect([...g.beads]).toEqual([2, 2, 0, 1, 0]);
+    expect(g.isLocked(3)).toBe(false); // a bead in the wrong hole can be picked up again
+    // The color-2 pair dropped on hole 2 fills only that hole: the other empty color-2 hole (4) is cut off by hole 3.
+    const pair = g.selectBoard(0, false);
+    const r2 = g.moveToBoard(pair, 2, false);
+    expect(r2.rec.k).toBe(1);
+    expect(g.beads[2]).toBe(2);
+    expect(g.correctTotal).toBe(1);
+    g.undo(); g.undo();
+    expect([...g.beads]).toEqual([2, 2, 0, 0, 1]);
+  });
+
+  it('never drops into a gap', () => {
+    const g = new Game(makeLevel(3, 1, [1, 0, 2]), makeState([2, 0, 1], 2));
+    g.rules.anyHole = true;
+    expect(g.canDrop(g.selectBoard(0, false), 1)).toBe(false);
+  });
+});
