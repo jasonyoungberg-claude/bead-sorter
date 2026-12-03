@@ -1,19 +1,22 @@
 {
   "name": "bead-sorter",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "A relaxing mobile game: sort beads into holes by color to reveal pixel art.",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "vite build && playwright test",
+    "check": "npm test && npm run test:e2e",
     "android": "vite build && npx cap sync android"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
   "dependencies": {
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.0.0",
@@ -24,6 +27,8 @@
   "devDependencies": {
     "@capacitor/android": "^9.0.0",
     "@capacitor/cli": "^9.0.0",
-    "vite": "^8.4.1"
+    "@playwright/test": "1.63.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
