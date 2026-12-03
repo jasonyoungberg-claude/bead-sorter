@@ -5,8 +5,8 @@
  * so a preset looks and costs about the same on every phone: a 3x screen renders Low at 33% and Medium at 67%, a 2x
  * screen Low at 50%. Medium's 2x is about the finest detail an eye resolves at phone distance (~1 arcminute at 30 cm
  * is ~0.09 mm, about half a CSS pixel), so it looks nearly as sharp as High while drawing half the pixels on 3x screens.
- * smooth anti-aliases the borders between cells (shapes inside a cell are always smoothed, for free). It reads the
- * neighbor cells for pixels on a border, which is most pixels when zoomed out, so Low leaves it off.
+ * smooth anti-aliases the borders between cells (shapes inside a cell are always smoothed, for free). It costs two
+ * texture reads (one filtered) per pixel on a border, which is most pixels when zoomed out, so Low leaves it off.
  */
 export const PRESETS = {
   low: { fps: 30, density: 1, smooth: false },

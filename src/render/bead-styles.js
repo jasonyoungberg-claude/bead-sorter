@@ -195,23 +195,4 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   }
   return mix(flatCol, col, k);
 }
-
-// The color a cell shows along its border (the background for gaps and outside the board): its pixel color, or
-// its flat color when zoomed out. Neighbors blend it in across the shared edge. Kept cheap: no shape is evaluated,
-// and the selection and animation flags are left out (they would only tint a one-pixel blend).
-vec3 edgeCol(ivec2 c){
-  if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, uSize))) return uBg;
-  uvec4 cell = texelFetch(uCells, c, 0);
-  uint t = cell.r | (cell.g << 8u);
-  if (t == 0u) return uBg;
-  vec3 tc = pal(t);
-  float k = detail();
-  if (k >= 1.0 && uFlash == 0) return tc; // close up, every cell's border is its pixel color
-  uint bd = cell.b | (cell.a << 8u);
-  bool fused = bd == t;
-  bool empty = bd == 0u;
-  float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
-  vec3 flatCol = flatCell(tc, empty ? tc : pal(bd), empty, empty && int(t) == uSel, fused, false, pulse);
-  return mix(flatCol, tc, k) + flashGlow(c, t, fused);
-}
 `;
