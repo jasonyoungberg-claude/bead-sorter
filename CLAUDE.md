@@ -44,6 +44,7 @@ src/
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
+    test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
@@ -64,6 +65,7 @@ src/
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).
     builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
+    dev.js             Developer menu (tap the version 5 times): infinite tray, wrong-color moves, perf overlay, test boards.
   play/                Play screen.
     state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
     session.js         openLevel, goMenu, saveNow/scheduleSave, win-panel buttons.
@@ -78,6 +80,7 @@ src/
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
     reset.js           Start-over button and its confirmation: reshuffle the open picture.
+    perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).

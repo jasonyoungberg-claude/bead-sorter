@@ -6,6 +6,7 @@ import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flight
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
 import { fpsCap, pixelRatio } from '../ui/graphics.js';
 import { frameLimiter } from '../core/graphics.js';
+import { perfFrame } from './perf.js';
 
 let lastFrame = 0;
 let arrivalsUntil = 0; // board "pop" animations finish ~0.35s after their arrival time
@@ -26,6 +27,7 @@ function frame(ts) {
   const g = P.game;
   if (!g) return;
   if (!limiter(ts, fpsCap())) { P.raf = requestAnimationFrame(frame); return; }
+  const cpu0 = performance.now();
   const t = now();
   const dt = Math.min(0.05, lastFrame ? (ts - lastFrame) / 1000 : 0.016);
   lastFrame = ts;
@@ -50,20 +52,22 @@ function frame(ts) {
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
   const boardSel = P.sel && P.sel.src === 'board';
   const rad = tr.s / 2;
+  const vis = Math.min(tr.shown, tr.cols * tr.rows); // an infinite tray can hold more beads than it shows
   let k = 0;
-  for (const [c, cnt] of P.trayList) {
+  slots: for (const [c, cnt] of P.trayList) {
     // a color's slots: beads about to take off (lifted), beads sitting, then empty slots for beads still arriving
     const hiddenFrom = cnt - P.pending[c], out = outgoingCount(c);
     for (let o = 0; o < cnt; o++, k++) {
+      if (k >= vis) break slots;
       const p = slotPos(k);
       if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
       const sel = o < out || (selTray && selTray.color === c && o - out < selTray.count) ? 1 : 0;
       r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel);
     }
   }
-  for (; k < tr.shown; k++) {
+  for (; k < vis; k++) {
     const p = slotPos(k);
-    r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.capacity ? 1 : 2, boardSel && k < g.capacity ? 1 : 0);
+    r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0);
   }
   drawLifted(r, t);
   drawFlights(r, t);
@@ -82,5 +86,7 @@ function frame(ts) {
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t);
-  if (anim || P.dirtyFrame) kick();
+  const more = !!(anim || P.dirtyFrame);
+  if (more) kick();
+  perfFrame(ts, performance.now() - cpu0, more);
 }

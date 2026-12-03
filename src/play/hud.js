@@ -12,8 +12,8 @@ export function updateHud() {
   $('redoBtn').disabled = !g.redoStack.length;
   $('findBtn').disabled = !P.sel;
   const lbl = $('trayLabel');
-  lbl.textContent = `Tray ${g.trayCount} / ${g.capacity}` + (g.doneColors < g.colorCount ? ` · ${g.doneColors}/${g.colorCount} colors done` : '');
-  lbl.classList.toggle('full', g.trayCount >= g.capacity);
+  lbl.textContent = `Tray ${g.trayCount} / ${g.trayCap === Infinity ? '∞' : g.capacity}` + (g.doneColors < g.colorCount ? ` · ${g.doneColors}/${g.colorCount} colors done` : '');
+  lbl.classList.toggle('full', g.trayCount >= g.trayCap);
   const badge = $('selBadge');
   const n = g.selCount(P.sel);
   badge.textContent = n ? `${n.toLocaleString()} selected` : '';

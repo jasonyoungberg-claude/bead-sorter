@@ -63,6 +63,21 @@ tune it on its own, and untick the ones to leave out.
   the closest pair until it is farther apart than the threshold; max colors joins the pair with the lowest Ward
   cost, so rare colors fold into close common ones first while large distinct areas keep theirs.
 
+## Developer menu
+In Settings, tap the version line 5 times to show a **Developer** row. Its menu has four switches, saved with the
+settings:
+- **Infinite tray**: the tray takes any number of beads. It grows (with smaller slots) up to its usual height; beads
+  past that aren't drawn but still count.
+- **Performance overlay**: frame rate, average and worst frame time (JavaScript only), the longest gap between frames,
+  canvas and board size, and how long the last tap and the last level load took.
+- **Test boards**: a "Test boards" section at the end of the library with boards that test the game rather than
+  look nice: 2 beads, a checkerboard, close shades, 256 colors, islands and gaps, rings, wide and tall strips,
+  512×512 and 2048×2048. Turning it off hides them (progress is kept).
+- **Wrong-color moves**: beads can go into any empty hole; a drop fills the tapped hole and the touching empty holes
+  of that hole's color. Beads in the wrong hole can be picked up again.
+
+**Hide menu** turns every switch off and hides the row again.
+
 ## Tech
 - Plain HTML/CSS/JS built with Vite. No framework.
 - WebGL2: the board is a single fragment shader reading per-cell data from integer textures, so drawing cost depends on

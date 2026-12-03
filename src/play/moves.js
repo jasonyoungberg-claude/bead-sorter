@@ -4,7 +4,7 @@ import { $, toast } from '../ui/dom.js';
 import { sfx } from '../platform/audio.js';
 import { haptic } from '../platform/haptics.js';
 import { P } from './state.js';
-import { layout, cellCenter } from './view.js';
+import { layout, cellCenter, trayShown } from './view.js';
 import { refreshTray, slotPos } from './tray.js';
 import { updateHud } from './hud.js';
 import { setSel } from './selection.js';
@@ -18,7 +18,7 @@ import { scheduleSave } from './session.js';
 export function afterMove(res, opts = {}) {
   const g = P.game;
   refreshTray();
-  if (opts.unlockedLayout || res.unlocked) layout();
+  if (opts.unlockedLayout || res.unlocked || P.tray.shown !== trayShown()) layout();
   startMove(res, opts.sel || null);
   if (res.completed) {
     const c = res.rec.c, k = res.rec.k;

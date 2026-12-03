@@ -226,3 +226,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   align-items: center; justify-content: center; color: #fff; }
 button.chip { width: 34px; height: 34px; cursor: pointer; }
 button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); }
+
+/* Developer menu (ui/dev.js), its test-board section in the library and the performance overlay (play/perf.js) */
+.dev-row { display: none; }
+.dev-row.show { display: flex; }
+.dev-opt span small { display: block; margin-top: 2px; }
+.small.version { cursor: default; user-select: none; }
+.levels > .hint, .levels-head { grid-column: 1 / -1; }
+.levels-head { margin: 18px 2px 0; font-size: 16px; color: var(--muted); }
+.perf { position: absolute; left: 8px; top: calc(var(--st) + 62px); display: none; padding: 6px 8px; border-radius: 8px;
+  background: #000a; color: #d8ffd8; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre;
+  pointer-events: none; z-index: 5; }
+.perf.show { display: block; }

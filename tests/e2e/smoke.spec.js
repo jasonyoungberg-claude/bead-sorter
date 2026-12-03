@@ -156,6 +156,61 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('developer menu: unlock, test boards, infinite tray, wrong-color moves, perf overlay', async ({ page }) => {
+  await page.click('#settingsBtn');
+  await expect(page.locator('#devRow')).toBeHidden();
+  for (let k = 0; k < 5; k++) await page.click('#versionInfo');
+  await expect(page.locator('#devRow')).toBeVisible();
+  await page.click('#devBtn');
+  await expect(page.locator('#dev')).toHaveClass(/show/);
+  for (const id of ['#devBoards', '#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
+  await page.click('#devClose');
+  await page.click('#settingsClose');
+
+  // Test boards get their own section after the pictures.
+  await expect(page.locator('.levels-head')).toHaveText('Test boards');
+  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 10, { timeout: 20000 });
+  await page.locator('#levels .card', { hasText: 'Checkerboard' }).click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  await expect(page.locator('#perf')).toBeVisible();
+  await expect(page.locator('#perf')).toContainText('board 12×12 · 144 beads');
+
+  // Every bead starts in a hole of the other color, so one tap picks up a whole color; all of it fits in the tray.
+  const bead = await page.evaluate(() => window.__bs.P.game.beads.findIndex((b, i) => b && !window.__bs.P.game.isLocked(i)));
+  let p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  const picked = await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel));
+  expect(picked).toBeGreaterThan(await page.evaluate(() => window.__bs.P.game.capacity));
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBe(picked);
+  await expect(page.locator('#trayLabel')).toHaveText(new RegExp(`^Tray ${picked} / ∞`));
+
+  // Pick the tray's color up again and drop it into an empty hole of the other color.
+  const slot = await page.evaluate(() => { const t = window.__bs.P.tray; return { x: t.ox + t.s / 2, y: t.oy + t.s / 2 }; });
+  await page.mouse.click(slot.x, slot.y);
+  const hole = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    return g.beads.findIndex((b, i) => b === 0 && g.target[i] && g.target[i] !== window.__bs.P.sel.color);
+  });
+  expect(hole).toBeGreaterThanOrEqual(0);
+  p = await cellPoint(page, hole);
+  await page.mouse.click(p.x, p.y);
+  const placed = await page.evaluate((h) => { const g = window.__bs.P.game; return [g.beads[h] !== 0, g.beads[h] !== g.target[h]]; }, hole);
+  expect(placed).toEqual([true, true]);
+
+  // Hiding the menu turns everything off.
+  await page.click('#backBtn');
+  await page.click('#settingsBtn');
+  await page.click('#devBtn');
+  await page.click('#devHide');
+  await expect(page.locator('#devRow')).toBeHidden();
+  await page.click('#settingsClose');
+  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
+  const dev = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')).dev);
+  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, testBoards: false, anyHole: false });
+});
+
 test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
   const open = async () => {
     await page.locator('#levels .card', { hasText: 'Sunset' }).click();

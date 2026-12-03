@@ -72,6 +72,7 @@
       </header>
       <div id="trayLabel" class="tray-label"></div>
       <div id="selBadge" class="sel-badge"></div>
+      <div id="perf" class="perf"></div>
       <div id="winPanel" class="win">
         <div class="win-card">
           <div class="win-title">Complete!</div>
@@ -190,6 +191,7 @@
           first time this PR build ran. Changes here never touch the real ones.</small></span>
           <button class="btn" id="prSavesReset">Copy again</button></div>
         <div class="row builds-row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="row dev-row" id="devRow"><span>Developer</span><button class="btn" id="devBtn">Open…</button></div>
         <p class="small version" id="versionInfo"></p>
         <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
       </div>
@@ -214,6 +216,23 @@
           their test APK instead.</p>
         <div id="buildList" class="build-list"></div>
         <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu (ui/dev.js): tap the version line in Settings 5 times to show it -->
+    <div id="dev" class="modal">
+      <div class="modal-card">
+        <h2>Developer</h2>
+        <label class="row dev-opt"><span>Infinite tray<small class="small">The tray takes any number of beads</small></span>
+          <input type="checkbox" id="devTray" /></label>
+        <label class="row dev-opt"><span>Performance overlay<small class="small">Frame rate and timings over the board</small></span>
+          <input type="checkbox" id="devPerf" /></label>
+        <label class="row dev-opt"><span>Test boards<small class="small">Edge cases and huge boards in the library</small></span>
+          <input type="checkbox" id="devBoards" /></label>
+        <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
+          <input type="checkbox" id="devAnyHole" /></label>
+        <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
+          <button class="btn primary" id="devClose">Done</button></div>
       </div>
     </div>
 
