@@ -52,12 +52,13 @@ test.describe('graphics settings', () => {
   test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
     await page.click('#settingsBtn');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Medium'); // default
+    await expect(page.locator('#gfxSummary')).toHaveText('60 fps · 75%'); // 1.5x of this 2x screen
     await expect(page.locator('#gfxAdv')).toBeHidden();
     await page.click('#gfxPreset button[data-preset="low"]');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Low');
     await expect(page.locator('#gfxSummary')).toHaveText('30 fps · 50%');
     let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
-    expect([saved.fps, saved.res]).toEqual([30, 0.5]);
+    expect(saved.gfx).toBe('low');
 
     await page.click('#gfxAdvBtn');
     await expect(page.locator('#gfxAdv')).toBeVisible();
@@ -66,7 +67,7 @@ test.describe('graphics settings', () => {
     await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
     await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
     saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
-    expect(saved.res).toBe(0.8);
+    expect([saved.gfx, saved.fps, saved.res]).toEqual(['custom', 30, 0.8]);
 
     // The board canvas renders at the chosen fraction of the screen's pixel density.
     await page.click('#settingsClose');
