@@ -1,4 +1,5 @@
 // Writes pr/index.html on the gh-pages site: a list of PR previews (from each pr/<n>/preview.json) and the APK.
+// Also writes pr/index.json, the same list for the Android app's build switcher (src/platform/builds.js).
 // Usage: node scripts/pages-index.mjs <site-dir>
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,13 @@ a{color:#ff7a93}li{margin:10px 0}small{display:block;color:#9097a8}</style></hea
 ${apk ? `<p><a href="../apk/${esc(apk.apk)}">Android APK ${esc(apk.version)} (build ${esc(apk.build)})</a></p>` : ''}
 <h2>Open pull requests</h2>
 ${rows ? `<ul>${rows}</ul>` : '<p>No open pull requests.</p>'}
-<p><small>Each preview keeps its own saves, separate from the main version.</small></p>
+<p><small>Each preview starts with a copy of your saves from the main version, then keeps its own.</small></p>
 </body></html>
 `);
+
+// For the app: each preview with its build info (from pr/<n>/build.json; no file list) and whether it has a test APK.
+const readJSON = (...p) => { try { return JSON.parse(readFileSync(join(prDir, ...p), 'utf8')); } catch { return null; } };
+writeFileSync(join(prDir, 'index.json'), JSON.stringify(previews.map((p) => {
+  const { files, ...build } = readJSON(String(p.number), 'build.json') || {};
+  return { ...p, build: files ? build : null, apk: existsSync(join(prDir, String(p.number), 'apk', 'version.json')) };
+}), null, 1));

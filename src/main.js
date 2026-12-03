@@ -7,6 +7,7 @@ import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
+import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
 import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
@@ -22,7 +23,8 @@ initInput();
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
-    if (isSettingsOpen()) closeSettings();
+    if (isBuildsOpen()) closeBuilds();
+    else if (isSettingsOpen()) closeSettings();
     else if (P.game) goMenu();
     else CapApp.exitApp();
   });
@@ -35,5 +37,6 @@ if (Capacitor.isNativePlatform()) {
   await loadLibrary();
   renderLibrary();
   initUpdate();
+  initBuilds();
   window.__bs = { P, store, importFiles, openLevel, get metas() { return metas; } }; // debug handle, used by e2e tests
 })();
