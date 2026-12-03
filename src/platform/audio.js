@@ -49,10 +49,16 @@ export const sfx = {
   select(n = 1) {
     if (!ok()) return;
     const t = ctx.currentTime;
-    click(t, 1.0, 0.6);
-    if (n > 1) click(t + 0.03, 1.12, 0.3);
+    click(t, 1.0, 0.32);
+    if (n > 1) click(t + 0.03, 1.12, 0.18);
   },
-  deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.35); },
+  /** Mirrors the rise: a soft click as the beads let go, and one as they settle back (the fall takes ~0.13 s). */
+  deselect() {
+    if (!ok()) return;
+    const t = ctx.currentTime;
+    click(t, 0.95, 0.2);
+    click(t + 0.12, 0.9, 0.24);
+  },
   /** Selection rising in waves: a click per wave (seconds from now), loud for the first few, then fading out. */
   rise(waves) {
     if (!ok()) return;
