@@ -38,6 +38,11 @@ android {
         }
     }
     buildTypes {
+        // Debug/test APKs (PR builds, local builds) are a separate app: own ID, name and saves. They can't replace or
+        // update the real game, and the real game's updates never touch them.
+        debug {
+            applicationIdSuffix ".test"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

@@ -7,7 +7,8 @@ import { BUILD } from './build-info.js';
 // Native side: android/app/src/main/java/com/beadsorter/app/AppUpdaterPlugin.java
 const AppUpdater = registerPlugin('AppUpdater');
 
-export const updatesSupported = () => Capacitor.getPlatform() === 'android' && !!BUILD.updateUrl;
+// Only the real app built from main updates itself; PR test builds and local builds don't.
+export const updatesSupported = () => Capacitor.getPlatform() === 'android' && BUILD.channel === 'main' && !!BUILD.updateUrl;
 
 /** {version, build, apkUrl} when a newer APK is published, otherwise null. Never throws. */
 export async function checkForUpdate() {
