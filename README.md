@@ -22,6 +22,7 @@ Transparent pixels become gaps in the board.
 - Plain HTML/CSS/JS built with Vite. No framework.
 - WebGL2: the board is a single fragment shader reading per-cell data from integer textures, so drawing cost depends on
   screen size, not board size (tested with a 2048×2048 board, 4.2M beads). Tray and flying beads are instanced sprites.
+- Icons from [Lucide](https://lucide.dev) (ISC license, in `public/licenses/lucide.txt`), inlined as SVG.
 - Synthesized Web Audio sound effects. Haptics via `@capacitor/haptics` on Android.
 - Saves to IndexedDB on the web (persistent storage requested) and to app-private files via `@capacitor/filesystem` on Android.
 

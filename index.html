@@ -16,16 +16,16 @@
         <h1><span class="logo-bead"></span>Bead Sorter</h1>
         <div class="menu-actions">
           <label class="btn primary" title="Add images or .zip files">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            <svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
             <span>Add images</span>
             <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip" hidden />
           </label>
           <button class="btn" id="pasteBtn" title="Paste an image from the clipboard">
-            <svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg>
+            <svg viewBox="0 0 24 24" data-lucide="clipboard"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
             <span>Paste</span>
           </button>
           <button class="btn icon" id="settingsBtn" title="Settings">
-            <svg viewBox="0 0 24 24"><path d="M10.38 4.98L10.66 2.49A9.6 9.6 0 0 1 13.34 2.49L13.62 4.98A7.2 7.2 0 0 1 15.82 5.89L17.78 4.33A9.6 9.6 0 0 1 19.67 6.22L18.11 8.18A7.2 7.2 0 0 1 19.02 10.38L21.51 10.66A9.6 9.6 0 0 1 21.51 13.34L19.02 13.62A7.2 7.2 0 0 1 18.11 15.82L19.67 17.78A9.6 9.6 0 0 1 17.78 19.67L15.82 18.11A7.2 7.2 0 0 1 13.62 19.02L13.34 21.51A9.6 9.6 0 0 1 10.66 21.51L10.38 19.02A7.2 7.2 0 0 1 8.18 18.11L6.22 19.67A9.6 9.6 0 0 1 4.33 17.78L5.89 15.82A7.2 7.2 0 0 1 4.98 13.62L2.49 13.34A9.6 9.6 0 0 1 2.49 10.66L4.98 10.38A7.2 7.2 0 0 1 5.89 8.18L4.33 6.22A9.6 9.6 0 0 1 6.22 4.33L8.18 5.89A7.2 7.2 0 0 1 10.38 4.98Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg viewBox="0 0 24 24" data-lucide="settings"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
       </header>
@@ -47,7 +47,7 @@
       <canvas id="gl"></canvas>
       <header class="topbar">
         <button class="btn icon ghost" id="backBtn" title="Levels">
-          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+          <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <div class="title-wrap">
           <div id="levelName" class="level-name"></div>
@@ -55,16 +55,16 @@
         </div>
         <div id="progressText" class="pct">0%</div>
         <button class="btn icon ghost" id="findBtn" title="Find a spot for the selected beads" disabled>
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+          <svg viewBox="0 0 24 24" data-lucide="search"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
         </button>
         <button class="btn icon ghost" id="fitBtn" title="Fit board">
-          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <svg viewBox="0 0 24 24" data-lucide="scan"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
         </button>
         <button class="btn icon ghost" id="undoBtn" title="Undo">
-          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+          <svg viewBox="0 0 24 24" data-lucide="undo-2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
         </button>
         <button class="btn icon ghost" id="redoBtn" title="Redo">
-          <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>
+          <svg viewBox="0 0 24 24" data-lucide="redo-2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></svg>
         </button>
       </header>
       <div id="trayLabel" class="tray-label"></div>
