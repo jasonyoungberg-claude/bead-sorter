@@ -1,7 +1,7 @@
 // Import flow: file picker, Paste button, Ctrl+V, and drag & drop all funnel into importFiles().
 import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
-import { imageToLevel } from '../core/pixel-art.js';
+import { imageToLevel } from '../core/import-pipeline.js';
 import { addLevel, renderLibrary } from './library.js';
 import { P } from '../play/state.js';
 import { goMenu } from '../play/session.js';

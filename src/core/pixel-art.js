@@ -1,4 +1,5 @@
-// Pure pixel-art analysis: upscale detection and level building from raw pixels.
+// Pure pixel-art analysis: exact upscale detection and level building from a grid of pixels.
+// The full import pipeline (grid fitting, background, colors) is core/import-pipeline.js.
 // No DOM access, so everything here runs (and is tested) in Node.
 // Pixels are Uint32 values in ABGR order (little-endian view of canvas RGBA bytes).
 
@@ -84,25 +85,6 @@ export function detectScale(w, h, px, tol = 0) {
   return { sx, ox, sy, oy };
 }
 
-function cellCenters(len, s, o) {
-  const c = [];
-  let start = 0;
-  if (o > 0) { c.push(Math.floor((o - 1) / 2)); start = o; }
-  for (let a = start; a < len; a += s) { const e = Math.min(len, a + s); c.push(Math.floor((a + e - 1) / 2)); }
-  return c;
-}
-
-function countColorsUpTo(px, limit) {
-  const set = new Set();
-  for (let i = 0; i < px.length; i++) {
-    const p = px[i];
-    if ((p >>> 24) < 128) continue;
-    set.add(p & 0xffffff);
-    if (set.size > limit) break;
-  }
-  return set.size;
-}
-
 function hueKey(rgb) {
   const r = (rgb & 255) / 255, g = ((rgb >>> 8) & 255) / 255, b = ((rgb >>> 16) & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
@@ -159,31 +141,4 @@ export function buildLevel(W, H, cells, mergeTol = 0) {
     palette[r * 3] = c & 255; palette[r * 3 + 1] = (c >>> 8) & 255; palette[r * 3 + 2] = (c >>> 16) & 255;
   });
   return { w: W, h: H, palette, target };
-}
-
-function sampleGrid(w, h, px, sc) {
-  const xs = cellCenters(w, sc.sx, sc.ox), ys = cellCenters(h, sc.sy, sc.oy);
-  const W = xs.length, H = ys.length, out = new Uint32Array(W * H);
-  for (let j = 0; j < H; j++) {
-    const row = ys[j] * w;
-    for (let i = 0; i < W; i++) out[j * W + i] = px[row + xs[i]];
-  }
-  return { W, H, out };
-}
-
-/** Convert raw RGBA to a level. Returns {level, scale:{sx,sy}, tolerant} */
-export function imageToLevel(w, h, data) {
-  const px = new Uint32Array(data.buffer, data.byteOffset, w * h);
-  let sc = detectScale(w, h, px, 0);
-  let tolerant = false;
-  if (sc.sx === 1 && sc.sy === 1 && w * h > 64 && countColorsUpTo(px, 64) > 64) {
-    // Maybe a JPEG or lightly blurred upscale: retry with a small color tolerance.
-    const t = detectScale(w, h, px, 36);
-    if (t.sx >= 2 && t.sy >= 2) { sc = t; tolerant = true; }
-  }
-  if (sc.sx === 1 && sc.sy === 1) {
-    return { level: buildLevel(w, h, px.slice()), scale: sc, tolerant };
-  }
-  const g = sampleGrid(w, h, px, sc);
-  return { level: buildLevel(g.W, g.H, g.out, tolerant ? 36 : 0), scale: sc, tolerant };
 }

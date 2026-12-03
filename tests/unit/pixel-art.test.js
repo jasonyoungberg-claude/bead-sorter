@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { detectScale, buildLevel, imageToLevel } from '../../src/core/pixel-art.js';
+import { detectScale, buildLevel } from '../../src/core/pixel-art.js';
+import { imageToLevel } from '../../src/core/import-pipeline.js';
 import { px, pixelsFromAscii, upscale, rgba } from './helpers.js';
 
 const PAL = { r: [220, 40, 40], g: [40, 200, 60], b: [40, 60, 220], y: [240, 220, 40], k: [10, 10, 10] };
