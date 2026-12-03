@@ -44,20 +44,23 @@ export class Game {
     return this.gen;
   }
 
-  // BFS over 4-neighbours accepting cells where pred(j) is true. Returns cells in BFS order.
+  // BFS over 8-neighbours (edges and corners) accepting cells where pred(j) is true. Returns cells in BFS order.
   flood(start, pred, limit = Infinity) {
     const { w, h, queue, mark } = this;
     const g = this.nextGen();
     let head = 0, tail = 0;
     queue[tail++] = start; mark[start] = g;
-    while (head < tail && tail < limit) {
+    scan: while (head < tail && tail < limit) {
       const i = queue[head++];
-      const x = i % w;
-      const nb0 = x > 0 ? i - 1 : -1, nb1 = x < w - 1 ? i + 1 : -1, nb2 = i >= w ? i - w : -1, nb3 = i + w < w * h ? i + w : -1;
-      for (const j of [nb0, nb1, nb2, nb3]) {
-        if (j < 0 || mark[j] === g || !pred(j)) continue;
-        mark[j] = g; queue[tail++] = j;
-        if (tail >= limit) break;
+      const x = i % w, y = (i - x) / w;
+      const x0 = x > 0 ? x - 1 : x, x1 = x < w - 1 ? x + 1 : x;
+      const y0 = y > 0 ? y - 1 : y, y1 = y < h - 1 ? y + 1 : y;
+      for (let ny = y0; ny <= y1; ny++) {
+        for (let nx = x0, j = ny * w + x0; nx <= x1; nx++, j++) {
+          if (mark[j] === g || !pred(j)) continue;
+          mark[j] = g; queue[tail++] = j;
+          if (tail >= limit) break scan;
+        }
       }
     }
     return queue.slice(0, Math.min(tail, limit));

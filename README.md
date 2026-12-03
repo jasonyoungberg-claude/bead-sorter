@@ -4,7 +4,7 @@ A relaxing sorting game: import pixel art, and every pixel becomes a bead hole. 
 sort them back by color to reveal the picture.
 
 ## Rules
-- Tap a bead to pick it up together with every touching bead of the same color. Long-press to pick up just one.
+- Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count). Long-press to pick up just one.
 - Tap an empty hole of that color: the selected beads fill that hole and the touching empty holes of the same color.
   Long-press a hole to drop just one bead. Leftover beads stay selected.
 - Beads in a hole of their own color are fused in place and can't move.
