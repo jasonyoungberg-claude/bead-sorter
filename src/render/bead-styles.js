@@ -2,7 +2,7 @@
 // Which colors get a symbol is decided in core/symbols.js; the symbol id travels in the palette texture's alpha.
 
 /** Bead shapes as stored in settings; the index is the shader's uShape. */
-export const BEAD_SHAPES = ['circle', 'square', 'octagon'];
+export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'];
 export const shapeIndex = (name) => Math.max(0, BEAD_SHAPES.indexOf(name));
 
 /** Shared GLSL: bead shape, symbols and lighting, used by the board and the tray/flight sprites. Needs COMMON first. */
@@ -21,7 +21,7 @@ float sdOct(vec2 p, float r){ const vec3 k = vec3(-0.9238795325, 0.3826834323, 0
   p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
 float sdBead(vec2 f, float r){
   if (uShape == 1) return sdRBox(f, vec2(r * 0.9), 0.05);
-  if (uShape == 2) return sdOct(f, r * 0.96);
+  if (uShape >= 2) return sdOct(f, r * 0.96); // octagon and gem
   return length(f) - r;
 }
 vec2 sdGrad(vec2 f, float r, float d){
@@ -68,11 +68,11 @@ vec2 facetLight(vec2 t){
   vec3 n = normalize(vec3(t, 1.0)), h = normalize(normalize(LIGHT) + vec3(0.0, 0.0, 1.0));
   return vec2(facet(t), pow(max(dot(n, h), 0.0), 24.0));
 }
-// The octagon bead's cut-gem top, like a brilliant's crown: a flat table (exactly the bead's color, where the
+// The gem bead's top, like a brilliant's crown: a flat table (exactly the bead's color, where the
 // symbol sits), a star facet on each table side pointing out to the girdle, and a kite facet at each corner.
 // Returns the facets' light (x brightness, y glint) and in z how much of the point is facet rather than table.
 vec3 gemTop(vec2 f, float R, float aa){
-  const float Q = 0.7853981634, TAN = 0.4142135624, T_STAR = 0.42, T_KITE = 0.8, TABLE = 0.52;
+  const float Q = 0.7853981634, TAN = 0.4142135624, T_STAR = 0.42, T_KITE = 0.8, TABLE = 0.62;
   float k = floor(atan(f.y, f.x) / Q + 0.5);           // nearest side
   vec2 n = vec2(cos(k * Q), sin(k * Q));
   float h = dot(f, n), w = dot(f, vec2(-n.y, n.x));    // across toward the side, and along it
@@ -87,16 +87,18 @@ vec3 gemTop(vec2 f, float R, float aa){
   float edge = max(smoothstep(aa * 1.3, 0.0, abs(h - rt)), smoothstep(aa * 1.3, 0.0, abs(dStar)) * crown);
   return vec3(l.x * crown - 0.05 * edge, l.y * crown, crown);
 }
-// A filled bead: flat top in exactly its color, with bevelled edges lit from the top left (the octagon is a cut gem).
+// A filled bead: flat top in exactly its color, with bevelled edges lit from the top left. The octagon's bevel is
+// wider (a flat center of about 64%), and the gem is cut like a brilliant.
 vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
   float d = sdBead(f, r);
   float cov = smoothstep(aa, -aa, d);
-  if (uShape == 2) {
+  if (uShape == 3) {
     vec3 g = gemTop(f, r * 0.96, aa);
     vec3 col = lightUp(bc, g.x) + vec3(0.35 * g.y) * g.z + vec3(0.09 + 0.3 * max(g.x, 0.0)) * g.z * darkness(bc) * DARK_EDGE;
     return vec4(col, cov);
   }
-  float bev = smoothstep(-0.085, -0.06, d);
+  float bw = uShape == 2 ? 0.13 : 0.085;
+  float bev = smoothstep(-bw, -bw + 0.025, d);
   float s = facet(sdGrad(f, r, d) * 0.75 * bev);
   vec3 col = lightUp(bc, s) + vec3(0.09 + 0.3 * max(s, 0.0)) * bev * darkness(bc) * DARK_EDGE;
   return vec4(col, cov);

@@ -53,7 +53,9 @@ describe('simulate', () => {
 describe('shapeIndex', () => {
   it('maps shape names to shader indices, unknown names to the first shape', () => {
     expect(shapeIndex('circle')).toBe(0);
-    expect(shapeIndex('octagon')).toBe(BEAD_SHAPES.indexOf('octagon'));
+    expect(shapeIndex('octagon')).toBe(2);
+    expect(shapeIndex('gem')).toBe(3);
+    expect(BEAD_SHAPES).toHaveLength(4);
     expect(shapeIndex('pegboard')).toBe(0);
   });
 });
