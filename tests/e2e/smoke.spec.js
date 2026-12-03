@@ -156,35 +156,54 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
-test('reroll menu reshuffles the open picture with the picked layout', async ({ page }) => {
-  await page.locator('#levels .card', { hasText: 'Sunset' }).click();
-  await expect(page.locator('#play')).toHaveClass(/active/);
+test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
+  const open = async () => {
+    await page.locator('#levels .card', { hasText: 'Sunset' }).click();
+    await expect(page.locator('#play')).toHaveClass(/active/);
+  };
   const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
-  const before = await beads();
+  await open();
+  const first = await beads();
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('groups');
 
-  await page.click('#rerollBtn');
-  await expect(page.locator('#rerollMenu')).toHaveClass(/show/);
-  await expect(page.locator('#rerollList .btn')).toHaveCount(5);
-  await page.locator('#rerollList .btn[data-layout="swap"]').click();
-  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('swap');
-  await expect(page.locator('#rerollList .btn.current')).toHaveAttribute('data-layout', 'swap');
-  const after = await beads();
-  expect(after).not.toBe(before);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
-  expect(saved.layout).toBe('swap');
+  // Untouched: no question, just a new shuffle.
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  const second = await beads();
+  expect(second).not.toBe(first);
 
-  // A press on the board closes the menu without picking anything up.
-  await page.mouse.click(200, 300);
-  await expect(page.locator('#rerollMenu')).not.toHaveClass(/show/);
-  expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
+  // Leaving and coming back without a move shuffles again.
+  await page.click('#backBtn');
+  await open();
+  expect(await beads()).not.toBe(second);
 
-  // The rerolled board is what gets saved.
+  // After a move, the button asks first; Cancel keeps the board.
+  const bead = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
+  const played = await beads();
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).toHaveClass(/show/);
+  await page.click('#resetCancel');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await beads()).toBe(played);
+
+  // A played board survives a reload; Start over throws it away.
   await page.click('#backBtn');
   await page.reload();
-  await page.locator('#levels .card', { hasText: 'Sunset' }).click();
-  await expect(page.locator('#play')).toHaveClass(/active/);
-  expect(await beads()).toBe(after);
-  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('swap');
+  await open();
+  expect(await beads()).toBe(played);
+  await page.click('#resetBtn');
+  await page.click('#resetOk');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);
 });
 
 test('import a pasted upscaled image', async ({ page }) => {

@@ -1,19 +1,18 @@
-// Player settings (sound, haptics, bead layout) persisted in localStorage, plus the settings modal.
+// Player settings (sound, haptics) persisted in localStorage, plus the settings modal.
 import { $ } from './dom.js';
 import { setSoundEnabled } from '../platform/audio.js';
 import { setHapticsEnabled } from '../platform/haptics.js';
 import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
-import { LAYOUTS } from '../core/level.js';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
-export const settings = Object.assign({ sound: true, haptics: true, layout: LAYOUTS[0] },
+export const settings = Object.assign({ sound: true, haptics: true },
   // PR builds start from the real game's settings until they save their own.
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
 
 export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
-  $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
+  $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics;
 }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
@@ -30,5 +29,4 @@ export function initSettings() {
   $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
   $('optSound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
   $('optHaptics').addEventListener('change', (e) => { settings.haptics = e.target.checked; saveSettings(); });
-  $('optLayout').addEventListener('change', (e) => { settings.layout = e.target.value; saveSettings(); });
 }

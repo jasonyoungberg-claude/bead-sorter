@@ -1,11 +1,10 @@
 // Opening and leaving a level, and saving game state ('S_<id>' in storage).
 import { $, toast, showScreen } from '../ui/dom.js';
-import { settings } from '../ui/settings.js';
 import { saveMetas, renderLibrary } from '../ui/library.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
 import { pack, unpack } from '../core/pack.js';
-import { scramble } from '../core/level.js';
+import { scramble, LAYOUTS } from '../core/level.js';
 import { Game, decodeHistory } from '../core/game.js';
 import { P, ensureRenderer } from './state.js';
 import { layout, fitView } from './view.js';
@@ -25,9 +24,9 @@ export async function openLevel(meta) {
     if (sb) {
       const S = unpack(sb);
       st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
-    } else {
-      st = newGame(level, settings.layout);
     }
+    // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
+    if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);
   } catch (e) {
     console.error(e);
@@ -35,10 +34,10 @@ export async function openLevel(meta) {
   }
 }
 
-/** A fresh, scrambled game state for `level`. */
-function newGame(level, layoutName) {
+/** A fresh, scrambled game state for `level`, in the default layout (LAYOUTS[0]). */
+function newGame(level) {
   const seed = (Math.random() * 2 ** 31) | 0;
-  return { ...scramble(level, seed, layoutName), seed, layout: layoutName, moves: 0 };
+  return { ...scramble(level, seed, LAYOUTS[0]), seed, layout: LAYOUTS[0], moves: 0 };
 }
 
 /** Show a game state on the play screen; `fit` resets the view to the whole board. */
@@ -62,10 +61,10 @@ function startGame(meta, level, st, fit) {
   kick();
 }
 
-/** Start the open picture over with a new random starting layout (the reroll menu). Keeps the view. */
-export function rerollLevel(layoutName) {
+/** Start the open picture over with a fresh shuffle (the reset button). Keeps the view. */
+export function resetLevel() {
   if (!P.game) return;
-  startGame(P.meta, P.level, newGame(P.level, layoutName), false);
+  startGame(P.meta, P.level, newGame(P.level), false);
   saveNow();
 }
 

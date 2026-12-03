@@ -68,7 +68,7 @@ src/
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
-    reroll.js          Reroll menu: restart the open picture with a new starting layout.
+    reset.js           Start-over button and its confirmation: reshuffle the open picture.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
