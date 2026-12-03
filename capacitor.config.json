@@ -1,0 +1,6 @@
+{
+  "appId": "com.beadsorter.app",
+  "appName": "Bead Sorter",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#14161c" }
+}

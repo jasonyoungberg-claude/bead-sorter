@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14161c" />
+  <title>Bead Sorter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Level library -->
+    <section id="menu" class="screen active">
+      <header class="menu-head">
+        <h1><span class="logo-bead"></span>Bead Sorter</h1>
+        <div class="menu-actions">
+          <label class="btn primary" title="Add images or .zip files">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Add images</span>
+            <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip" hidden />
+          </label>
+          <button class="btn" id="pasteBtn" title="Paste an image from the clipboard">
+            <svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg>
+            <span>Paste</span>
+          </button>
+          <button class="btn icon" id="settingsBtn" title="Settings">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+          </button>
+        </div>
+      </header>
+      <p class="hint">Drop pixel art here, paste it, or add images and zip files. Every pixel becomes a bead.</p>
+      <div id="levels" class="levels"></div>
+      <div id="dropOverlay"><div>Drop images or zips</div></div>
+    </section>
+
+    <!-- Game -->
+    <section id="play" class="screen">
+      <canvas id="gl"></canvas>
+      <header class="topbar">
+        <button class="btn icon ghost" id="backBtn" title="Levels">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="title-wrap">
+          <div id="levelName" class="level-name"></div>
+          <div class="progress"><div id="progressFill"></div></div>
+        </div>
+        <div id="progressText" class="pct">0%</div>
+        <button class="btn icon ghost" id="findBtn" title="Find a spot for the selected beads" disabled>
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+        </button>
+        <button class="btn icon ghost" id="fitBtn" title="Fit board">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button class="btn icon ghost" id="undoBtn" title="Undo">
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+        </button>
+        <button class="btn icon ghost" id="redoBtn" title="Redo">
+          <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>
+        </button>
+      </header>
+      <div id="trayLabel" class="tray-label"></div>
+      <div id="selBadge" class="sel-badge"></div>
+      <div id="winPanel" class="win">
+        <div class="win-card">
+          <div class="win-title">Complete!</div>
+          <div id="winStats" class="win-stats"></div>
+          <div class="win-actions">
+            <button class="btn" id="winView">Admire</button>
+            <button class="btn" id="winRestart">Play again</button>
+            <button class="btn primary" id="winBack">Levels</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <div id="settings" class="modal">
+      <div class="modal-card">
+        <h2>Settings</h2>
+        <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
+        <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
+        <label class="row"><span>Bead layout for new games</span>
+          <select id="optLayout"><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
+        </label>
+        <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
+        <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
