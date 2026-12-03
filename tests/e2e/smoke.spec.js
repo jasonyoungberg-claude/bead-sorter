@@ -207,8 +207,8 @@ test('start over: reshuffles, asks only after a move; untouched boards reshuffle
 });
 
 test('import a pasted upscaled image', async ({ page }) => {
-  // 4x4 two-color checker upscaled 3x → expect a 4x4 level.
-  const name = await page.evaluate(async () => {
+  // 4x4 two-color checker upscaled 3x → the editor opens with a 4x4 result; Add saves it.
+  await page.evaluate(async () => {
     const cv = document.createElement('canvas');
     cv.width = 12; cv.height = 12;
     const ctx = cv.getContext('2d');
@@ -218,9 +218,178 @@ test('import a pasted upscaled image', async ({ page }) => {
     }
     const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
     await window.__bs.importFiles([new File([blob], 'checker.png', { type: 'image/png' })]);
-    const m = window.__bs.metas[0];
-    return `${m.name} ${m.w}x${m.h} ${m.colors}`;
   });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impName')).toHaveValue('checker');
+  await expect(page.locator('#impStats')).toHaveText(/^4×4 · 16 beads · 2 colors/);
+  await expect(page.locator('.imp-simple .imp-grid-info')).toHaveText(/clean 3× upscale/);
+  await expect(page.locator('#impGridSeg button.on')).toHaveText('Auto');
+  await expect(page.locator('#impQueue')).toBeHidden(); // single picture: no bulk controls
+  await page.click('#impAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  const name = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
   expect(name).toBe('checker 4x4 2');
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 1);
+});
+
+test('import editor: fit a JPEG grid, remove the background, reduce colors', async ({ page }) => {
+  // 10x9 picture on a light background, enlarged 7.3x without smoothing and saved as a low-quality JPEG.
+  await page.evaluate(async () => {
+    const art = [
+      '..........',
+      '...kkkk...',
+      '..kyyyyk..',
+      '.kyykykyk.',
+      '.kyyyyyyk.',
+      '.kyrkkryk.',
+      '..kyyyyk..',
+      '...kkkk...',
+      '..........',
+    ];
+    const pal = { '.': '#f4f1ea', k: '#2b2233', y: '#ffd23f', r: '#f07090' };
+    const small = document.createElement('canvas');
+    small.width = 10; small.height = 9;
+    const c = small.getContext('2d');
+    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x, y, 1, 1); }));
+    const cv = document.createElement('canvas');
+    cv.width = 73; cv.height = 65;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.5));
+    await window.__bs.importFiles([new File([blob], 'face.jpg', { type: 'image/jpeg' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/^10×9 · 90 beads · 4 colors/);
+
+  // Simple mode: the background switch uses the pre-picked border color and trims the margin.
+  const panel = await page.locator('#impPanel').boundingBox();
+  await page.locator('#impBgOn').check();
+  await expect(page.locator('#impStats')).toHaveText(/^8×7 · \d+ beads · 3 colors/);
+  expect(await page.locator('#impPanel').boundingBox()).toEqual(panel); // the panel never changes size
+  await page.locator('#impBgOn').uncheck();
+  await expect(page.locator('#impStats')).toHaveText(/^10×9 /);
+
+  // Advanced settings
+  await page.click('#impMore');
+  await expect(page.locator('#impPx')).toHaveValue(/^7\.[23]/);
+  await page.locator('#impSquare').uncheck();
+  await expect(page.locator('#impPyRow')).toBeVisible();
+  await page.locator('#impSquare').check();
+  await expect(page.locator('#impPyRow')).toBeHidden(); // square cells: one size, no height row
+  expect(await page.locator('#impPanel').boundingBox()).toEqual(panel);
+
+  // Background: the light border is pre-picked; "Outside" removes it and trims the margin.
+  await page.click('#impTabs button[data-t=bg]');
+  await expect(page.locator('#impBgColors .chip')).toHaveCount(1);
+  await page.click('#impBgMode button[data-m=edges]');
+  await expect(page.locator('#impStats')).toHaveText(/^8×7 · \d+ beads · 3 colors/);
+
+  // Colors: cap at 2.
+  await page.click('#impTabs button[data-t=colors]');
+  await page.locator('.imp-adv .imp-max').fill('2');
+  await expect(page.locator('#impStats')).toHaveText(/· 2 colors/);
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
+  await page.click('#impView button[data-v=beads]');
+
+  // Grid: "Every pixel" turns the fit off, Auto brings it back.
+  await page.click('#impTabs button[data-t=grid]');
+  await page.click('#impGridPixels');
+  await expect(page.locator('#impStats')).toHaveText(/^\d+×\d+ · /);
+  await expect(page.locator('#impStats')).not.toHaveText(/^8×7/);
+  await page.click('#impGridAuto');
+  await expect(page.locator('#impStats')).toHaveText(/^8×7 · /);
+
+  await page.fill('#impName', 'Smiley');
+  await page.click('#impAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  const meta = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
+  expect(meta).toBe('Smiley 8x7 2');
+});
+
+test('import editor: bulk import shows every picture with shared settings', async ({ page }) => {
+  await page.evaluate(async () => {
+    // Three pictures on a white background and one without a plain background (warned about once removal is on)
+    const files = [];
+    for (const [i, color] of ['#3366ff', '#ff3366', '#33cc66', 'busy'].entries()) {
+      const cv = document.createElement('canvas');
+      cv.width = 8; cv.height = 8;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 8, 8);
+      if (color === 'busy') {
+        for (let k = 0; k < 64; k++) { ctx.fillStyle = ['#e33', '#3e3', '#33e', '#ee3'][(k * 7) % 4]; ctx.fillRect(k % 8, k >> 3, 1, 1); }
+      } else { ctx.fillStyle = color; ctx.fillRect(2, 2, 4, 3); ctx.fillStyle = '#222'; ctx.fillRect(3, 3, 1, 1); }
+      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `pic${i + 1}.png`, { type: 'image/png' }));
+    }
+    await window.__bs.importFiles(files);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('.imp-tile')).toHaveCount(4);
+  await expect(page.locator('#impTitle')).toHaveText('4 pictures');
+  await expect(page.locator('#impAdd')).toHaveText('Add 4');
+  await expect(page.locator('.imp-tile').first().locator('.t-meta')).toHaveText('8×8 · 3 colors');
+
+  // Shared: removing the background applies to all; the busy one gets a warning.
+  await page.locator('#impBgOn').check();
+  await expect(page.locator('.imp-tile').first().locator('.t-meta')).toHaveText('4×3 · 2 colors');
+  await expect(page.locator('.imp-tile.warn')).toHaveCount(1);
+  await expect(page.locator('.imp-tile').nth(3).locator('.t-note')).toHaveText('No plain background found');
+  await expect(page.locator('#impQueueText')).toHaveText(/1 picture looks different/);
+
+  // Tune the second picture on its own.
+  await page.locator('.imp-tile').nth(1).click();
+  await expect(page.locator('#importer')).toHaveClass(/tune/);
+  await expect(page.locator('#impAdd')).toHaveText('Done');
+  await expect(page.locator('#impStats')).toHaveText(/^4×3 · /);
+  await page.locator('.imp-simple .imp-merge').fill('5');
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
+  await page.fill('#impName', 'Second');
+  await page.click('#impAdd');
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('.imp-tile').nth(1).locator('.t-note')).toHaveText('Tuned on its own');
+  await expect(page.locator('.imp-tile').nth(1).locator('.t-name')).toHaveText('Second');
+
+  // Leave the busy one out and add the rest.
+  await page.locator('.imp-tile').nth(3).locator('input').uncheck();
+  await expect(page.locator('#impAdd')).toHaveText('Add 3');
+  await page.click('#impAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 3);
+  const names = await page.evaluate(() => window.__bs.metas.slice(0, 3).map((m) => `${m.name} ${m.w}x${m.h} ${m.colors}`));
+  expect(names).toEqual(['pic3 4x3 2', 'Second 4x3 2', 'pic1 4x3 2']);
+});
+
+test('import editor: a large bulk import keeps its tiles full size', async ({ page }) => {
+  await page.evaluate(async () => {
+    const files = [];
+    for (let i = 0; i < 40; i++) {
+      const cv = document.createElement('canvas');
+      cv.width = 6; cv.height = 6;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 6, 6); ctx.fillStyle = `hsl(${i * 9},70%,50%)`; ctx.fillRect(1, 1, 4, 4);
+      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `p${i}.png`, { type: 'image/png' }));
+    }
+    await window.__bs.importFiles(files);
+  });
+  await expect(page.locator('.imp-tile')).toHaveCount(40);
+  await expect(page.locator('#impAdd')).toHaveText('Add 40');
+  const tile = page.locator('.imp-tile').last();
+  await tile.scrollIntoViewIfNeeded();
+  const box = await tile.boundingBox();
+  expect(box.height).toBeGreaterThan(box.width); // square picture plus its caption, not squashed
+});
+
+test('import editor: cancel adds nothing', async ({ page }) => {
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas');
+    cv.width = 6; cv.height = 6;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#3366ff'; ctx.fillRect(0, 0, 6, 6); ctx.fillStyle = '#ffcc00'; ctx.fillRect(2, 2, 2, 2);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    await window.__bs.importFiles([new File([blob], 'tiny.png', { type: 'image/png' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await page.click('#impCancel');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
 });

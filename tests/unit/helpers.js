@@ -34,3 +34,47 @@ export function upscale({ w, h, px: src }, s, crop = 0) {
 
 /** RGBA bytes (as canvas getImageData returns) for a pixel grid. */
 export const rgba = (img) => new Uint8Array(img.px.buffer.slice(0));
+
+/** Deterministic random generator (Park–Miller) for noisy test images. */
+export function rng(seed = 1) {
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+}
+
+/** Random pixel art: every pixel picks one of `pal` (an array of [r,g,b]). */
+export function randomArt(w, h, pal, seed = 7) {
+  const r = rng(seed), out = new Uint32Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = px(...pal[Math.floor(r() * pal.length)]);
+  return { w, h, px: out };
+}
+
+/** Add ±amp noise to every channel (a stand-in for JPEG artifacts). */
+export function addNoise(img, amp, seed = 3) {
+  const r = rng(seed), c = (v) => Math.max(0, Math.min(255, v + Math.round((r() * 2 - 1) * amp)));
+  const out = img.px.map((p) => px(c(p & 255), c((p >>> 8) & 255), c((p >>> 16) & 255), p >>> 24));
+  return { ...img, px: out };
+}
+
+/**
+ * Enlarge by a possibly fractional factor f > 1 the way a good image resizer does (area averaging): cells end up
+ * f pixels wide on average, and pixels straddling a cell edge blend both colors. `shift` crops output pixels off
+ * the top-left.
+ */
+export function resizeSmooth({ w, h, px: src }, f, shift = 0) {
+  const W = Math.floor(w * f - shift), H = Math.floor(h * f - shift), out = new Uint32Array(W * H);
+  const cover = (o) => { // source pixels and weights under output pixel o
+    const a = (o + shift) / f, b = (o + shift + 1) / f, i = Math.floor(a), j = Math.min(Math.floor(b - 1e-9), i + 1);
+    return j > i ? [[i, (j - a) * f], [j, (b - j) * f]] : [[i, 1]];
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 0;
+    for (const s of [0, 8, 16, 24]) {
+      let acc = 0;
+      for (const [sy, wy] of cover(y)) for (const [sx, wx] of cover(x)) {
+        acc += ((src[Math.min(h - 1, sy) * w + Math.min(w - 1, sx)] >>> s) & 255) * wx * wy;
+      }
+      v |= Math.round(acc) << s;
+    }
+    out[y * W + x] = v >>> 0;
+  }
+  return { w: W, h: H, px: out };
+}

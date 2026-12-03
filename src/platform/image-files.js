@@ -1,5 +1,5 @@
 // Browser side of importing: expand files and zips into image blobs, decode blobs to raw RGBA.
-// Turning those pixels into a level is core/pixel-art.js.
+// Turning those pixels into a level is core/import-pipeline.js.
 import { unzipSync } from 'fflate';
 
 const IMG_EXT = /\.(png|gif|bmp|webp|jpe?g|avif|ico)$/i;
