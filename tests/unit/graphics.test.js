@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { PRESETS, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetOf, frameLimiter }
+import { snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetValues, resolveGraphics, frameLimiter,
+  RES_STEPS, resStep }
   from '../../src/core/graphics.js';
 
 // Feed the limiter a display's vsync timestamps for `seconds` and count the frames it lets through.
@@ -54,10 +55,43 @@ describe('render pixel ratio', () => {
   });
 });
 
+describe('resolution slider', () => {
+  it('stops at exact thirds and every other 5%', () => {
+    expect(RES_STEPS[resStep(1 / 3)]).toBe(1 / 3);
+    expect(RES_STEPS[resStep(2 / 3)]).toBe(2 / 3);
+    expect(RES_STEPS[resStep(0.8)]).toBe(0.8);
+    expect(RES_STEPS[resStep(0.36)]).toBe(1 / 3);
+    expect(resStep(0)).toBe(0);
+    expect(resStep(2)).toBe(RES_STEPS.length - 1);
+  });
+  it('lands every preset on a stop on 1x, 1.5x, 2x and 3x screens', () => {
+    for (const native of [1, 1.5, 2, 3]) for (const name of ['low', 'medium', 'high']) {
+      const res = presetValues(name, native).res;
+      expect(RES_STEPS[resStep(res)]).toBeCloseTo(res, 9);
+    }
+  });
+});
+
 describe('presets', () => {
-  it('recognises preset values and reports anything else as custom', () => {
-    for (const k in PRESETS) expect(presetOf(PRESETS[k].fps, PRESETS[k].res)).toBe(k);
-    expect(presetOf(60, 0.5)).toBe('custom');
+  const pct = (name, native) => Math.round(presetValues(name, native).res * 100);
+  it('target a pixel density, so sharper screens render a smaller fraction', () => {
+    expect([pct('low', 3), pct('medium', 3), pct('high', 3)]).toEqual([33, 67, 100]); // Pixel 8 Pro at max resolution
+    expect([pct('low', 2), pct('medium', 2), pct('high', 2)]).toEqual([50, 100, 100]);
+    expect([pct('low', 2.625), pct('medium', 2.625)]).toEqual([38, 76]); // a common Android density
+    expect([pct('low', 1.5), pct('medium', 1.5)]).toEqual([67, 100]);
+    expect([pct('low', 1), pct('medium', 1)]).toEqual([100, 100]);
+    expect(presetValues('low', 3).fps).toBe(30);
+  });
+  it('resolves saved settings, migrating old fixed-fraction saves', () => {
+    expect(resolveGraphics({}, 3)).toEqual({ preset: 'medium', fps: 60, res: 2 / 3 });
+    expect(resolveGraphics({ gfx: 'low', fps: 90, res: 0.9 }, 3)).toEqual({ preset: 'low', fps: 30, res: 1 / 3 });
+    expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.8 }, 3)).toEqual({ preset: 'custom', fps: 40, res: 0.8 });
+    expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.01 }, 3).res).toBe(0.25);
+    expect(resolveGraphics({ gfx: 'custom' }, 2).preset).toBe('medium');
+    expect(resolveGraphics({ fps: 30, res: 0.5 }, 3).preset).toBe('low'); // saved by the first version
+    expect(resolveGraphics({ fps: 0, res: 1 }, 3).preset).toBe('high');
+    expect(resolveGraphics({ fps: 60, res: 0.6 }, 3)).toEqual({ preset: 'custom', fps: 60, res: 0.6 });
+    expect(resolveGraphics({ gfx: 'ultra' }, 2).preset).toBe('medium');
   });
 });
 
