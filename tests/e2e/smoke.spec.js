@@ -52,7 +52,7 @@ test.describe('graphics settings', () => {
   test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
     await page.click('#settingsBtn');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Medium'); // default
-    await expect(page.locator('#gfxSummary')).toHaveText('60 fps · 75%'); // 1.5x of this 2x screen
+    await expect(page.locator('#gfxSummary')).toHaveText('60 fps · 100%'); // Medium targets 2x, this screen's native
     await expect(page.locator('#gfxAdv')).toBeHidden();
     await page.click('#gfxPreset button[data-preset="low"]');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Low');

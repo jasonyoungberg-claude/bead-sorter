@@ -2,12 +2,13 @@
 
 /**
  * fps 0 means "as fast as the display refreshes". density is a target in device pixels per CSS pixel (0 = native),
- * so a preset costs about the same on every phone: a 3x screen renders Low at 33% and Medium at 50%, while a
- * 1.5x screen renders Low at 67% and Medium at full resolution.
+ * so a preset looks and costs about the same on every phone: a 3x screen renders Low at 33% and Medium at 67%, a 2x
+ * screen Low at 50%. Medium's 2x is about the finest detail an eye resolves at phone distance (~1 arcminute at 30 cm
+ * is ~0.09 mm, about half a CSS pixel), so it looks nearly as sharp as High while drawing half the pixels on 3x screens.
  */
 export const PRESETS = {
   low: { fps: 30, density: 1 },
-  medium: { fps: 60, density: 1.5 },
+  medium: { fps: 60, density: 2 },
   high: { fps: 0, density: 0 },
 };
 export const DEFAULT_PRESET = 'medium';

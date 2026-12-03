@@ -75,14 +75,15 @@ describe('resolution slider', () => {
 describe('presets', () => {
   const pct = (name, native) => Math.round(presetValues(name, native).res * 100);
   it('target a pixel density, so sharper screens render a smaller fraction', () => {
-    expect([pct('low', 3), pct('medium', 3), pct('high', 3)]).toEqual([33, 50, 100]); // Pixel 8 Pro at max resolution
-    expect([pct('low', 2), pct('medium', 2), pct('high', 2)]).toEqual([50, 75, 100]);
+    expect([pct('low', 3), pct('medium', 3), pct('high', 3)]).toEqual([33, 67, 100]); // Pixel 8 Pro at max resolution
+    expect([pct('low', 2), pct('medium', 2), pct('high', 2)]).toEqual([50, 100, 100]);
+    expect([pct('low', 2.625), pct('medium', 2.625)]).toEqual([38, 76]); // a common Android density
     expect([pct('low', 1.5), pct('medium', 1.5)]).toEqual([67, 100]);
     expect([pct('low', 1), pct('medium', 1)]).toEqual([100, 100]);
     expect(presetValues('low', 3).fps).toBe(30);
   });
   it('resolves saved settings, migrating old fixed-fraction saves', () => {
-    expect(resolveGraphics({}, 3)).toEqual({ preset: 'medium', fps: 60, res: 0.5 });
+    expect(resolveGraphics({}, 3)).toEqual({ preset: 'medium', fps: 60, res: 2 / 3 });
     expect(resolveGraphics({ gfx: 'low', fps: 90, res: 0.9 }, 3)).toEqual({ preset: 'low', fps: 30, res: 1 / 3 });
     expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.8 }, 3)).toEqual({ preset: 'custom', fps: 40, res: 0.8 });
     expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.01 }, 3).res).toBe(0.25);
