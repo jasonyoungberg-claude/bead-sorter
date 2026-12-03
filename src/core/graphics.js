@@ -1,13 +1,26 @@
 // Graphics quality: presets, frame-rate choices and the frame limiter, render pixel ratio. Pure math, no DOM.
 
-/** fps 0 means "as fast as the display refreshes"; res is the fraction of the screen's native pixel density. */
+/**
+ * fps 0 means "as fast as the display refreshes". density is a target in device pixels per CSS pixel (0 = native),
+ * so a preset looks and costs about the same on every phone: a 3x screen renders Low at 33% and Medium at 67%, a 2x
+ * screen Low at 50%. Medium's 2x is about the finest detail an eye resolves at phone distance (~1 arcminute at 30 cm
+ * is ~0.09 mm, about half a CSS pixel), so it looks nearly as sharp as High while drawing half the pixels on 3x screens.
+ */
 export const PRESETS = {
-  low: { fps: 30, res: 0.5 },
-  medium: { fps: 60, res: 0.75 },
-  high: { fps: 0, res: 1 },
+  low: { fps: 30, density: 1 },
+  medium: { fps: 60, density: 2 },
+  high: { fps: 0, density: 0 },
 };
 export const DEFAULT_PRESET = 'medium';
 export const RES_MIN = 0.25;
+/** Resolution slider stops: every 5%, with exact thirds in place of 35% and 65%. */
+export const RES_STEPS = [0.25, 0.3, 1 / 3, 0.4, 0.45, 0.5, 0.55, 0.6, 2 / 3, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
+/** Index of the slider stop nearest to a resolution fraction. */
+export function resStep(res) {
+  let best = 0;
+  for (let i = 1; i < RES_STEPS.length; i++) if (Math.abs(RES_STEPS[i] - res) < Math.abs(RES_STEPS[best] - res)) best = i;
+  return best;
+}
 
 const COMMON_HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240];
 
@@ -56,10 +69,33 @@ export function renderPixelRatio(native, res) {
   return Math.max(Math.min(1, d), d * r);
 }
 
-/** Name of the preset matching these values, or 'custom'. */
-export function presetOf(fps, res) {
-  for (const k in PRESETS) if (PRESETS[k].fps === fps && Math.abs(PRESETS[k].res - res) < 1e-6) return k;
-  return 'custom';
+/** A preset's values on a screen with this native density: res is the fraction of native it renders at. */
+export function presetValues(name, native) {
+  const p = PRESETS[name], d = native > 0 ? native : 1;
+  return { fps: p.fps, res: p.density ? Math.min(1, p.density / d) : 1 };
+}
+
+// Before presets targeted a density, they were fixed fractions; saves holding exactly these mean that preset.
+const LEGACY = { low: [30, 0.5], medium: [60, 0.75], high: [0, 1] };
+
+/**
+ * The graphics settings in force: { preset, fps, res }. settings.gfx names a preset or 'custom' (then settings.fps
+ * and settings.res hold the values). Older saves without gfx are mapped to their preset, else kept as custom.
+ */
+export function resolveGraphics(settings, native) {
+  let name = settings.gfx;
+  const { fps, res } = settings;
+  const valid = fps >= 0 && res > 0;
+  if (!(name in PRESETS) && name !== 'custom') {
+    name = DEFAULT_PRESET;
+    if (valid) {
+      name = 'custom';
+      for (const k in LEGACY) if (LEGACY[k][0] === fps && Math.abs(LEGACY[k][1] - res) < 1e-6) name = k;
+    }
+  }
+  if (name === 'custom' && !valid) name = DEFAULT_PRESET;
+  if (name === 'custom') return { preset: name, fps, res: Math.min(1, Math.max(RES_MIN, res)) };
+  return { preset: name, ...presetValues(name, native) };
 }
 
 /**
