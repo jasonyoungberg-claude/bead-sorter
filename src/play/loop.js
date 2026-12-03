@@ -39,7 +39,7 @@ function frame(ts) {
     if (P.flash.r > P.flash.end + P.flash.w * 3) P.flash = null;
   }
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
-  r.style = settings.beadStyle; r.dark = settings.darkColors;
+  r.style = settings.beadStyle; r.dark = settings.darkColors; r.darkK = settings.darkStrength;
   r.beginSprites();
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;

@@ -255,6 +255,7 @@ export class Renderer {
     this.tex = {};
     this.style = 'classic'; // bead look, a name from BEAD_STYLES (bead-styles.js)
     this.dark = 'edges'; // dark-color treatment, a name from DARK_MODES
+    this.darkK = 0.5; // its strength, 0..1
     this.dirty = { cells: null, flags: null, anim: null };
   }
 
@@ -382,7 +383,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1i(u.uStyle, styleIndex(this.style));
-      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark)));
+      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark))); gl.uniform1f(u.uDarkK, this.darkK);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel
@@ -402,7 +403,7 @@ export class Renderer {
       gl.uniform2f(u.uRes, this.cssW, this.cssH);
       gl.uniform1f(u.uTime, s.time);
       gl.uniform1i(u.uStyle, styleIndex(this.style));
-      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark)));
+      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark))); gl.uniform1f(u.uDarkK, this.darkK);
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
       gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(0, this.instCount * FLOATS), gl.STREAM_DRAW);

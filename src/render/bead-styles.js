@@ -11,6 +11,7 @@ export const DARK_MODES = ['plain', 'edges', 'lift'];
 export const STYLE_COMMON = `
 uniform int uStyle;
 uniform int uDark;
+uniform float uDarkK; // strength of the dark-color treatment, 0..1
 const float BEAD_R = 0.38;    // bead size in cell units (inner radius of the shape)
 const float HOLE_R = 0.415;   // the hole is a little larger than the bead
 const float FUSED_FADE = 0.6; // how far a placed bead fades toward its plain color
@@ -18,7 +19,7 @@ float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 // 1 for very dark colors, 0 from mid-dark up: how much the dark-color treatment applies.
 float darkness(vec3 c){ return 1.0 - smoothstep(0.04, 0.3, lum(c)); }
 // Colors as shown: in "lift" mode near-black is raised to charcoal so shading can show on it.
-vec3 shown(vec3 c){ return uDark == 2 ? c + vec3(0.1) * (1.0 - smoothstep(0.0, 0.25, lum(c))) : c; }
+vec3 shown(vec3 c){ return uDark == 2 ? c + vec3(0.1 * uDarkK) * (1.0 - smoothstep(0.0, 0.25, lum(c))) : c; }
 float sdOct(vec2 p, float r){ const vec3 k = vec3(-0.9238795325, 0.3826834323, 0.4142135623); p = abs(p);
   p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy; p -= 2.0 * min(dot(vec2(-k.x, k.y), p), 0.0) * vec2(-k.x, k.y);
   p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
@@ -42,7 +43,7 @@ vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
   float bev = smoothstep(-0.085, -0.06, d);
   float s = facet(sdGrad(f, r, d) * 0.75 * bev);
   vec3 col = lightUp(bc, s);
-  if (uDark == 1) col += vec3(0.09 + 0.3 * max(s, 0.0)) * bev * darkness(bc);
+  if (uDark == 1) col += vec3(0.09 + 0.3 * max(s, 0.0)) * bev * darkness(bc) * uDarkK;
   return vec4(col, cov);
 }
 `;
@@ -56,10 +57,10 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse){
   float wall = smoothstep(-0.07, -0.055, d);
   float s = facet(-sdGrad(f, HOLE_R, d) * 0.7);
   vec3 floorCol = tc * 0.86;
-  if (uDark == 1) floorCol = mix(floorCol, tc + vec3(0.03), darkness(tc));
+  if (uDark == 1) floorCol = mix(floorCol, tc + vec3(0.03), darkness(tc) * uDarkK);
   if (want) floorCol = mix(floorCol, vec3(1.0), 0.15 + 0.3 * pulse);
   vec3 wallCol = lightUp(tc, s);
-  if (uDark == 1) wallCol += vec3(0.07 + 0.3 * max(s, 0.0)) * darkness(tc);
+  if (uDark == 1) wallCol += vec3(0.07 + 0.3 * max(s, 0.0)) * darkness(tc) * uDarkK;
   if (want) wallCol = mix(wallCol, vec3(1.0), 0.3 + 0.4 * pulse);
   return mix(tc, mix(floorCol, wallCol, wall), inside);
 }
@@ -67,7 +68,7 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse){
 // settle: 0 = a loose bead sitting above the hole, 1 = placed in its own hole (faded toward its plain color).
 vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel){
   float lift = 1.0 - settle;
-  vec3 col = prismHole(f, tc, aa, false, 0.0);
+  vec3 col = tc; // a cell with a bead in it shows no hole
   vec2 off = (vec2(-0.012, -0.03) - (sel ? vec2(0.0, 0.05) : vec2(0.0))) * lift;
   float shd = smoothstep(0.07, -0.07, sdBead(f - vec2(0.03, 0.06) * lift, BEAD_R));
   col *= 1.0 - (sel ? 0.55 : 0.42) * shd * lift;
