@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetValues, resolveGraphics, frameLimiter }
+import { snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetValues, resolveGraphics, frameLimiter,
+  RES_STEPS, resStep }
   from '../../src/core/graphics.js';
 
 // Feed the limiter a display's vsync timestamps for `seconds` and count the frames it lets through.
@@ -51,6 +52,23 @@ describe('render pixel ratio', () => {
     expect(renderPixelRatio(1, 0.5)).toBe(1);
     expect(renderPixelRatio(0.8, 0.5)).toBe(0.8);
     expect(renderPixelRatio(3, 'junk')).toBe(3);
+  });
+});
+
+describe('resolution slider', () => {
+  it('stops at exact thirds and every other 5%', () => {
+    expect(RES_STEPS[resStep(1 / 3)]).toBe(1 / 3);
+    expect(RES_STEPS[resStep(2 / 3)]).toBe(2 / 3);
+    expect(RES_STEPS[resStep(0.8)]).toBe(0.8);
+    expect(RES_STEPS[resStep(0.36)]).toBe(1 / 3);
+    expect(resStep(0)).toBe(0);
+    expect(resStep(2)).toBe(RES_STEPS.length - 1);
+  });
+  it('lands every preset on a stop on 1x, 1.5x, 2x and 3x screens', () => {
+    for (const native of [1, 1.5, 2, 3]) for (const name of ['low', 'medium', 'high']) {
+      const res = presetValues(name, native).res;
+      expect(RES_STEPS[resStep(res)]).toBeCloseTo(res, 9);
+    }
   });
 });
 

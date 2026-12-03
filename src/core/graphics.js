@@ -12,6 +12,14 @@ export const PRESETS = {
 };
 export const DEFAULT_PRESET = 'medium';
 export const RES_MIN = 0.25;
+/** Resolution slider stops: every 5%, with exact thirds in place of 35% and 65%. */
+export const RES_STEPS = [0.25, 0.3, 1 / 3, 0.4, 0.45, 0.5, 0.55, 0.6, 2 / 3, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
+/** Index of the slider stop nearest to a resolution fraction. */
+export function resStep(res) {
+  let best = 0;
+  for (let i = 1; i < RES_STEPS.length; i++) if (Math.abs(RES_STEPS[i] - res) < Math.abs(RES_STEPS[best] - res)) best = i;
+  return best;
+}
 
 const COMMON_HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240];
 

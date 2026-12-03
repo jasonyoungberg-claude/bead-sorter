@@ -2,7 +2,7 @@
 import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { kick } from '../play/loop.js';
-import { RES_MIN, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics }
+import { RES_STEPS, resStep, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics }
   from '../core/graphics.js';
 
 let hz = 60; // display refresh rate, measured from requestAnimationFrame
@@ -40,14 +40,14 @@ export function syncGraphics() {
   const sel = $('optFps');
   sel.innerHTML = fpsChoices(hz).map((c, i) => `<option value="${i ? c : 0}">${i ? c + ' fps' : `Max (${c} fps)`}</option>`).join('');
   sel.value = String(cap);
-  $('optRes').value = String(Math.round(pct / 5) * 5);
+  $('optRes').value = String(resStep(res));
   $('resInfo').textContent = `${pct}% · ${px} pixels`;
   $('gfxAdv').classList.toggle('show', advOpen);
   $('gfxAdvBtn').classList.toggle('open', advOpen);
 }
 
 export function initGraphics() {
-  $('optRes').min = String(RES_MIN * 100);
+  Object.assign($('optRes'), { min: '0', max: String(RES_STEPS.length - 1), step: '1' }); // index into RES_STEPS
   $('settingsBtn').addEventListener('click', () => {
     advOpen = current().preset === 'custom';
     syncGraphics(); detectHz();
@@ -58,7 +58,7 @@ export function initGraphics() {
   });
   $('gfxAdvBtn').addEventListener('click', () => { advOpen = !advOpen; syncGraphics(); });
   $('optFps').addEventListener('change', (e) => setGraphics('custom', Number(e.target.value), current().res));
-  $('optRes').addEventListener('input', (e) => setGraphics('custom', current().fps, Number(e.target.value) / 100));
+  $('optRes').addEventListener('input', (e) => setGraphics('custom', current().fps, RES_STEPS[Number(e.target.value)]));
   window.addEventListener('resize', () => { if ($('settings').classList.contains('show')) syncGraphics(); });
   syncGraphics();
 }

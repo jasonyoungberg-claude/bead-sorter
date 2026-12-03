@@ -63,7 +63,9 @@ test.describe('graphics settings', () => {
     await page.click('#gfxAdvBtn');
     await expect(page.locator('#gfxAdv')).toBeVisible();
     await expect(page.locator('#resInfo')).toHaveText(/^50% · \d+×\d+ pixels$/);
-    await page.locator('#optRes').fill('80');
+    await page.locator('#optRes').fill('2'); // slider stops: 25, 30, 33.3, ... (core/graphics.js RES_STEPS)
+    await expect(page.locator('#resInfo')).toHaveText(/^33% · /);
+    await page.locator('#optRes').fill('11'); // 80%
     await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
     await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
     saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
