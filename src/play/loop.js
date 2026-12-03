@@ -2,6 +2,7 @@
 import { P, renderer, now } from './state.js';
 import { clampView, boardToScreen } from './view.js';
 import { slotOf, slotPos } from './tray.js';
+import { settings } from '../ui/settings.js';
 
 let lastFrame = 0;
 let arrivalsUntil = 0; // board "pop" animations finish ~0.35s after their arrival time
@@ -38,6 +39,7 @@ function frame(ts) {
     if (P.flash.r > P.flash.end + P.flash.w * 3) P.flash = null;
   }
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
+  r.style = settings.beadStyle;
   r.beginSprites();
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
@@ -50,7 +52,7 @@ function frame(ts) {
       const p = slotPos(k);
       if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
       const sel = selTray && selTray.color === c && o < selTray.count ? 1 : 0;
-      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel);
+      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.glyphs[c]);
     }
   }
   for (; k < tr.shown; k++) {
@@ -71,7 +73,7 @@ function frame(ts) {
     const dist = Math.hypot(dp.x - sp.x, dp.y - sp.y);
     const lift = Math.sin(Math.PI * q) * Math.min(70, dist * 0.22);
     const rr = Math.max(2.5, sr + (dr - sr) * e) * (1 + 0.28 * Math.sin(Math.PI * q));
-    r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
+    r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.glyphs[f.c]);
   }
   P.flights = keep;
   // sparkles
