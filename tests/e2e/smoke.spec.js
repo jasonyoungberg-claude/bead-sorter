@@ -39,10 +39,14 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
   await expect(page.locator('#versionInfo')).toHaveText(/^Version \d+\.\d+\.\d+ · build \d+ · \w+$/);
   await expect(page.locator('#buildsRow')).toBeHidden();
   await page.locator('#optSound').uncheck();
+  await page.selectOption('#optShape', 'square');
+  await page.selectOption('#optSymbols', 'similar');
   await page.click('#settingsClose');
   await expect(page.locator('#settings')).not.toHaveClass(/show/);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
   expect(saved.sound).toBe(false);
+  expect(saved.beadShape).toBe('square');
+  expect(saved.symbols).toBe('similar');
 });
 
 test.describe('graphics settings', () => {

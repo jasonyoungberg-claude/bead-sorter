@@ -1,35 +1,12 @@
 // WebGL2 renderer. The board is one full-screen fragment shader that reads per-cell data from
 // integer textures, so cost depends on screen pixels, not board size. Tray and flying beads are instanced sprites.
+import { STYLE_COMMON, BOARD_STYLED, shapeIndex } from './bead-styles.js';
+import { assignSymbols, NO_SYMBOL } from '../core/symbols.js';
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);
 const vec3 LIGHT = vec3(-0.42, -0.58, 0.70);
 float sdRBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-vec4 ringBead(vec2 f, float s, vec3 bc, float aa){
-  float ro = 0.37 * s, ri = 0.12 * s;
-  float r = length(f);
-  float cov = smoothstep(ro + aa, ro - aa, r) * smoothstep(ri - aa, ri + aa, r);
-  float mid = (ro + ri) * 0.5, hw = (ro - ri) * 0.5;
-  float u = clamp((r - mid) / hw, -1.0, 1.0);
-  vec2 d = r > 1e-4 ? f / r : vec2(0.0);
-  vec3 n = normalize(vec3(d * u * 0.95, sqrt(max(1.0 - u * u, 0.0)) + 0.12));
-  vec3 L = normalize(LIGHT);
-  float diff = max(dot(n, L), 0.0);
-  float spec = pow(max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0), 22.0);
-  vec3 col = bc * (0.42 + 0.72 * diff) + vec3(spec * 0.42);
-  return vec4(col, cov);
-}
-vec4 fusedTile(vec2 f, float s, vec3 bc, float aa){
-  float hs = 0.5 * s - 0.035;
-  float d = sdRBox(f, vec2(hs), 0.16 * s);
-  float cov = smoothstep(aa, -aa, d);
-  float edge = smoothstep(-0.11, 0.0, d);
-  float side = clamp(-(f.x + f.y) * 1.6, -1.0, 1.0);
-  vec3 col = bc * (1.0 + 0.16 * side * edge - 0.10 * edge);
-  float hole = smoothstep(0.07 + aa, 0.07 - aa, length(f));
-  col *= 1.0 - 0.10 * hole;
-  return vec4(col, cov);
-}
 vec3 holeCol(vec2 f, vec3 tc, float aa, vec3 plate, float mixAmt){
   float r = length(f);
   float hr = 0.42;
@@ -51,7 +28,10 @@ uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
 out vec4 o;
 ${COMMON}
+${STYLE_COMMON}
 vec3 pal(uint i){ int k = int(i) - 1; return texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).rgb; }
+int palSymbol(uint i){ int k = int(i) - 1; return int(texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).a * 255.0 + 0.5); }
+${BOARD_STYLED}
 void main(){
   vec2 css = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
   vec2 b = (css - uT) / uScale;
@@ -63,60 +43,10 @@ void main(){
   if (t == 0u) { o = vec4(uBg, 1.0); return; }
   vec2 f = fract(b) - 0.5;
   float aa = 0.8 / uScale;
-  vec3 tc = pal(t);
-  vec3 plate = mix(PLATE, tc, 0.42);
-  plate *= 1.0 + 0.05 * clamp(-(f.x + f.y), -1.0, 1.0);
-  uint fl = texelFetch(uFlags, c, 0).r;
-  bool sel = fl == 1u; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
+  uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
   float arr = texelFetch(uAnim, c, 0).r;
-  bool hidden = uTime < arr;
   bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
-  bool empty = bd == 0u || hidden || lifted;
-  float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
-  bool want = (bd == 0u || hidden) && int(t) == uSel;
-  vec3 col = holeCol(f, tc, aa, plate, want ? 0.9 : 0.7);
-  vec3 flatCol;
-  if (empty) {
-    flatCol = mix(PLATE, tc, 0.45);
-    if (want) {
-      float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));
-      col = mix(col, vec3(1.0), ring * (0.35 + 0.3 * pulse));
-      col += 0.04 * pulse;
-      flatCol = mix(flatCol, vec3(1.0), 0.2 + 0.2 * pulse);
-    }
-  } else {
-    vec3 bc = pal(bd);
-    float age = uTime - arr;
-    float s = 1.0 + (arr > 0.0 ? 0.06 * sin(clamp(age / 0.24, 0.0, 1.0) * 3.14159) : 0.0);
-    if (bd == t) {
-      vec4 tile = fusedTile(f, s, bc, aa);
-      col = mix(col, tile.rgb, tile.a);
-      flatCol = bc;
-    } else {
-      vec2 off = sel ? vec2(0.0, -0.07) : vec2(0.0);
-      float shd = smoothstep(0.46, 0.28, length(f - vec2(0.03, 0.075) - off * 0.2));
-      col *= 1.0 - (sel ? 0.5 : 0.35) * shd;
-      if (sel) s *= 1.05;
-      vec4 bb = ringBead(f - off, s, bc, aa);
-      col = mix(col, bb.rgb, bb.a);
-      flatCol = mix(bc, tc, 0.15);
-      if (sel) {
-        float ring = smoothstep(aa * 1.6 + 0.012, 0.0, abs(length(f - off) - 0.42 * s));
-        col = mix(col, vec3(1.0), ring * 0.9);
-        flatCol = mix(bc, vec3(1.0), 0.3 + 0.15 * pulse);
-      }
-    }
-    if (uFlash != 0 && bd == t && (uFlash < 0 || int(t) == uFlash)) {
-      float d = length(vec2(c) + 0.5 - uFlashP);
-      float w = (uFlashR - d) / uFlashW;
-      float g = exp(-w * w * 2.0);
-      col += g * 0.55 * vec3(1.0, 0.97, 0.9);
-      flatCol += g * 0.55;
-    }
-  }
-  float detail = smoothstep(2.5, 6.0, uScale);
-  col = mix(flatCol, col, detail);
-  o = vec4(col, 1.0);
+  o = vec4(styledCell(c, f, aa, t, bd, fl == 1u, lifted, arr), 1.0);
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -141,25 +71,17 @@ in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vAA;
 uniform float uTime;
 out vec4 o;
 ${COMMON}
+${STYLE_COMMON}
 void main(){
   vec2 f = vF * 0.5;
   float aa = vAA;
   int kind = int(vK.x + 0.5);
-  float sel = vK.y, alpha = vK.z;
+  float sel = mod(vK.y, 2.0), alpha = vK.z;
+  int sym = int(vK.y * 0.5); // the bead color's symbol (255: none)
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
-    vec2 off = sel > 0.5 ? vec2(0.0, -0.06) : vec2(0.0);
-    float s = sel > 0.5 ? 1.05 : 1.0;
-    float shd = smoothstep(0.48, 0.26, length(f - vec2(0.03, 0.08)));
-    vec4 bb = ringBead(f - off, s, vCol, aa);
-    vec3 col = bb.rgb; float a = bb.a;
-    if (sel > 0.5) {
-      float ring = smoothstep(aa * 1.6 + 0.012, 0.0, abs(length(f - off) - 0.42 * s));
-      col = mix(col, vec3(1.0), ring * 0.9 * (1.0 - a) + ring * 0.9 * a); a = max(a, ring * 0.9);
-    }
-    float sa = 0.38 * shd * (1.0 - a);
-    res = vec4(col * a, a + sa);
+    res = beadSprite(f, vCol, aa, sel > 0.5, sym);
   } else if (kind == 1 || kind == 2) {
     vec3 hc = holeCol(f, vec3(0.32, 0.34, 0.42), aa, vec3(0.0), 0.35);
     float cov = smoothstep(0.43 + aa, 0.43 - aa, length(f));
@@ -244,6 +166,9 @@ export class Renderer {
     this.instCount = 0;
     this.tex = {};
     this.dirty = { cells: null, flags: null, anim: null };
+    this.shape = 'circle'; // bead shape, a name from BEAD_SHAPES (bead-styles.js)
+    this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.js)
+    this.symbols = new Uint8Array(1).fill(NO_SYMBOL); // per color: symbol id, or NO_SYMBOL
   }
 
   ensureInst(n) {
@@ -254,12 +179,12 @@ export class Renderer {
     }
   }
   beginSprites() { this.instCount = 0; }
-  // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle
-  sprite(x, y, r, rgb, kind, sel = 0, alpha = 1) {
+  // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
+  sprite(x, y, r, rgb, kind, sel = 0, alpha = 1, sym = NO_SYMBOL) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]; d[o + 4] = rgb[1]; d[o + 5] = rgb[2];
-    d[o + 6] = kind; d[o + 7] = sel; d[o + 8] = alpha;
+    d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha;
   }
 
   makeTex(internal, format, type, w, h, data) {
@@ -289,18 +214,35 @@ export class Renderer {
     this.cells = cells;
     this.flags = new Uint8Array(w * h);
     this.anim = new Float32Array(w * h);
-    const n = palette.length / 3;
-    const pw = 1024, ph = Math.max(1, Math.ceil(n / pw));
-    const pd = new Uint8Array(pw * ph * 4);
-    for (let i = 0; i < n; i++) {
-      // palette stored as sRGB bytes; shader works in that space which is fine for a stylised look
-      pd[i * 4] = palette[i * 3]; pd[i * 4 + 1] = palette[i * 3 + 1]; pd[i * 4 + 2] = palette[i * 3 + 2]; pd[i * 4 + 3] = 255;
-    }
+    this.palette = palette;
+    const pd = this.paletteData();
     this.tex.cells = this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells);
     this.tex.flags = this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags);
     this.tex.anim = this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim);
-    this.tex.pal = this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pw, ph, pd);
+    this.tex.pal = this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data);
     this.dirty = { cells: null, flags: null, anim: null };
+  }
+
+  // Palette texture: sRGB bytes (the shader works in that space, fine for a stylised look); alpha = symbol id.
+  paletteData() {
+    const pal = this.palette, n = pal.length / 3, w = 1024, h = Math.max(1, Math.ceil(n / w));
+    this.symbols = assignSymbols(pal, this.symbolRule.similar, this.symbolRule.vision);
+    const data = new Uint8Array(w * h * 4);
+    for (let i = 0; i < n; i++) {
+      data[i * 4] = pal[i * 3]; data[i * 4 + 1] = pal[i * 3 + 1]; data[i * 4 + 2] = pal[i * 3 + 2]; data[i * 4 + 3] = this.symbols[i + 1];
+    }
+    return { w, h, data };
+  }
+  /** Which colors get symbols: look-alikes closer than `similar` (0: none) as seen with `vision`. */
+  setSymbolRule(similar, vision) {
+    const r = this.symbolRule;
+    if (r.similar === similar && r.vision === vision) return;
+    this.symbolRule = { similar, vision };
+    if (!this.tex.pal) return;
+    const pd = this.paletteData(), gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.pal);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, pd.w, pd.h, gl.RGBA, gl.UNSIGNED_BYTE, pd.data);
   }
 
   markDirty(kind, i) {
@@ -370,6 +312,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
+      gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel
@@ -388,6 +331,7 @@ export class Renderer {
       gl.useProgram(p);
       gl.uniform2f(u.uRes, this.cssW, this.cssH);
       gl.uniform1f(u.uTime, s.time);
+      gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
       gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(0, this.instCount * FLOATS), gl.STREAM_DRAW);

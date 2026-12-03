@@ -175,6 +175,16 @@
         <h2>Settings</h2>
         <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
         <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
+        <label class="row bead-row"><span>Bead shape</span>
+          <select id="optShape"><option value="circle">Circle</option><option value="square">Square</option>
+            <option value="octagon">Octagon</option><option value="gem">Gem</option></select></label>
+        <label class="row bead-row"><span>Symbols<small class="small">On colors that look alike</small></span>
+          <select id="optSymbols"><option value="off">Off</option><option value="close">Very similar</option>
+            <option value="similar">Similar</option></select></label>
+        <label class="row bead-row"><span>Color vision<small class="small">Decides which colors look alike</small></span>
+          <select id="optVision"><option value="typical">Typical</option><option value="protan">Red-blind</option>
+            <option value="deutan">Green-blind</option><option value="tritan">Blue-blind</option>
+            <option value="mono">No color</option></select></label>
         <div class="row gfx-row"><span>Graphics<small class="small" id="gfxSummary"></small></span>
           <div class="seg" id="gfxPreset"><button data-preset="low">Low</button><button data-preset="medium">Medium</button><button
             data-preset="high">High</button></div></div>

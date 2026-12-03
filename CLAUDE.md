@@ -44,6 +44,7 @@ src/
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
+    symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
@@ -54,10 +55,12 @@ src/
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
+    bead-styles.js     GLSL for beads and cells: filled bead shapes, prism holes, per-color symbols.
   ui/                  Menu screen and app-wide UI.
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
+    beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
     import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.

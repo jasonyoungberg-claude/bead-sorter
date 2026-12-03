@@ -6,6 +6,7 @@ import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flight
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
 import { fpsCap, pixelRatio } from '../ui/graphics.js';
 import { frameLimiter } from '../core/graphics.js';
+import { applyBeadLook } from '../ui/beads.js';
 
 let lastFrame = 0;
 let arrivalsUntil = 0; // board "pop" animations finish ~0.35s after their arrival time
@@ -45,6 +46,7 @@ function frame(ts) {
   }
   updateFlights(t); // launches and landings first, so this frame already shows their result
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
+  applyBeadLook(r);
   r.beginSprites();
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
@@ -58,7 +60,7 @@ function frame(ts) {
       const p = slotPos(k);
       if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
       const sel = o < out || (selTray && selTray.color === c && o - out < selTray.count) ? 1 : 0;
-      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel);
+      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.symbols[c]);
     }
   }
   for (; k < tr.shown; k++) {
