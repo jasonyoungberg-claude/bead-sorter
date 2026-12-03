@@ -45,6 +45,44 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
   expect(saved.sound).toBe(false);
 });
 
+test.describe('graphics settings', () => {
+  test.use({ deviceScaleFactor: 2 });
+  const canvasRatio = (page) => page.evaluate(() => { const c = document.getElementById('gl'); return c.width / c.clientWidth; });
+
+  test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
+    await page.click('#settingsBtn');
+    await expect(page.locator('#gfxPreset button.on')).toHaveText('Medium'); // default
+    await expect(page.locator('#gfxAdv')).toBeHidden();
+    await page.click('#gfxPreset button[data-preset="low"]');
+    await expect(page.locator('#gfxPreset button.on')).toHaveText('Low');
+    await expect(page.locator('#gfxSummary')).toHaveText('30 fps · 50%');
+    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    expect([saved.fps, saved.res]).toEqual([30, 0.5]);
+
+    await page.click('#gfxAdvBtn');
+    await expect(page.locator('#gfxAdv')).toBeVisible();
+    await expect(page.locator('#resInfo')).toHaveText(/^50% · \d+×\d+ pixels$/);
+    await page.locator('#optRes').fill('80');
+    await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
+    await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
+    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    expect(saved.res).toBe(0.8);
+
+    // The board canvas renders at the chosen fraction of the screen's pixel density.
+    await page.click('#settingsClose');
+    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
+    await expect(page.locator('#play')).toHaveClass(/active/);
+    await expect.poll(() => canvasRatio(page)).toBeCloseTo(1.6, 1);
+    await page.click('#backBtn');
+    await page.click('#settingsBtn');
+    await expect(page.locator('#gfxAdv')).toBeVisible(); // custom values open the advanced panel
+    await page.click('#gfxPreset button[data-preset="high"]');
+    await page.click('#settingsClose');
+    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
+    await expect.poll(() => canvasRatio(page)).toBeCloseTo(2, 1);
+  });
+});
+
 test('play: select, move to tray, place in a hole, undo, back to menu', async ({ page }) => {
   await page.locator('#levels .card', { hasText: 'Little heart' }).click();
   await expect(page.locator('#play')).toHaveClass(/active/);

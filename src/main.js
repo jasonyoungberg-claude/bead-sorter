@@ -8,6 +8,7 @@ import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js'
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
+import { initGraphics } from './ui/graphics.js';
 import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
@@ -17,6 +18,7 @@ import { initReroll, isRerollOpen, closeReroll } from './play/reroll.js';
 initLibrary();
 initImport();
 initSettings();
+initGraphics();
 initSession();
 initView();
 initInput();
