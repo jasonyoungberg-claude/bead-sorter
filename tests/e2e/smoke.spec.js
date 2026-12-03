@@ -156,6 +156,56 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
+  const open = async () => {
+    await page.locator('#levels .card', { hasText: 'Sunset' }).click();
+    await expect(page.locator('#play')).toHaveClass(/active/);
+  };
+  const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
+  await open();
+  const first = await beads();
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('groups');
+
+  // Untouched: no question, just a new shuffle.
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  const second = await beads();
+  expect(second).not.toBe(first);
+
+  // Leaving and coming back without a move shuffles again.
+  await page.click('#backBtn');
+  await open();
+  expect(await beads()).not.toBe(second);
+
+  // After a move, the button asks first; Cancel keeps the board.
+  const bead = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
+  const played = await beads();
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).toHaveClass(/show/);
+  await page.click('#resetCancel');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await beads()).toBe(played);
+
+  // A played board survives a reload; Start over throws it away.
+  await page.click('#backBtn');
+  await page.reload();
+  await open();
+  expect(await beads()).toBe(played);
+  await page.click('#resetBtn');
+  await page.click('#resetOk');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);
+});
+
 test('import a pasted upscaled image', async ({ page }) => {
   // 4x4 two-color checker upscaled 3x → expect a 4x4 level.
   const name = await page.evaluate(async () => {

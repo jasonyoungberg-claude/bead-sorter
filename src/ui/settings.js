@@ -1,4 +1,4 @@
-// Player settings (sound, haptics, bead layout) persisted in localStorage, plus the settings modal.
+// Player settings (sound, haptics) persisted in localStorage, plus the settings modal.
 import { $ } from './dom.js';
 import { setSoundEnabled } from '../platform/audio.js';
 import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.js';
@@ -6,13 +6,13 @@ import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
-export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy' },
+export const settings = Object.assign({ sound: true, haptics: true },
   // PR builds start from the real game's settings until they save their own.
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
 
 export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
-  $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
+  $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics;
 }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
@@ -31,5 +31,4 @@ export function initSettings() {
   $('optHaptics').addEventListener('change', (e) => { settings.haptics = e.target.checked; saveSettings(); });
   // Haptics exist only in the Android app; the web version has no vibration at all.
   if (!hapticsAvailable) $('optHaptics').closest('label').style.display = 'none';
-  $('optLayout').addEventListener('change', (e) => { settings.layout = e.target.value; saveSettings(); });
 }
