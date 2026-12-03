@@ -1,0 +1,142 @@
+// The Android build switcher against a fake device: in-memory app files, WebView server path and Pages site.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const files = new Map(); // path in app files → data
+const web = { base: null, persisted: null };
+const DATA = '/data/user/0/app/files/';
+const err = (m) => Promise.reject(new Error(m));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+  WebView: {
+    getServerBasePath: async () => ({ path: web.base || 'public' }),
+    setServerBasePath: async ({ path }) => { web.base = path; },
+    setServerAssetPath: async () => { web.base = null; },
+    persistServerBasePath: async () => { web.persisted = web.base; },
+  },
+}));
+vi.mock('@capacitor/app', () => ({ App: { getInfo: async () => ({ build: '50' }) } }));
+vi.mock('@capacitor/filesystem', () => ({
+  Directory: { Data: 'DATA' }, Encoding: { UTF8: 'utf8' },
+  Filesystem: {
+    writeFile: async ({ path, data }) => { files.set(path, data); },
+    readFile: async ({ path }) => (files.has(path) ? { data: files.get(path) } : err('missing')),
+    getUri: async ({ path }) => ({ uri: 'file://' + DATA + path }),
+    stat: async ({ path }) => ([...files.keys()].some((k) => k.startsWith(path + '/')) ? {} : err('missing')),
+    rmdir: async ({ path }) => { for (const k of [...files.keys()]) if (k.startsWith(path + '/')) files.delete(k); },
+    readdir: async ({ path }) => {
+      const names = new Map();
+      for (const k of files.keys()) {
+        if (!k.startsWith(path + '/')) continue;
+        const rest = k.slice(path.length + 1).split('/');
+        names.set(rest[0], rest.length > 1 ? 'directory' : 'file');
+      }
+      if (!names.size) return err('missing');
+      return { files: [...names].map(([name, type]) => ({ name, type })) };
+    },
+  },
+}));
+
+const { BUILD } = await import('../../src/platform/build-info.js');
+const B = await import('../../src/platform/builds.js');
+
+// Pages: main and two PRs, each a build.json and its files.
+const site = new Map();
+let online = true;
+function publish(prefix, info) {
+  const fl = ['index.html', 'assets/a.js'];
+  site.set(prefix + 'build.json', JSON.stringify({ ...info, native: BUILD.native, files: fl }));
+  site.set(prefix + 'index.html', '<script src="./assets/a.js"></script>');
+  site.set(prefix + 'assets/a.js', `// ${info.commit}`);
+}
+let fetches = 0;
+globalThis.fetch = async (url) => {
+  if (!online) throw new Error('offline');
+  fetches++;
+  const key = url.replace(BUILD.siteUrl, '').replace(/[?&]t=\d+$/, '');
+  const body = site.get(key);
+  return { ok: body != null, status: body != null ? 200 : 404, json: async () => JSON.parse(body),
+    arrayBuffer: async () => new TextEncoder().encode(body).buffer };
+};
+const ls = new Map();
+globalThis.localStorage = { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)),
+  removeItem: (k) => ls.delete(k) };
+
+/** Restart the app: Capacitor serves the persisted path (if it still exists), and that build boots. */
+async function relaunch(build) {
+  web.base = web.persisted && web.persisted !== 'public' ? web.persisted : null;
+  Object.assign(BUILD, build);
+  await B.confirmBuild();
+}
+const prFolders = () => [...new Set([...files.keys()].filter((k) => k.startsWith('pr-cache/'))
+  .map((k) => k.split('/').slice(0, 3).join('/')))];
+
+describe('build switcher on a device', () => {
+  beforeEach(() => {
+    files.clear(); ls.clear(); site.clear(); Object.assign(web, { base: null, persisted: null });
+    online = true; fetches = 0;
+    BUILD.siteUrl = 'https://example.com/bs/';
+    publish('', { channel: 'main', build: 60, commit: 'm60', version: '1.0.0' });
+    publish('pr/5/', { channel: 'pr-5', build: 61, commit: 'p5a', version: '1.0.0' });
+    publish('pr/7/', { channel: 'pr-7', build: 62, commit: 'p7a', version: '1.0.0' });
+  });
+
+  it('keeps a main update across PR builds, relaunches and lost localStorage', async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    await B.installMain(await B.latestMain());
+    await relaunch({ channel: 'main', build: 60, commit: 'm60' }); // nothing persisted yet: the update must boot
+    expect(web.base).toBe(null);
+    await B.installMain(await B.latestMain());
+    const mainPath = web.base;
+    await B.confirmBuild();
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    await B.confirmBuild();
+    expect(web.persisted).toBe(mainPath);
+
+    await B.switchToPreview(5);
+    Object.assign(BUILD, { channel: 'pr-5', build: 61, commit: 'p5a' });
+    await B.confirmBuild(); // the PR build boots: main's update stays
+    expect((await B.savedMain()).path).toBe(mainPath);
+    ls.clear(); // even without localStorage, main's update is found from its folder
+    expect((await B.savedMain()).path).toBe(mainPath);
+    await B.switchToMain();
+    expect(web.base).toBe(mainPath);
+
+    await relaunch({ channel: 'main', build: 60, commit: 'm60' });
+    expect(web.base).toBe(mainPath);
+    expect(JSON.parse(ls.get('bs-main-build')).path).toBe(mainPath);
+  });
+
+  it('caches PR builds until the PR changes, and opens them offline', async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    expect(await B.switchToPreview(5)).toEqual({ cached: false, offline: false });
+    const first = web.base;
+    Object.assign(BUILD, { channel: 'pr-5', build: 61, commit: 'p5a' });
+    await B.confirmBuild();
+    await B.switchToMain();
+    await relaunch({ channel: 'main', build: 50, commit: 'apk' }); // the PR build survives the relaunch
+    expect(prFolders()).toHaveLength(1);
+
+    fetches = 0;
+    expect(await B.switchToPreview(5)).toEqual({ cached: true, offline: false });
+    expect(web.base).toBe(first);
+    expect(fetches).toBe(1); // only build.json, to check the PR hasn't changed
+
+    online = false;
+    expect(await B.switchToPreview(5)).toEqual({ cached: true, offline: true });
+    expect((await B.cachedPreviews()).map((p) => [p.number, p.commit])).toEqual([[5, 'p5a']]);
+    await expect(B.switchToPreview(7)).rejects.toThrow();
+    online = true;
+
+    publish('pr/5/', { channel: 'pr-5', build: 63, commit: 'p5b', version: '1.0.0' }); // a new push
+    expect(await B.switchToPreview(5)).toEqual({ cached: false, offline: false });
+    expect(web.base).not.toBe(first);
+    await B.switchToPreview(7);
+    await relaunch({ channel: 'main', build: 50, commit: 'apk' });
+    expect((await B.cachedPreviews()).map((p) => [p.number, p.commit]).sort()).toEqual([[5, 'p5b'], [7, 'p7a']]);
+    expect(prFolders()).toHaveLength(2); // PR #5's old build is gone
+
+    await B.forgetClosedPreviews([7]); // PR #5 closed
+    expect((await B.cachedPreviews()).map((p) => p.number)).toEqual([7]);
+  });
+});
