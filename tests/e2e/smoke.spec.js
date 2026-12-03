@@ -39,12 +39,52 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
   await expect(page.locator('#versionInfo')).toHaveText(/^Version \d+\.\d+\.\d+ · build \d+ · \w+$/);
   await expect(page.locator('#buildsRow')).toBeHidden();
   await page.locator('#optSound').uncheck();
-  await page.selectOption('#optBeadStyle', 'square');
+  await page.selectOption('#optShape', 'square');
+  await page.selectOption('#optSymbols', 'similar');
   await page.click('#settingsClose');
   await expect(page.locator('#settings')).not.toHaveClass(/show/);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
   expect(saved.sound).toBe(false);
-  expect(saved.beadStyle).toBe('square');
+  expect(saved.beadShape).toBe('square');
+  expect(saved.symbols).toBe('similar');
+});
+
+test.describe('graphics settings', () => {
+  test.use({ deviceScaleFactor: 2 });
+  const canvasRatio = (page) => page.evaluate(() => { const c = document.getElementById('gl'); return c.width / c.clientWidth; });
+
+  test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
+    await page.click('#settingsBtn');
+    await expect(page.locator('#gfxPreset button.on')).toHaveText('Medium'); // default
+    await expect(page.locator('#gfxAdv')).toBeHidden();
+    await page.click('#gfxPreset button[data-preset="low"]');
+    await expect(page.locator('#gfxPreset button.on')).toHaveText('Low');
+    await expect(page.locator('#gfxSummary')).toHaveText('30 fps · 50%');
+    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    expect([saved.fps, saved.res]).toEqual([30, 0.5]);
+
+    await page.click('#gfxAdvBtn');
+    await expect(page.locator('#gfxAdv')).toBeVisible();
+    await expect(page.locator('#resInfo')).toHaveText(/^50% · \d+×\d+ pixels$/);
+    await page.locator('#optRes').fill('80');
+    await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
+    await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
+    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    expect(saved.res).toBe(0.8);
+
+    // The board canvas renders at the chosen fraction of the screen's pixel density.
+    await page.click('#settingsClose');
+    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
+    await expect(page.locator('#play')).toHaveClass(/active/);
+    await expect.poll(() => canvasRatio(page)).toBeCloseTo(1.6, 1);
+    await page.click('#backBtn');
+    await page.click('#settingsBtn');
+    await expect(page.locator('#gfxAdv')).toBeVisible(); // custom values open the advanced panel
+    await page.click('#gfxPreset button[data-preset="high"]');
+    await page.click('#settingsClose');
+    await page.locator('#levels .card', { hasText: 'Cactus' }).click();
+    await expect.poll(() => canvasRatio(page)).toBeCloseTo(2, 1);
+  });
 });
 
 test('play: select, move to tray, place in a hole, undo, back to menu', async ({ page }) => {
@@ -118,6 +158,56 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   await page.locator('#levels .card', { hasText: 'Little heart' }).click();
   await expect(page.locator('#play')).toHaveClass(/active/);
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
+});
+
+test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {
+  const open = async () => {
+    await page.locator('#levels .card', { hasText: 'Sunset' }).click();
+    await expect(page.locator('#play')).toHaveClass(/active/);
+  };
+  const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
+  await open();
+  const first = await beads();
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('groups');
+
+  // Untouched: no question, just a new shuffle.
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  const second = await beads();
+  expect(second).not.toBe(first);
+
+  // Leaving and coming back without a move shuffles again.
+  await page.click('#backBtn');
+  await open();
+  expect(await beads()).not.toBe(second);
+
+  // After a move, the button asks first; Cancel keeps the board.
+  const bead = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
+  const played = await beads();
+  await page.click('#resetBtn');
+  await expect(page.locator('#resetConfirm')).toHaveClass(/show/);
+  await page.click('#resetCancel');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await beads()).toBe(played);
+
+  // A played board survives a reload; Start over throws it away.
+  await page.click('#backBtn');
+  await page.reload();
+  await open();
+  expect(await beads()).toBe(played);
+  await page.click('#resetBtn');
+  await page.click('#resetOk');
+  await expect(page.locator('#resetConfirm')).not.toHaveClass(/show/);
+  expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);
 });
 
 test('import a pasted upscaled image', async ({ page }) => {

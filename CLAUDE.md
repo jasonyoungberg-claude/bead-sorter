@@ -32,25 +32,30 @@ src/
   main.js              Entry point: calls each module's init*(), then boots. Wiring only, no logic.
   style.css            All styles.
   core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
-    game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
-    level.js           Seeded RNG, scramble (starting layout), tray size plan.
+    game.js            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
+    level.js           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
+    placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
+    graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
+    symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
     audio.js           Synthesized Web Audio effects (sfx.*).
-    haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
+    haptics.js         Haptic effects (haptic.*) as data for the native BeadHaptics bridge; APK only, never navigator.vibrate.
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
-    bead-styles.js     GLSL for the selectable filled-bead looks (settings.beadStyle).
+    bead-styles.js     GLSL for beads and cells: filled bead shapes, prism holes, per-color symbols.
   ui/                  Menu screen and app-wide UI.
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
+    graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
+    beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
     import.js          importFiles() and the file picker, paste and drag-and-drop entry points.
     update.js          "Update available" bar on the menu (Android only).
@@ -61,16 +66,20 @@ src/
     view.js            Layout of board and tray, view transform (fit, clamp, zoom, center).
     tray.js            Tray slot model and slot ↔ screen math.
     selection.js       setSel / selHas (selection highlight).
-    moves.js           Presenting moves: flight animation, afterMove, undo/redo.
+    lift.js            Lifted beads: selection rises in waves from the tapped bead, waiting beads, falling back.
+    flights.js         Flight streams: one bead at a time in flight order, alternating destinations, tray in/out.
+    moves.js           Presenting moves: afterMove (starts flights, color-complete effects), undo/redo.
     effects.js         Color-complete ripple, sparkles, win celebration.
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
+    reset.js           Start-over button and its confirmation: reshuffle the open picture.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
+  app/src/main/java/com/beadsorter/app/HapticsPlugin.java  Generic haptics bridge: plays effects the JS describes.
   app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).

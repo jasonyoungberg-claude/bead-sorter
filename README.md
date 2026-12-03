@@ -24,6 +24,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
+- The start-over button in the top bar reshuffles the picture (it asks first once you have made a move). A picture
+  you haven't touched yet gets a fresh shuffle every time you open it.
+- Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
@@ -36,7 +39,9 @@ Transparent pixels become gaps in the board.
 - WebGL2: the board is a single fragment shader reading per-cell data from integer textures, so drawing cost depends on
   screen size, not board size (tested with a 2048×2048 board, 4.2M beads). Tray and flying beads are instanced sprites.
 - Icons from [Lucide](https://lucide.dev) (ISC license, in `public/licenses/lucide.txt`), inlined as SVG.
-- Synthesized Web Audio sound effects. Haptics via `@capacitor/haptics` on Android.
+- Synthesized Web Audio sound effects. Haptics only in the Android app: `src/platform/haptics.js` describes effects as data
+  (`VibrationEffect` primitives, envelopes, waveforms) and a generic native bridge (`android/.../HapticsPlugin.java`)
+  plays them, so effects change with web updates. The web build never vibrates.
 - Saves to IndexedDB on the web (persistent storage requested) and to app-private files via `@capacitor/filesystem` on Android.
 
 ## Run

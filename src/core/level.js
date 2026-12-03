@@ -1,4 +1,8 @@
 // Starting layout: every bead begins in a hole of a different color.
+import { groupFill } from './placement.js';
+
+/** Starting layouts, in the order the menus list them. The first is the default. */
+export const LAYOUTS = ['groups', 'patches', 'swap', 'clumpy', 'scattered'];
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -31,20 +35,14 @@ export function trayPlan(N, nColors) {
 }
 
 /**
- * Scramble a level. Returns {beads: Uint16Array, tray: Uint32Array(n+1), capacity, step, maxCap}
+ * The noise layouts: order the holes (by smooth noise for 'clumpy', randomly otherwise), then lay beads down
+ * color by color in that order, in a shuffled color order.
  */
-export function scramble(level, seed, layout = 'clumpy') {
-  const { w, h, target } = level;
-  const n = level.palette.length / 3;
-  const rand = rng(seed);
-  const cells = [];
-  const counts = new Uint32Array(n + 1);
-  for (let i = 0; i < target.length; i++) if (target[i]) { cells.push(i); counts[target[i]]++; }
-  const N = cells.length;
-
-  // 1) Order the holes: smooth noise makes beads of one color land in blobs.
+function orderedFill(level, rand, cells, counts, clumpy) {
+  const { w, h } = level, N = cells.length, n = counts.length - 1;
+  // Order the holes: smooth noise makes beads of one color land in blobs.
   const keys = new Uint16Array(N);
-  if (layout === 'clumpy') {
+  if (clumpy) {
     const G1 = Math.max(2, Math.round(Math.sqrt(N) / 5));
     const n1 = valueNoise(w, h, G1, rand), n2 = valueNoise(w, h, Math.max(1.5, G1 / 2.7), rand);
     for (let k = 0; k < N; k++) {
@@ -62,18 +60,36 @@ export function scramble(level, seed, layout = 'clumpy') {
   const sorted = new Int32Array(N);
   for (let k = 0; k < N; k++) sorted[bucket[keys[k]]++] = cells[k];
 
-  // 2) Lay beads down color by color in a shuffled color order.
+  // Lay beads down color by color in a shuffled color order.
   const order = [];
   for (let c = 1; c <= n; c++) if (counts[c]) order.push(c);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const beads = new Uint16Array(w * h);
   let p = 0;
   for (const c of order) for (let k = 0; k < counts[c]; k++) beads[sorted[p++]] = c;
+  return beads;
+}
 
-  // 3) Fix beads that landed in their own color: swap with a nearby compatible bead.
+/**
+ * Scramble a level. Returns {beads: Uint16Array, tray: Uint32Array(n+1), capacity, step, maxCap}
+ */
+export function scramble(level, seed, layout = LAYOUTS[0]) {
+  const { w, h, target } = level;
+  const n = level.palette.length / 3;
+  const rand = rng(seed);
+  const cells = [];
+  const counts = new Uint32Array(n + 1);
+  for (let i = 0; i < target.length; i++) if (target[i]) { cells.push(i); counts[target[i]]++; }
+  const N = cells.length;
+
+  const mode = LAYOUTS.includes(layout) ? layout : LAYOUTS[0];
+  const beads = mode === 'clumpy' || mode === 'scattered'
+    ? orderedFill(level, rand, cells, counts, mode === 'clumpy') : groupFill(level, rand, mode);
+
+  // Fix beads that landed in their own color: swap with a nearby compatible bead.
   const R = Math.max(3, Math.round(Math.sqrt(N) / 4));
   for (let k = 0; k < N; k++) {
-    const a = sorted[k];
+    const a = cells[k];
     if (beads[a] !== target[a]) continue;
     const ax = a % w, ay = (a / w) | 0;
     for (let t = 0; t < 60; t++) {
@@ -90,8 +106,8 @@ export function scramble(level, seed, layout = 'clumpy') {
       }
     }
   }
-  // 4) If one color covers over half the picture, some of its beads can't start elsewhere.
-  //    Those few simply start already in place.
+  // If one color covers over half the picture, some of its beads can't start elsewhere.
+  // Those few simply start already in place.
   const tray = new Uint32Array(n + 1);
   const plan = trayPlan(N, n);
   return { beads, tray, capacity: plan.base, step: plan.step, maxCap: plan.maxCap };

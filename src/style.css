@@ -97,10 +97,26 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .row select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px; font: inherit; }
 .small { color: var(--muted); font-size: 13px; }
 .modal-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.modal-actions .btn + .btn { margin-left: 8px; }
 #toast { position: fixed; left: 50%; top: calc(var(--st) + 66px); transform: translate(-50%, -10px); background: #2a2e3bf0;
   padding: 9px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .25s, transform .25s;
   pointer-events: none; z-index: 30; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px #0006; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Graphics settings (ui/graphics.js) */
+.gfx-row span small, .gfx-adv .row span small { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.seg { display: flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; flex-shrink: 0; }
+.seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.gfx-adv-btn { display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.gfx-adv-btn svg { width: 18px; height: 18px; transition: transform .2s; }
+.gfx-adv-btn.open svg { transform: rotate(180deg); }
+.gfx-adv { display: none; padding-left: 12px; }
+.gfx-adv.show { display: block; }
+.gfx-adv input[type=range] { width: 130px; accent-color: var(--accent); }
+#settings .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
 
 /* Update bar (Android self-update, ui/update.js) */
 .update-bar { display: none; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
