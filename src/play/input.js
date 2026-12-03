@@ -78,6 +78,7 @@ function tapTray(x, y, long) {
   if (!hit) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
   if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { setSel(null); sfx.deselect(); return; }
   const sel = g.selectTray(hit.c, long);
+  if (!sel) return; // a slot whose beads are already on their way out
   sel.id = newSelId();
   setSel(sel);
   sfx.select(sel.count);

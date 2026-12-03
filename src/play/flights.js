@@ -35,8 +35,9 @@ const cellScreen = (i, lift = 0) => {
 export function startMove(res, sel) {
   ensure();
   const c = res.rec.c, k = res.rec.k, from = res.from, to = res.to, t = now();
-  // A destination that is still visibly occupied by a bead waiting to leave: finish everything first.
-  if (to) for (let n = 0; n < k; n++) if (renderer.flags[to[n]] === WAITING) { flushAll(); break; }
+  // Finish everything first when the screen is behind the game for this move: a destination still holds a bead
+  // waiting to leave, or a source bead hasn't arrived yet (e.g. moving beads an undo is still putting back).
+  if (clash(from, to, c, k, t)) flushAll();
   const dest = to ? { kind: 'b', cells: to, next: 0, left: k } : { kind: 't', left: k };
   if (!to) P.pending[c] += k;
   let n = k;
@@ -64,6 +65,16 @@ export function startMove(res, sel) {
   }
   streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, gap: Math.min(GAP, TOTAL / n),
     sparse: Math.max(1, Math.ceil(n / MAX_SPRITES)) });
+}
+
+function clash(from, to, c, k, t) {
+  const r = renderer;
+  if (to) for (let n = 0; n < k; n++) if (r.flags[to[n]] === WAITING) return true;
+  if (from) for (let n = 0; n < k; n++) {
+    const i = from[n];
+    if ((r.cells[i * 4 + 2] | (r.cells[i * 4 + 3] << 8)) !== c || r.anim[i] > t) return true;
+  }
+  return false;
 }
 
 function concat(a, b, len) { const out = new Int32Array(len + b.length); out.set(a.subarray(0, len)); out.set(b, len); return out; }
