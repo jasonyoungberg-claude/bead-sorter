@@ -61,9 +61,17 @@ https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk. The ins
 `apk/version.json` when it starts or resumes and shows an **Update** button when a newer build is out. Android asks
 once to allow installs from Bead Sorter ("Install unknown apps"), then asks to confirm each update.
 
-Signing needs three repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
-`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them the workflow builds a debug APK instead, which can't
-update a copy signed with the release key. Losing the key means the app can't be updated anymore, so keep a backup.
+Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
+branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and
+`ANDROID_KEY_ALIAS`. Only `main` builds can read them; PR builds produce a debug APK, which can't update a copy signed
+with the release key. Losing the key means the app can't be updated anymore, so keep a backup.
+
+Creating the key (needs `keytool`, which comes with any JDK, including the one inside Android Studio):
+```
+keytool -genkeypair -v -storetype PKCS12 -keystore bead-sorter-release.keystore -alias bead-sorter \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Bead Sorter"
+base64 -w0 bead-sorter-release.keystore > keystore.b64     # macOS: base64 -i bead-sorter-release.keystore -o keystore.b64
+```
 
 The version shown in Settings is `version` from `package.json` plus a build number (the commit count, which is also
 the Android versionCode).
