@@ -10,8 +10,8 @@ sort them back by color to reveal the picture.
 On Android, open the downloaded APK and allow installs from your browser when asked. The installed app checks for
 new versions on its own and offers an **Update** button.
 
-Every open pull request has a browser preview at `/pr/<number>/`. A preview starts with a copy of your saves from the
-main version and then keeps its own (Settings → PR saves → **Copy again** to start over). The installed Android app
+Every open pull request has a browser preview at `/pr/<number>/`. A preview keeps its own saves and starts with
+none (Settings → Saves → **Copy from main** copies the real ones in). The installed Android app
 can run most of them too ([Testing pull requests in the app](#testing-pull-requests-in-the-app)). Pull requests that
 change the Android app instead get a test APK, linked in a comment on the PR, that installs next to the real game as
 "Bead Sorter (test)" with a purple icon.
@@ -63,9 +63,23 @@ tune it on its own, and untick the ones to leave out.
   the closest pair until it is farther apart than the threshold; max colors joins the pair with the lowest Ward
   cost, so rare colors fold into close common ones first while large distinct areas keep theirs.
 
+## Saves
+Settings → **Saves** manages everything the game keeps: pictures, progress and settings.
+- **Export**: *Copy as text* puts the whole save on the clipboard as base64 text (and in the box below);
+  *Download file* saves the same data as a binary `.beadsave` file (Documents/Bead Sorter/ in the Android app).
+  Both are gzipped.
+- **Import**: paste the text into the box and tap *Import text*, or *Upload file*. Either replaces all saves.
+- **Reset all progress** reshuffles every picture and keeps the pictures; **Reset everything** deletes all pictures,
+  progress and settings and starts over with the starter pictures.
+- In a PR build: **Copy from main** replaces the PR's saves with a copy of the real ones.
+- In developer mode: **Delete all PR saves** removes the saves of every PR build.
+
+Importing and resetting the real game's saves ask in a popup first; in a PR build they ask with "Tap again to confirm"
+on the button itself.
+
 ## Developer menu
-In Settings, tap the version line 5 times to show a **Developer** row. Its menu has four switches, saved with the
-settings:
+In Settings, tap the version line 5 times to show a **Developer** row. Developer mode lasts until the app (or the
+browser tab) closes, and PR builds are always in it. The menu has four switches, kept for the session:
 - **Infinite tray**: the tray takes any number of beads. It grows (with smaller slots) up to its usual height; beads
   past that aren't drawn but still count.
 - **Performance overlay**: frame rate, average and worst frame time (JavaScript only), the longest gap between frames,
@@ -76,7 +90,10 @@ settings:
 - **Wrong-color moves**: beads can go into any empty hole; a drop fills the tapped hole and the touching empty holes
   of that hole's color. Beads in the wrong hole can be picked up again.
 
-**Hide menu** turns every switch off and hides the row again.
+It also has **Pull request builds**: on the web it lists the open pull requests and opens a PR's preview page (or the
+main site); in the app it runs them in place ([Testing pull requests in the app](#testing-pull-requests-in-the-app)).
+
+**Hide menu** turns every switch off and hides the row again (not in PR builds).
 
 ## Tech
 - Plain HTML/CSS/JS built with Vite. No framework.
@@ -123,13 +140,14 @@ permission. Only a version that changes the native app (files in `android/`, `ca
 Capacitor packages) needs a new APK; then the button says **Download** and opens the APK in the browser to install.
 
 ### Testing pull requests in the app
-Settings → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it inside
-the installed app; tap **Main version** to go back. A bar on the menu shows which PR is running. The first time
-a PR build runs, it copies your real saves and settings; from then on it keeps its own, so nothing you do in a PR build
-touches the real ones. Settings → PR saves → **Copy again** throws the PR's saves away and copies the real ones again. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
-Capacitor packages) can be run this way; the others are marked "Needs a new APK" and need their test APK instead.
-If a PR build (or an update) won't start, close and reopen the app to get the previous build back. Installing a new
-APK always returns to the build inside it.
+Developer menu → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it
+inside the installed app; tap **Main version** to go back. A bar on the menu shows which PR is running. The app always
+starts on the main version, so closing and reopening it also leaves a PR build (a broken one included). A PR build
+keeps its own saves, starting with none, so nothing you do in it touches the real ones; Settings → Saves →
+**Copy from main** copies the real saves in. Only PRs that don't change anything native (files in `android/`,
+`capacitor.config.json` or the Capacitor packages) can be run this way; the others are marked "Needs a new APK" and
+need their test APK instead. If an update won't start, close and reopen the app to get the previous build back.
+Installing a new APK always returns to the build inside it.
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and

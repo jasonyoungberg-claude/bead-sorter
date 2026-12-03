@@ -1,11 +1,11 @@
-// Build switcher UI (Android app only): the "Pull request builds" list opened from Settings, and the menu bar shown
-// while a PR build runs. Downloading and switching live in platform/builds.js. Also the "PR saves" row in Settings
-// (any PR build, web previews too) that throws away the PR's saves so they are copied from the real ones again.
+// Build switcher UI: the "Pull request builds" list opened from the developer menu, and the menu bar shown while a
+// PR build runs in the Android app. In the app a PR runs in place (platform/builds.js does the downloading and
+// switching); on the web, picking one opens its preview page.
+import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
-import { closeSettings, forgetSettings } from './settings.js';
-import { BUILD, STORAGE_SUFFIX } from '../platform/build-info.js';
-import { store } from '../platform/storage.js';
+import { closeSettings } from './settings.js';
+import { BUILD } from '../platform/build-info.js';
 import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToMain,
   confirmBuild, savedMain, installedBuild } from '../platform/builds.js';
 
@@ -16,7 +16,14 @@ let busy = false;
 export const isBuildsOpen = () => $('builds').classList.contains('show');
 export const closeBuilds = () => $('builds').classList.remove('show');
 
-const isRunningPreview = (p) => running && p.number === prNumber && String(p.sha || '').startsWith(BUILD.commit);
+const web = !Capacitor.isNativePlatform();
+const isRunningPreview = (p) => (running || web) && p.number === prNumber && String(p.sha || '').startsWith(BUILD.commit);
+/** Web: the main site or a PR's preview page. */
+const pageOf = (n) => new URL(n ? `pr/${n}/` : './', BUILD.siteUrl).href;
+const goTo = (n) => () => { location.href = pageOf(n); };
+
+/** Whether this build can list pull request builds: the web, and the Android app where switching is supported. */
+export const buildsAvailable = () => !!BUILD.siteUrl && (web || buildSwitchSupported());
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -54,6 +61,7 @@ async function render() {
   list.replaceChildren(el('p', 'small', 'Loading…'));
   let previews = null;
   try { previews = await listPreviews(); } catch {}
+  if (web) return renderWeb(list, previews);
   // Main: the newest main update downloaded for this APK, or the APK's own build (BUILD when main is running).
   const main = running ? await savedMain() : BUILD;
   const mainDetail = main ? `${main.version} · build ${main.build}` : `build ${await installedBuild()}`;
@@ -71,7 +79,22 @@ async function render() {
   list.replaceChildren(...rows);
 }
 
-function openBuilds() {
+/** Web: every row opens that version's page. */
+function renderWeb(list, previews) {
+  const onMain = BUILD.channel === 'main';
+  const rows = [item('Main version', 'The released game', onMain ? 'Running' : '', onMain ? null : goTo(0))];
+  for (const p of previews || []) {
+    const detail = [p.branch, String(p.sha || '').slice(0, 7), p.updated].filter(Boolean).join(' · ');
+    const here = p.number === prNumber;
+    rows.push(item(`PR #${p.number}${p.title ? ' ' + p.title : ''}`, detail, here ? 'Running' : '', here ? null : goTo(p.number)));
+  }
+  if (!previews) rows.push(el('p', 'small', "Couldn't load the pull requests. Check the connection and try again."));
+  else if (!previews.length) rows.push(el('p', 'small', 'No open pull requests.'));
+  list.replaceChildren(...rows);
+}
+
+/** Open the list (from the developer menu). */
+export function openBuilds() {
   closeSettings();
   $('builds').classList.add('show');
   render();
@@ -90,37 +113,14 @@ async function refreshBar() {
   } catch { /* offline: keep the plain label */ }
 }
 
-/** "Copy again": first tap asks, second tap within 4 s deletes this PR build's saves and settings and reloads. */
-function initPrSaves() {
-  if (!STORAGE_SUFFIX) return;
-  const btn = $('prSavesReset');
-  let armed = 0;
-  $('prSavesRow').classList.add('show');
-  btn.addEventListener('click', async () => {
-    if (!armed) {
-      btn.textContent = 'Tap again to replace';
-      armed = setTimeout(() => { armed = 0; btn.textContent = 'Copy again'; }, 4000);
-      return;
-    }
-    clearTimeout(armed);
-    btn.disabled = true;
-    forgetSettings();
-    await store.resetCopy();
-    location.reload();
-  });
-}
-
-/** Call after the library has loaded: confirms this build boots, then shows the switcher where it is supported. */
+/** Call after the library has loaded: confirms this build boots, then wires the list and the PR bar. */
 export async function initBuilds() {
-  initPrSaves();
   running = !!(await runningDownload()) && BUILD.channel !== 'main';
   await confirmBuild();
-  if (!buildSwitchSupported()) return;
-  $('buildsRow').classList.add('show');
-  $('buildsBtn').addEventListener('click', openBuilds);
-  $('buildBarBtn').addEventListener('click', openBuilds);
   $('buildsClose').addEventListener('click', closeBuilds);
   $('builds').addEventListener('click', (e) => { if (e.target.id === 'builds') closeBuilds(); });
+  if (!buildSwitchSupported()) return;
+  $('buildBarBtn').addEventListener('click', openBuilds);
   App.addListener('resume', refreshBar);
   refreshBar();
 }

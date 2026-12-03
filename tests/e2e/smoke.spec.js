@@ -37,7 +37,8 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
   await page.click('#settingsBtn');
   await expect(page.locator('#settings')).toHaveClass(/show/);
   await expect(page.locator('#versionInfo')).toHaveText(/^Version \d+\.\d+\.\d+ · build \d+ · \w+$/);
-  await expect(page.locator('#buildsRow')).toBeHidden();
+  await expect(page.locator('#devRow')).toBeHidden(); // developer menu: tap the version 5 times
+  await expect(page.locator('#savesRow')).toBeVisible();
   await page.locator('#optSound').uncheck();
   await page.click('#settingsClose');
   await expect(page.locator('#settings')).not.toHaveClass(/show/);
@@ -166,6 +167,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#devRow')).toBeVisible();
   await page.click('#devBtn');
   await expect(page.locator('#dev')).toHaveClass(/show/);
+  await expect(page.locator('#buildsRow')).toBeVisible(); // on the web, the PR list links to the preview pages
   for (const id of ['#devBoards', '#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
   await page.click('#devClose');
   await page.click('#settingsClose');
@@ -210,8 +212,90 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#devRow')).toBeHidden();
   await page.click('#settingsClose');
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
-  const dev = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')).dev);
+  const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')));
   expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, testBoards: false, anyHole: false });
+});
+
+test('developer mode lasts for the session only', async ({ page, context }) => {
+  await page.click('#settingsBtn');
+  for (let k = 0; k < 5; k++) await page.click('#versionInfo');
+  await expect(page.locator('#devRow')).toBeVisible();
+  await page.reload(); // same session: still on
+  await page.click('#settingsBtn');
+  await expect(page.locator('#devRow')).toBeVisible();
+  const fresh = await context.newPage(); // a new session starts without it
+  await fresh.goto('/');
+  await fresh.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .card').length > 0);
+  await fresh.click('#settingsBtn');
+  await expect(fresh.locator('#devRow')).toBeHidden();
+  await fresh.close();
+});
+
+/** Run an action that reloads the page, and wait until the library is back. */
+async function reloadsAfter(page, action) {
+  await Promise.all([page.waitForEvent('load'), action()]);
+  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .card').length > 0);
+}
+
+test('saves: export as text and file, reset progress, import, reset everything', async ({ page }) => {
+  // Play one move on the heart so there is progress to export.
+  await page.locator('#levels .card', { hasText: 'Little heart' }).click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => b && !g.isLocked(i)); });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  await page.click('#backBtn');
+  const played = () => page.evaluate(async () => !!(await window.__bs.store.getBytes('S_' + window.__bs.metas.find((m) => m.name === 'Little heart').id)));
+  await expect.poll(played).toBe(true);
+
+  await page.click('#settingsBtn');
+  await page.click('#savesBtn');
+  await expect(page.locator('#saves')).toHaveClass(/show/);
+  await expect(page.locator('#saveFromMain')).toBeHidden(); // PR builds only
+  await expect(page.locator('#saveDeletePr')).toBeHidden(); // developer mode only
+  await page.click('#saveCopy');
+  await expect(page.locator('#saveText')).toHaveValue(/^[A-Za-z0-9+/]{100,}=*$/);
+  const download = page.waitForEvent('download');
+  await page.click('#saveDownload');
+  const file = await (await download).path();
+
+  // Reset all progress asks in a popup; Cancel keeps it.
+  await page.click('#saveResetProgress');
+  await expect(page.locator('#confirm')).toHaveClass(/show/);
+  await page.click('#confirmCancel');
+  expect(await played()).toBe(true);
+  await page.click('#saveResetProgress');
+  await page.click('#confirmOk');
+  await expect.poll(played).toBe(false);
+
+  // Import the text back: the page reloads with the move restored.
+  await page.click('#saveImportText');
+  await expect(page.locator('#confirmText')).toContainText('4 pictures');
+  await reloadsAfter(page, () => page.click('#confirmOk'));
+  expect(await played()).toBe(true);
+
+  // Reset everything, then upload the file.
+  await page.click('#settingsBtn');
+  await page.click('#savesBtn');
+  await page.click('#saveResetAll');
+  await reloadsAfter(page, () => page.click('#confirmOk'));
+  await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length);
+  expect(await played()).toBe(false);
+  await page.click('#settingsBtn');
+  await page.click('#savesBtn');
+  await page.setInputFiles('#saveFile', file);
+  await reloadsAfter(page, () => page.click('#confirmOk'));
+  expect(await played()).toBe(true);
+
+  // Bad text is refused without asking.
+  await page.click('#settingsBtn');
+  await page.click('#savesBtn');
+  await page.fill('#saveText', 'hello');
+  await page.click('#saveImportText');
+  await expect(page.locator('#confirm')).not.toHaveClass(/show/);
+  await expect(page.locator('#toast')).toHaveText("That isn't a Bead Sorter save");
 });
 
 test('start over: reshuffles, asks only after a move; untouched boards reshuffle on open', async ({ page }) => {

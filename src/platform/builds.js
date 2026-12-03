@@ -2,8 +2,9 @@
 // for testing) into app files and point Capacitor's local server at it, or go back to main. Only builds whose native
 // fingerprint matches this app's (scripts/native-fingerprint.mjs) can run, since those need no new APK.
 //
-// Safety: a switch is not persisted until the new build has booted and calls confirmBuild(). If a build crashes
-// before that, restarting the app brings back the previous build. Installing a new APK always resets to its own build.
+// Safety: PR builds are never persisted, so every launch of the app starts on main (a broken PR build is left by
+// restarting the app). A main update is persisted only once it has booted and calls confirmBuild(); if it crashes
+// before that, restarting brings back the previous build. Installing a new APK always resets to its own build.
 import { Capacitor, WebView } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -117,14 +118,15 @@ export async function switchToMain() {
 }
 
 /**
- * Call once the app has booted: keeps the running build for the next launch, remembers it if it is a main update,
- * and deletes other downloaded builds except the main update to come back to.
- * (For the build inside the APK the persisted path is 'public', which Capacitor ignores, so it stays on the APK.)
+ * Call once the app has booted. On main: keeps the running build for the next launch and remembers it if it is a
+ * main update. PR builds are never kept, so the next launch is back on main. Then deletes other downloaded builds
+ * except the main update to come back to. (For the build inside the APK the persisted path is 'public', which
+ * Capacitor ignores, so it stays on the APK.)
  */
 export async function confirmBuild() {
   if (!Capacitor.isNativePlatform()) return;
   try {
-    await WebView.persistServerBasePath();
+    if (BUILD.channel === 'main') await WebView.persistServerBasePath();
     const running = await runningDownload();
     if (running && BUILD.channel === 'main') {
       const { build, commit, version, native } = BUILD;

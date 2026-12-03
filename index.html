@@ -187,10 +187,8 @@
             <input type="range" id="optRes" min="0" max="15" step="1" /></label>
         </div>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
-        <div class="row builds-row" id="prSavesRow"><span>PR saves<small class="small">A copy of your real saves, made the
-          first time this PR build ran. Changes here never touch the real ones.</small></span>
-          <button class="btn" id="prSavesReset">Copy again</button></div>
-        <div class="row builds-row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="row saves-row" id="savesRow"><span>Saves<small class="small">Export, import or reset</small></span>
+          <button class="btn" id="savesBtn">Manage…</button></div>
         <div class="row dev-row" id="devRow"><span>Developer</span><button class="btn" id="devBtn">Open…</button></div>
         <p class="small version" id="versionInfo"></p>
         <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
@@ -211,9 +209,9 @@
     <div id="builds" class="modal">
       <div class="modal-card">
         <h2>Pull request builds</h2>
-        <p class="small">Run a pull request's version of the game in this app, without installing anything. A PR build
-          starts with a copy of your saves and never changes the real ones. Builds that change Android files need
-          their test APK instead.</p>
+        <p class="small">Try a pull request's version of the game. In the app it runs in place, without installing
+          anything, until the app restarts; builds that change Android files need their test APK instead. PR builds
+          keep their own saves and never change the real ones.</p>
         <div id="buildList" class="build-list"></div>
         <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
       </div>
@@ -231,8 +229,42 @@
           <input type="checkbox" id="devBoards" /></label>
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
+        <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Save management (ui/saves.js) -->
+    <div id="saves" class="modal">
+      <div class="modal-card saves-card">
+        <h2>Saves</h2>
+        <p class="small" id="savesWhere"></p>
+        <h3>Export</h3>
+        <div class="saves-buttons"><button class="btn" id="saveCopy">Copy as text</button>
+          <button class="btn" id="saveDownload">Download file</button></div>
+        <h3>Import</h3>
+        <textarea id="saveText" rows="3" spellcheck="false" placeholder="Paste save text here"></textarea>
+        <div class="saves-buttons"><button class="btn" id="saveImportText">Import text</button>
+          <label class="btn">Upload file<input id="saveFile" type="file" accept=".beadsave,application/octet-stream" hidden /></label></div>
+        <h3>Reset</h3>
+        <div class="saves-buttons saves-stack">
+          <button class="btn" id="saveFromMain">Copy from main</button>
+          <button class="btn" id="saveResetProgress">Reset all progress</button>
+          <button class="btn danger" id="saveResetAll">Reset everything</button>
+          <button class="btn danger" id="saveDeletePr">Delete all PR saves</button>
+        </div>
+        <div class="modal-actions"><button class="btn primary" id="savesClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Confirmation popup for the real game's saves (ui/saves.js) -->
+    <div id="confirm" class="modal">
+      <div class="modal-card">
+        <h2 id="confirmTitle"></h2>
+        <p class="small" id="confirmText"></p>
+        <div class="modal-actions"><button class="btn" id="confirmCancel">Cancel</button>
+          <button class="btn primary" id="confirmOk"></button></div>
       </div>
     </div>
 
