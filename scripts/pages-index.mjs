@@ -29,7 +29,7 @@ a{color:#ff7a93}li{margin:10px 0}small{display:block;color:#9097a8}</style></hea
 ${apk ? `<p><a href="../apk/${esc(apk.apk)}">Android APK ${esc(apk.version)} (build ${esc(apk.build)})</a></p>` : ''}
 <h2>Open pull requests</h2>
 ${rows ? `<ul>${rows}</ul>` : '<p>No open pull requests.</p>'}
-<p><small>Each preview keeps its own saves, separate from the main version.</small></p>
+<p><small>Each preview starts with a copy of your saves from the main version, then keeps its own.</small></p>
 </body></html>
 `);
 

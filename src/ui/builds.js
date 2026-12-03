@@ -1,9 +1,11 @@
 // Build switcher UI (Android app only): the "Pull request builds" list opened from Settings, and the menu bar shown
-// while a PR build runs. Downloading and switching live in platform/builds.js.
+// while a PR build runs. Downloading and switching live in platform/builds.js. Also the "PR saves" row in Settings
+// (any PR build, web previews too) that throws away the PR's saves so they are copied from the real ones again.
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
-import { closeSettings } from './settings.js';
-import { BUILD } from '../platform/build-info.js';
+import { closeSettings, forgetSettings } from './settings.js';
+import { BUILD, STORAGE_SUFFIX } from '../platform/build-info.js';
+import { store } from '../platform/storage.js';
 import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToInstalled,
   confirmBuild } from '../platform/builds.js';
 
@@ -87,8 +89,29 @@ async function refreshBar() {
   } catch { /* offline: keep the plain label */ }
 }
 
+/** "Copy again": first tap asks, second tap within 4 s deletes this PR build's saves and settings and reloads. */
+function initPrSaves() {
+  if (!STORAGE_SUFFIX) return;
+  const btn = $('prSavesReset');
+  let armed = 0;
+  $('prSavesRow').classList.add('show');
+  btn.addEventListener('click', async () => {
+    if (!armed) {
+      btn.textContent = 'Tap again to replace';
+      armed = setTimeout(() => { armed = 0; btn.textContent = 'Copy again'; }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    btn.disabled = true;
+    forgetSettings();
+    await store.resetCopy();
+    location.reload();
+  });
+}
+
 /** Call after the library has loaded: confirms this build boots, then shows the switcher where it is supported. */
 export async function initBuilds() {
+  initPrSaves();
   running = !!(await runningDownload());
   await confirmBuild();
   if (!buildSwitchSupported()) return;

@@ -42,7 +42,8 @@ Requires Node 24+ (Capacitor 9). Before the first `test:e2e` outside CI, run `np
 
 ## Play online
 The latest `main` is at https://jasonyoungberg-claude.github.io/bead-sorter/ and every open pull request has a
-preview at `/pr/<number>/` (all previews: `/pr/`). Previews keep their saves separate from the main version.
+preview at `/pr/<number>/` (all previews: `/pr/`). A preview starts with a copy of your saves from the main version
+and then keeps its own (Settings → PR saves → **Copy again** to start over).
 
 ## Android APK
 Needs JDK 21 and the Android SDK (Android Studio installs both).
@@ -63,8 +64,9 @@ once to allow installs from Bead Sorter ("Install unknown apps"), then asks to c
 
 ### Testing pull requests in the app
 Settings → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it inside
-the installed app; tap **Installed version** to go back. A bar on the menu shows which PR is running. PR builds keep
-their own saves. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
+the installed app; tap **Installed version** to go back. A bar on the menu shows which PR is running. The first time
+a PR build runs, it copies your real saves and settings; from then on it keeps its own, so nothing you do in a PR build
+touches the real ones. Settings → PR saves → **Copy again** throws the PR's saves away and copies the real ones again. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
 Capacitor packages) can be run this way; the others are marked "Needs a new APK" and need their test APK instead.
 If a PR build won't start, close and reopen the app to get the previous build back. Installing an app update always
 returns to the installed version.

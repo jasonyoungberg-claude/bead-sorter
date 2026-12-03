@@ -7,13 +7,17 @@ import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
 export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy' },
-  (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })());
+  // PR builds start from the real game's settings until they save their own.
+  (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
 
 export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
   $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
 }
 function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
+
+/** PR builds: forget this build's own settings (store.resetCopy() does the same for saves). */
+export function forgetSettings() { if (STORAGE_SUFFIX) try { localStorage.removeItem(KEY); } catch {} }
 
 export function isSettingsOpen() { return $('settings').classList.contains('show'); }
 export function closeSettings() { $('settings').classList.remove('show'); }

@@ -92,6 +92,9 @@
           <select id="optLayout"><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
         </label>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
+        <div class="row builds-row" id="prSavesRow"><span>PR saves<small class="small">A copy of your real saves, made the
+          first time this PR build ran. Changes here never touch the real ones.</small></span>
+          <button class="btn" id="prSavesReset">Copy again</button></div>
         <div class="row builds-row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <p class="small version" id="versionInfo"></p>
         <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
@@ -102,8 +105,9 @@
     <div id="builds" class="modal">
       <div class="modal-card">
         <h2>Pull request builds</h2>
-        <p class="small">Run a pull request's version of the game in this app, without installing anything. PR builds
-          keep their own saves. Builds that change Android files need their test APK instead.</p>
+        <p class="small">Run a pull request's version of the game in this app, without installing anything. A PR build
+          starts with a copy of your saves and never changes the real ones. Builds that change Android files need
+          their test APK instead.</p>
         <div id="buildList" class="build-list"></div>
         <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
       </div>

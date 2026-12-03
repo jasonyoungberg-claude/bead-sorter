@@ -107,7 +107,8 @@ or drop it and start a fresh board), and additive changes should give new fields
 
 Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
 previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
-and the settings name so they never touch the real saves.
+and the settings name so they never touch the real saves. On first launch a PR build copies the real saves one way
+(`store.init()`; a `_copy-pending` marker makes an interrupted copy rerun) and `store.resetCopy()` starts it over.
 
 ## Releases and previews
 
