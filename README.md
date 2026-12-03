@@ -61,6 +61,14 @@ https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk. The ins
 `apk/version.json` when it starts or resumes and shows an **Update** button when a newer build is out. Android asks
 once to allow installs from Bead Sorter ("Install unknown apps"), then asks to confirm each update.
 
+### Testing pull requests in the app
+Settings → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it inside
+the installed app; tap **Installed version** to go back. A bar on the menu shows which PR is running. PR builds keep
+their own saves. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
+Capacitor packages) can be run this way; the others are marked "Needs a new APK" and need their test APK instead.
+If a PR build won't start, close and reopen the app to get the previous build back. Installing an app update always
+returns to the installed version.
+
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and
 `ANDROID_KEY_ALIAS`. Only `main` builds can read them. PRs that touch Android files build a debug APK (download it from the

@@ -4,6 +4,8 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { STORAGE_SUFFIX } from './build-info.js';
 
 const native = Capacitor.isNativePlatform();
+// PR builds keep their saves apart from the real game, also when the Android app runs one (platform/builds.js).
+const DIR = 'beads' + STORAGE_SUFFIX;
 
 function toB64(u8) {
   let s = '';
@@ -54,7 +56,7 @@ export const store = {
   async getBytes(key) {
     if (native) {
       try {
-        const r = await Filesystem.readFile({ path: `beads/${key}.bin`, directory: Directory.Data });
+        const r = await Filesystem.readFile({ path: `${DIR}/${key}.bin`, directory: Directory.Data });
         return typeof r.data === 'string' ? fromB64(r.data) : new Uint8Array(await r.data.arrayBuffer());
       } catch { return null; }
     }
@@ -63,7 +65,7 @@ export const store = {
   },
   async putBytes(key, u8) {
     if (native) {
-      await Filesystem.writeFile({ path: `beads/${key}.bin`, data: toB64(u8), directory: Directory.Data, recursive: true });
+      await Filesystem.writeFile({ path: `${DIR}/${key}.bin`, data: toB64(u8), directory: Directory.Data, recursive: true });
       return;
     }
     const copy = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
@@ -72,7 +74,7 @@ export const store = {
   async getJSON(key) {
     if (native) {
       try {
-        const r = await Filesystem.readFile({ path: `beads/${key}.json`, directory: Directory.Data, encoding: Encoding.UTF8 });
+        const r = await Filesystem.readFile({ path: `${DIR}/${key}.json`, directory: Directory.Data, encoding: Encoding.UTF8 });
         return JSON.parse(r.data);
       } catch { return null; }
     }
@@ -81,14 +83,14 @@ export const store = {
   },
   async putJSON(key, obj) {
     if (native) {
-      await Filesystem.writeFile({ path: `beads/${key}.json`, data: JSON.stringify(obj), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+      await Filesystem.writeFile({ path: `${DIR}/${key}.json`, data: JSON.stringify(obj), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
       return;
     }
     await idb('readwrite', (s) => s.put(obj, key));
   },
   async del(key) {
     if (native) {
-      for (const ext of ['bin', 'json']) { try { await Filesystem.deleteFile({ path: `beads/${key}.${ext}`, directory: Directory.Data }); } catch {} }
+      for (const ext of ['bin', 'json']) { try { await Filesystem.deleteFile({ path: `${DIR}/${key}.${ext}`, directory: Directory.Data }); } catch {} }
       return;
     }
     await idb('readwrite', (s) => s.delete(key));

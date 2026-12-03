@@ -33,6 +33,10 @@
         <span id="updateText">Update available</span>
         <button class="btn primary" id="updateBtn">Update</button>
       </div>
+      <div id="buildBar" class="update-bar">
+        <span id="buildText">Testing a pull request build</span>
+        <button class="btn" id="buildBarBtn">Switch</button>
+      </div>
       <p class="hint">Drop pixel art here, paste it, or add images and zip files. Every pixel becomes a bead.</p>
       <div id="levels" class="levels"></div>
       <div id="dropOverlay"><div>Drop images or zips</div></div>
@@ -88,8 +92,20 @@
           <select id="optLayout"><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
         </label>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
+        <div class="row builds-row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <p class="small version" id="versionInfo"></p>
         <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Build switcher (Android app only, ui/builds.js) -->
+    <div id="builds" class="modal">
+      <div class="modal-card">
+        <h2>Pull request builds</h2>
+        <p class="small">Run a pull request's version of the game in this app, without installing anything. PR builds
+          keep their own saves. Builds that change Android files need their test APK instead.</p>
+        <div id="buildList" class="build-list"></div>
+        <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
       </div>
     </div>
 
