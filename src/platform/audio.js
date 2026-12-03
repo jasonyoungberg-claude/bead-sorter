@@ -1,4 +1,4 @@
-// Small synthesized sound kit (no audio files). Soft, short, pentatonic.
+// Small synthesized sound kit (no audio files). Soft, short, pentatonic, and kept quiet under the game.
 let ctx = null, master = null, enabled = true, noiseBuf = null;
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -11,7 +11,7 @@ export function unlockAudio() {
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
-    master = ctx.createGain(); master.gain.value = 0.55;
+    master = ctx.createGain(); master.gain.value = 0.42;
     master.connect(comp); comp.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -49,55 +49,54 @@ export const sfx = {
   select(n = 1) {
     if (!ok()) return;
     const t = ctx.currentTime;
-    click(t, 1.0);
-    if (n > 1) click(t + 0.03, 1.15, 0.6);
-    if (n > 6) click(t + 0.055, 1.3, 0.4);
+    click(t, 1.0, 0.8);
+    if (n > 1) click(t + 0.03, 1.12, 0.4);
   },
-  deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.6); },
+  deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.45); },
   // schedule landing plinks; delays in seconds from now
   land(delays, toTray = false) {
     if (!ok()) return;
     const now = ctx.currentTime;
     const n = delays.length;
-    const maxNotes = 14;
+    // A few soft clicks, with a gentle rising note on only the first handful and the last one.
+    const maxNotes = 8;
     const stride = Math.max(1, Math.ceil(n / maxNotes));
+    const base = toTray ? 67 : 72;
     let k = 0;
     for (let i = 0; i < n; i += stride, k++) {
-      const t = now + delays[i];
-      const step = PENTA[Math.min(PENTA.length - 1, k)];
-      const base = toTray ? 67 : 72;
-      click(t, toTray ? 0.75 : 0.95 + k * 0.02, 0.8);
-      tone(midi(base + step), t, 0.16, 0.05, 'sine', 0.002);
+      const t = now + delays[i], last = i + stride >= n;
+      click(t, toTray ? 0.75 : 0.95 + k * 0.01, 0.55);
+      if (k < 4 || last) tone(midi(base + PENTA[Math.min(4, k)]), t, 0.14, last ? 0.035 : 0.025, 'sine', 0.003);
     }
   },
   error() {
     if (!ok()) return;
     const t = ctx.currentTime;
-    const o = tone(180, t, 0.16, 0.12, 'sine', 0.005);
-    o.frequency.exponentialRampToValueAtTime(110, t + 0.15);
-    noise(t, 0.05, 0.06, 500, 1);
+    const o = tone(180, t, 0.14, 0.08, 'sine', 0.005);
+    o.frequency.exponentialRampToValueAtTime(120, t + 0.13);
+    noise(t, 0.04, 0.035, 500, 1);
   },
   complete() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.05;
-    [0, 4, 7, 12, 16].forEach((s, i) => {
-      tone(midi(72 + s), t + i * 0.07, 0.9, 0.07, 'sine');
-      tone(midi(72 + s) * 2.76, t + i * 0.07, 0.35, 0.015, 'sine');
+    [0, 4, 7].forEach((s, i) => {
+      tone(midi(72 + s), t + i * 0.08, 0.6, 0.045, 'sine', 0.008);
+      tone(midi(72 + s) * 2.76, t + i * 0.08, 0.2, 0.006, 'sine');
     });
   },
   unlock() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.45;
-    tone(midi(84), t, 0.3, 0.05, 'triangle'); tone(midi(91), t + 0.08, 0.4, 0.05, 'triangle');
+    tone(midi(84), t, 0.25, 0.03, 'sine'); tone(midi(91), t + 0.08, 0.3, 0.03, 'sine');
   },
   win() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.1;
-    [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => {
-      tone(midi(m), t + i * 0.09, 1.6, 0.06, 'sine');
-      tone(midi(m) * 2, t + i * 0.09, 0.6, 0.02, 'triangle');
+    [60, 64, 67, 72, 76].forEach((m, i) => {
+      tone(midi(m), t + i * 0.1, 1.2, 0.045, 'sine', 0.01);
+      tone(midi(m) * 2, t + i * 0.1, 0.4, 0.01, 'sine');
     });
-    [72, 76, 79].forEach((m) => tone(midi(m), t + 0.8, 2.2, 0.05, 'sine', 0.05));
+    [72, 76, 79].forEach((m) => tone(midi(m), t + 0.6, 1.6, 0.03, 'sine', 0.08));
   },
-  undo() { if (!ok()) return; const t = ctx.currentTime; click(t, 0.7, 0.7); tone(midi(65), t, 0.12, 0.04); },
+  undo() { if (!ok()) return; const t = ctx.currentTime; click(t, 0.7, 0.5); tone(midi(65), t, 0.1, 0.025); },
 };

@@ -1,28 +1,29 @@
-// Haptics through Capacitor on Android; falls back to navigator.vibrate on the web.
-import { Capacitor } from '@capacitor/core';
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+// Haptics: named effects played by the app's native BeadHaptics plugin (Android APK only; the web gets none).
+// The effects themselves are composed natively in android/.../HapticsPlugin.java from VibrationEffect primitives.
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
-const native = Capacitor.isNativePlatform();
-let enabled = true, last = 0;
+const Native = registerPlugin('BeadHaptics');
+/** True only inside the Android app with the native plugin (the web Vibration API is never used). */
+export const hapticsAvailable = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BeadHaptics');
+let enabled = true, lastTap = 0;
 export function setHapticsEnabled(v) { enabled = v; }
-const vib = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
-const safe = (p) => { if (p && p.catch) p.catch(() => {}); };
+function play(effect, extra) {
+  if (!enabled || !hapticsAvailable) return;
+  try { const p = Native.play({ effect, ...extra }); if (p && p.catch) p.catch(() => {}); } catch {}
+}
 
 export const haptic = {
-  tap() { if (!enabled) return; native ? safe(Haptics.impact({ style: ImpactStyle.Light })) : vib(6); },
-  long() { if (!enabled) return; native ? safe(Haptics.impact({ style: ImpactStyle.Medium })) : vib(14); },
-  tick() {
-    if (!enabled) return;
-    const now = performance.now();
-    if (now - last < 45) return;
-    last = now;
-    native ? safe(Haptics.selectionChanged()) : null;
+  tap() { const t = performance.now(); if (t - lastTap < 40) return; lastTap = t; play('tap'); },
+  long() { play('long'); },
+  /** Soft ticks as beads land; delays in seconds from now. One native call schedules the whole run. */
+  land(delays) {
+    if (!delays.length) return;
+    const last = delays.length - 1, n = Math.min(delays.length, 6), times = [];
+    for (let k = 0; k < n; k++) times.push(Math.round(delays[n > 1 ? Math.round(k * last / (n - 1)) : last] * 1000));
+    play('land', { times });
   },
-  ticks(delays) {
-    if (!enabled || !native) return;
-    const n = Math.min(delays.length, 10), stride = Math.max(1, Math.floor(delays.length / n));
-    for (let i = 0; i < delays.length; i += stride) setTimeout(() => safe(Haptics.impact({ style: ImpactStyle.Light })), delays[i] * 1000);
-  },
-  success() { if (!enabled) return; native ? safe(Haptics.notification({ type: NotificationType.Success })) : vib([12, 60, 18]); },
-  error() { if (!enabled) return; native ? safe(Haptics.notification({ type: NotificationType.Warning })) : vib(20); },
+  /** A color is finished; unlocked adds the tray-slot flourish (one effect, so neither cuts the other off). */
+  complete(unlocked) { play(unlocked ? 'unlock' : 'complete'); },
+  error() { play('error'); },
+  win() { play('win'); },
 };

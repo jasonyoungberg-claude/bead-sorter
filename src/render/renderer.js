@@ -70,7 +70,7 @@ void main(){
   float arr = texelFetch(uAnim, c, 0).r;
   bool hidden = uTime < arr;
   bool empty = bd == 0u || hidden;
-  float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
+  float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   bool want = empty && int(t) == uSel;
   vec3 col = holeCol(f, tc, aa, plate, want ? 0.9 : 0.7);
   vec3 flatCol;
@@ -78,14 +78,14 @@ void main(){
     flatCol = mix(PLATE, tc, 0.45);
     if (want) {
       float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));
-      col = mix(col, vec3(1.0), ring * (0.35 + 0.5 * pulse));
-      col += 0.08 * pulse;
-      flatCol = mix(flatCol, vec3(1.0), 0.25 + 0.35 * pulse);
+      col = mix(col, vec3(1.0), ring * (0.35 + 0.3 * pulse));
+      col += 0.04 * pulse;
+      flatCol = mix(flatCol, vec3(1.0), 0.2 + 0.2 * pulse);
     }
   } else {
     vec3 bc = pal(bd);
     float age = uTime - arr;
-    float s = 1.0 + (arr > 0.0 ? 0.17 * sin(clamp(age / 0.24, 0.0, 1.0) * 3.14159) : 0.0);
+    float s = 1.0 + (arr > 0.0 ? 0.06 * sin(clamp(age / 0.24, 0.0, 1.0) * 3.14159) : 0.0);
     if (bd == t) {
       vec4 tile = fusedTile(f, s, bc, aa);
       col = mix(col, tile.rgb, tile.a);
@@ -94,22 +94,22 @@ void main(){
       vec2 off = sel ? vec2(0.0, -0.07) : vec2(0.0);
       float shd = smoothstep(0.46, 0.28, length(f - vec2(0.03, 0.075) - off * 0.2));
       col *= 1.0 - (sel ? 0.5 : 0.35) * shd;
-      if (sel) s *= 1.07 + 0.035 * sin(uTime * 7.0);
+      if (sel) s *= 1.05;
       vec4 bb = ringBead(f - off, s, bc, aa);
       col = mix(col, bb.rgb, bb.a);
       flatCol = mix(bc, tc, 0.15);
       if (sel) {
         float ring = smoothstep(aa * 1.6 + 0.012, 0.0, abs(length(f - off) - 0.42 * s));
         col = mix(col, vec3(1.0), ring * 0.9);
-        flatCol = mix(bc, vec3(1.0), 0.3 + 0.3 * pulse);
+        flatCol = mix(bc, vec3(1.0), 0.3 + 0.15 * pulse);
       }
     }
     if (uFlash != 0 && bd == t && (uFlash < 0 || int(t) == uFlash)) {
       float d = length(vec2(c) + 0.5 - uFlashP);
       float w = (uFlashR - d) / uFlashW;
       float g = exp(-w * w * 2.0);
-      col += g * 0.55 * vec3(1.0, 0.97, 0.9);
-      flatCol += g * 0.55;
+      col += g * 0.3 * vec3(1.0, 0.97, 0.9);
+      flatCol += g * 0.3;
     }
   }
   float detail = smoothstep(2.5, 6.0, uScale);
@@ -144,11 +144,11 @@ void main(){
   float aa = vAA;
   int kind = int(vK.x + 0.5);
   float sel = vK.y, alpha = vK.z;
-  float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
+  float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
     vec2 off = sel > 0.5 ? vec2(0.0, -0.06) : vec2(0.0);
-    float s = sel > 0.5 ? 1.07 + 0.035 * sin(uTime * 7.0) : 1.0;
+    float s = sel > 0.5 ? 1.05 : 1.0;
     float shd = smoothstep(0.48, 0.26, length(f - vec2(0.03, 0.08)));
     vec4 bb = ringBead(f - off, s, vCol, aa);
     vec3 col = bb.rgb; float a = bb.a;
@@ -174,8 +174,8 @@ void main(){
       col = mix(col, vec3(0.55, 0.58, 0.68), smoothstep(aa, -aa, lk));
     } else if (sel > 0.5) {
       float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));
-      col = mix(col, vec3(1.0), ring * (0.35 + 0.5 * pulse));
-      col += 0.06 * pulse;
+      col = mix(col, vec3(1.0), ring * (0.35 + 0.3 * pulse));
+      col += 0.03 * pulse;
     }
     res = vec4(col * cov, cov);
   } else if (kind == 3) {

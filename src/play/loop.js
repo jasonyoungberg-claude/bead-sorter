@@ -69,8 +69,8 @@ function frame(ts) {
     const dr = f.dst.kind === 'b' ? v.scale / 2 : rad;
     const q = Math.max(0, p), e = ease(q);
     const dist = Math.hypot(dp.x - sp.x, dp.y - sp.y);
-    const lift = Math.sin(Math.PI * q) * Math.min(70, dist * 0.22);
-    const rr = Math.max(2.5, sr + (dr - sr) * e) * (1 + 0.28 * Math.sin(Math.PI * q));
+    const lift = Math.sin(Math.PI * q) * Math.min(36, dist * 0.12);
+    const rr = Math.max(2.5, sr + (dr - sr) * e) * (1 + 0.1 * Math.sin(Math.PI * q));
     r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
   }
   P.flights = keep;

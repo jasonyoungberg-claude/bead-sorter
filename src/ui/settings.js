@@ -1,7 +1,7 @@
 // Player settings (sound, haptics, bead layout) persisted in localStorage, plus the settings modal.
 import { $ } from './dom.js';
 import { setSoundEnabled } from '../platform/audio.js';
-import { setHapticsEnabled } from '../platform/haptics.js';
+import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.js';
 import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
@@ -29,5 +29,7 @@ export function initSettings() {
   $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
   $('optSound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
   $('optHaptics').addEventListener('change', (e) => { settings.haptics = e.target.checked; saveSettings(); });
+  // Haptics exist only in the Android app; the web version has no vibration at all.
+  if (!hapticsAvailable) $('optHaptics').closest('label').style.display = 'none';
   $('optLayout').addEventListener('change', (e) => { settings.layout = e.target.value; saveSettings(); });
 }

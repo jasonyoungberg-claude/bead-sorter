@@ -12,19 +12,18 @@ export function startFlash(color, at) {
 export function burst(p, rgb, n) {
   const t = now();
   for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
-    P.sparkles.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t0: t, life: 0.6 + Math.random() * 0.4,
-      r: 4 + Math.random() * 5, rgb: [rgb[0], rgb[1], rgb[2]] });
+    const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 80;
+    P.sparkles.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, t0: t, life: 0.6 + Math.random() * 0.4,
+      r: 3 + Math.random() * 4, rgb: [rgb[0], rgb[1], rgb[2]] });
   }
 }
 export function celebrateWin(at) {
   const g = P.game;
   startFlash(-1, at);
   P.flash.speed *= 0.8;
-  sfx.win(); haptic.success();
-  setTimeout(() => haptic.success(), 300);
+  sfx.win(); haptic.win();
   const W = canvas.clientWidth, H = canvas.clientHeight;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 28; i++) {
     const c = 1 + Math.floor(Math.random() * g.n);
     burst({ x: Math.random() * W, y: H * (0.15 + Math.random() * 0.5) }, P.palF.subarray(c * 3, c * 3 + 3), 1);
   }

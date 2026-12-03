@@ -41,7 +41,7 @@ src/
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
     audio.js           Synthesized Web Audio effects (sfx.*).
-    haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
+    haptics.js         Named haptic effects (haptic.*) through the native BeadHaptics plugin; APK only, never navigator.vibrate.
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
@@ -70,6 +70,7 @@ tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
+  app/src/main/java/com/beadsorter/app/HapticsPlugin.java  Native haptic effects (composition primitives, envelopes).
   app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).

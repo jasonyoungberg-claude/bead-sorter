@@ -48,7 +48,7 @@ function animateMove(res, oldList, trayFromFirst) {
     else if (!to) P.pending[c]--; // no sprite: tray bead just appears
   }
   sfx.land(delays, !to);
-  haptic.ticks(delays);
+  haptic.land(delays);
   return { lastArrival, lastCell };
 }
 
@@ -67,13 +67,13 @@ export function afterMove(res, oldList, opts = {}) {
       if (g.won) celebrateWin(cc);
       else {
         startFlash(c, cc);
-        sfx.complete(); haptic.success();
+        sfx.complete(); haptic.complete(res.unlocked > 0);
         if (res.unlocked > 0) {
           sfx.unlock();
           const lbl = $('trayLabel'); lbl.classList.add('flash'); setTimeout(() => lbl.classList.remove('flash'), 1200);
-          for (let k = g.capacity - res.unlocked; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 6);
+          for (let k = g.capacity - res.unlocked; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 3);
           toast(`Color complete! +${res.unlocked} tray slots`, 1800);
-        } else toast('Color complete!', 1400);
+        }
       }
     }, delayMs);
   }
@@ -91,7 +91,6 @@ export function doUndo(redo = false) {
   const res = redo ? g.redo() : g.undo();
   if (!res) return;
   sfx.undo();
-  haptic.tap();
   $('winPanel').classList.remove('show');
   afterMove(res, oldList, { trayFromFirst: false });
 }
