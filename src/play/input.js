@@ -10,12 +10,20 @@ import { setSel, selHas } from './selection.js';
 import { afterMove, doUndo } from './moves.js';
 import { newSelId } from './flights.js';
 import { kick } from './loop.js';
+import { perfNote } from './perf.js';
 
 const LONG_MS = 420, MOVE_TOL = 9;
 
 function errorFx() { sfx.error(); haptic.error(); }
 
+/** A tap or long-press at screen point (x, y), timed for the performance overlay. */
 function handleTap(x, y, long) {
+  const t0 = performance.now();
+  tapAt(x, y, long);
+  perfNote('tap', performance.now() - t0);
+}
+
+function tapAt(x, y, long) {
   const g = P.game;
   if (!g) return;
   unlockAudio();
@@ -39,7 +47,7 @@ function handleTap(x, y, long) {
   }
   // empty hole
   if (!P.sel) return;
-  if (g.target[i] !== P.sel.color) { errorFx(); return; }
+  if (!g.canDrop(P.sel, i)) { errorFx(); return; }
   const sel = P.sel;
   const res = g.moveToBoard(sel, i, long);
   if (!res) return;

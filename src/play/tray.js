@@ -16,9 +16,10 @@ export function slotOf(list, c, ord) {
   for (const [cc, cnt] of list) { if (cc === c) return k + ord; k += cnt; }
   return k + ord;
 }
-/** Screen center of slot k. */
+/** Screen center of slot k. Slots past the last row (only an infinite tray has them) sit on the last slot. */
 export function slotPos(k) {
   const t = P.tray;
+  k = Math.min(k, t.cols * t.rows - 1);
   return { x: t.ox + (k % t.cols) * t.s + t.s / 2, y: t.oy + Math.floor(k / t.cols) * t.s + t.s / 2 };
 }
 /** Slot index under a screen point, or -1. */

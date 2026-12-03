@@ -5,27 +5,34 @@ import { kick } from './loop.js';
 
 let probe = null; // measures env(safe-area-inset-bottom)
 
-function trayShown() {
+/** Slots the tray shows: the unlocked ones plus the next locked step, and never fewer than the beads in it. */
+export function trayShown() {
   const g = P.game;
   let extra = 0;
   if (g.doneColors < g.colorCount && g.capacity < g.maxCap) extra = Math.min(g.step, g.maxCap - g.capacity);
-  return g.capacity + extra;
+  // Infinite tray (developer rule): every bead plus free room, in steps of 8 so the layout doesn't change every move.
+  if (g.rules.infiniteTray) return Math.max(g.capacity + extra, Math.ceil((g.trayCount + 1) / 8) * 8);
+  return Math.max(g.capacity + extra, g.trayCount);
 }
 
 export function layout() {
   if (!P.game) return;
+  const g = P.game;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   const top = document.querySelector('.topbar').offsetHeight;
   const sb = probe.offsetHeight;
   const shown = trayShown();
   const maxH = Math.max(80, H * 0.24);
   let s = 42, cols, rows;
+  const minS = g.rules.infiniteTray ? 6 : 14;
   for (;;) {
     cols = Math.max(1, Math.floor((W - 20) / s));
     rows = Math.ceil(shown / cols);
-    if (rows * s <= maxH || s <= 14) break;
+    if (rows * s <= maxH || s <= minS) break;
     s -= 2;
   }
+  // An infinite tray stops growing at its height; beads past the last slot aren't drawn (tray.js slotPos).
+  if (g.rules.infiniteTray) rows = Math.min(rows, Math.max(1, Math.floor(maxH / s)));
   const labelH = 22, pad = 6;
   const trayH = labelH + rows * s + pad * 2 + sb;
   P.tray = { y: H - trayH, h: trayH, s, cols, rows, ox: (W - cols * s) / 2, oy: H - trayH + labelH + pad, shown };

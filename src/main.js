@@ -16,6 +16,8 @@ import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
 import { initInput } from './play/input.js';
 import { initReset, isResetOpen, closeReset } from './play/reset.js';
+import { initDev, isDevOpen, closeDev } from './ui/dev.js';
+import { initSaves, isSavesOpen, closeSaves, isConfirmOpen, closeConfirm } from './ui/saves.js';
 
 initLibrary();
 initImport();
@@ -27,11 +29,16 @@ initSession();
 initView();
 initInput();
 initReset();
+initDev();
+initSaves();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
-    if (isBuildsOpen()) closeBuilds();
+    if (isConfirmOpen()) closeConfirm(false);
+    else if (isBuildsOpen()) closeBuilds();
+    else if (isSavesOpen()) closeSaves();
+    else if (isDevOpen()) closeDev();
     else if (isSettingsOpen()) closeSettings();
     else if (isImporterOpen()) closeImporter();
     else if (isResetOpen()) closeReset();

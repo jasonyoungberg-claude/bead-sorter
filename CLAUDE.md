@@ -44,6 +44,8 @@ src/
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
+    test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
+    save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
@@ -53,6 +55,7 @@ src/
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
+    save-files.js      Exported saves: gzip, base64, and writing the file (browser download, Documents/ on Android).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
     bead-styles.js     GLSL for beads and cells: filled bead shapes, prism holes, per-color symbols.
@@ -66,7 +69,10 @@ src/
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).
-    builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
+    builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
+    dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
+                       perf overlay, test boards, PR builds.
+    saves.js           Saves menu: export/import (text, file), reset progress/everything, copy from main, delete PR saves.
   play/                Play screen.
     state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
     session.js         openLevel, goMenu, saveNow/scheduleSave, win-panel buttons.
@@ -81,6 +87,7 @@ src/
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
     reset.js           Start-over button and its confirmation: reshuffle the open picture.
+    perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
@@ -131,8 +138,9 @@ or drop it and start a fresh board), and additive changes should give new fields
 
 Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
 previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
-and the settings name so they never touch the real saves. On first launch a PR build copies the real saves one way
-(`store.init()`; a `_copy-pending` marker makes an interrupted copy rerun) and `store.resetCopy()` starts it over.
+and the settings name so they never touch the real saves. PR saves start empty; `store.copyFromMain()` (Saves →
+Copy from main) copies the real saves in one way (on Android a `_copy-pending` marker makes an interrupted copy rerun
+at the next `store.init()`). Developer mode lives in sessionStorage (`bs-dev`), never in the settings.
 
 ## Releases and previews
 
@@ -140,11 +148,12 @@ and the settings name so they never touch the real saves. On first launch a PR b
   versionName). The build number is the commit count and increases on its own; the Android versionCode uses it.
 - **GitHub Pages** (`pages.yml`): `main` is published at https://jasonyoungberg-claude.github.io/bead-sorter/ and
   each open PR from this repo at `/pr/<n>/` (index at `/pr/`), removed when the PR closes.
-- **PR builds in the app:** Settings → Pull request builds lists open PRs from `pr/index.json`. A PR whose native
+- **PR builds in the app:** Developer menu → Pull request builds lists open PRs from `pr/index.json`. A PR whose native
   fingerprint (`scripts/native-fingerprint.mjs`: tracked `android/` files, `capacitor.config.json`, `@capacitor/*`
   versions) matches the installed APK can be downloaded and run in place, using Capacitor's `WebView.setServerBasePath`.
-  The switch only persists once the new build calls `confirmBuild()` at boot, so a broken PR build is undone by
-  restarting the app. Keep `initBuilds()` in the boot sequence and `build.json` in `dist/`.
+  PR builds are never persisted, so the app always starts on main and a broken PR build is undone by restarting it;
+  a main update persists once it calls `confirmBuild()` at boot. Keep `initBuilds()` in the boot sequence and
+  `build.json` in `dist/`.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
   signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`. Installed apps

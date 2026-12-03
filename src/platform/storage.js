@@ -5,10 +5,11 @@ import { STORAGE_SUFFIX } from './build-info.js';
 
 const native = Capacitor.isNativePlatform();
 // PR builds keep their saves apart from the real game, also when the Android app runs one (platform/builds.js).
-// On first launch they start from a one-way copy of the real saves; store.resetCopy() deletes theirs to copy again.
+// They start empty; store.copyFromMain() replaces them with a one-way copy of the real saves.
 const MAIN_DIR = 'beads', MAIN_DB = 'bead-sorter';
 const DIR = MAIN_DIR + STORAGE_SUFFIX;
-const PENDING = '_copy-pending'; // marker for a copy that has not finished; the next launch redoes it
+const PR_DIR = /^beads-pr-\d+$/, PR_DB = /^bead-sorter-pr-\d+$/; // every PR build's saves (store.deletePrSaves())
+const PENDING = '_copy-pending'; // Android: marker for a copy from main that has not finished; the next launch redoes it
 
 function toB64(u8) {
   let s = '';
@@ -28,10 +29,9 @@ function openDB(name, create) {
   return new Promise((res, rej) => {
     if (typeof indexedDB === 'undefined') return rej(new Error('no idb'));
     const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = (e) => {
+    r.onupgradeneeded = () => {
       if (!create) { r.transaction.abort(); return; } // don't create the main database just to read it
-      const kv = r.result.createObjectStore('kv');
-      if (STORAGE_SUFFIX && e.oldVersion === 0) kv.put(true, PENDING); // new PR database: copy the real saves
+      r.result.createObjectStore('kv');
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -45,20 +45,15 @@ async function copyMainDB(d) {
   const [keys, values] = src ? await Promise.all([done(src.getAllKeys()), done(src.getAll())]) : [[], []];
   if (main) main.close();
   const tx = d.transaction('kv', 'readwrite'), kv = tx.objectStore('kv');
+  kv.clear(); // one transaction: the PR's saves are replaced all at once or not at all
   keys.forEach((k, i) => kv.put(values[i], k));
-  kv.delete(PENDING);
   await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
 }
-// Web: a new PR database starts as a copy of the main site's (same origin), marked PENDING until the copy commits.
 function db() {
-  if (!dbp) dbp = openDB(MAIN_DB + STORAGE_SUFFIX, true).then(async (d) => {
-    try {
-      if (STORAGE_SUFFIX && await done(d.transaction('kv').objectStore('kv').get(PENDING))) await copyMainDB(d);
-    } catch { /* PENDING stays: the next launch tries again */ }
-    return d;
-  });
+  if (!dbp) dbp = openDB(MAIN_DB + STORAGE_SUFFIX, true);
   return dbp;
 }
+const deleteDB = (name) => new Promise((res) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = res; });
 const mem = new Map(); // fallback when IndexedDB is unavailable (e.g. sandboxed previews)
 let useMem = false;
 async function idb(mode, fn) {
@@ -77,19 +72,18 @@ async function idb(mode, fn) {
   });
 }
 
-// Android: copy beads/ into this PR build's folder the first time it runs (or after an interrupted copy).
-async function copyMainFiles() {
+// Android: copy beads/ into this PR build's folder (store.copyFromMain(), or the next launch after an interrupted copy).
+async function copyMainFiles(force) {
   const fs = { directory: Directory.Data };
-  let exists = true, pending = false;
-  try { await Filesystem.stat({ path: DIR, ...fs }); } catch { exists = false; }
-  if (exists) { try { await Filesystem.stat({ path: `${DIR}/${PENDING}`, ...fs }); pending = true; } catch {} }
-  if (exists && !pending) return;
+  let pending = false;
+  try { await Filesystem.stat({ path: `${DIR}/${PENDING}`, ...fs }); pending = true; } catch {}
+  if (!force && !pending) return;
+  await Filesystem.rmdir({ path: DIR, ...fs, recursive: true }).catch(() => {});
   await Filesystem.writeFile({ path: `${DIR}/${PENDING}`, data: '', ...fs, encoding: Encoding.UTF8, recursive: true });
   let files = [];
   try { files = (await Filesystem.readdir({ path: MAIN_DIR, ...fs })).files; } catch { /* no real saves yet */ }
   for (const f of files) {
     if (f.type === 'directory') continue;
-    await Filesystem.deleteFile({ path: `${DIR}/${f.name}`, ...fs }).catch(() => {});
     await Filesystem.copy({ from: `${MAIN_DIR}/${f.name}`, to: `${DIR}/${f.name}`, directory: Directory.Data, toDirectory: Directory.Data });
   }
   await Filesystem.deleteFile({ path: `${DIR}/${PENDING}`, ...fs });
@@ -98,16 +92,36 @@ async function copyMainFiles() {
 export const store = {
   async init() {
     if (!native && navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch {} }
-    if (native && STORAGE_SUFFIX) { try { await copyMainFiles(); } catch { /* start with an empty library instead */ } }
+    if (native && STORAGE_SUFFIX) { try { await copyMainFiles(false); } catch { /* the next launch tries again */ } }
   },
-  /** PR builds only: delete this build's saves, so the next launch copies the real saves again. Then reload. */
-  async resetCopy() {
+  /** PR builds only: replace this build's saves with a copy of the real ones. Reload afterwards. */
+  async copyFromMain() {
     if (!STORAGE_SUFFIX) return;
+    if (native) await copyMainFiles(true);
+    else if (!useMem) await copyMainDB(await db());
+  },
+  /** Delete every save of this build (the main game's, or this PR build's). Reload afterwards. */
+  async clear() {
     if (native) await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true }).catch(() => {});
-    else if (typeof indexedDB !== 'undefined') {
-      try { (await dbp)?.close(); } catch {}
-      await new Promise((res) => { const r = indexedDB.deleteDatabase(MAIN_DB + STORAGE_SUFFIX); r.onsuccess = r.onerror = r.onblocked = res; });
+    else if (useMem) mem.clear();
+    else await idb('readwrite', (s) => s.clear());
+  },
+  /** Delete the saves of every PR build (web previews and PR builds in the app). Returns how many were deleted. */
+  async deletePrSaves() {
+    let n = 0;
+    if (native) {
+      let dirs = [];
+      try { dirs = (await Filesystem.readdir({ path: '', directory: Directory.Data })).files; } catch {}
+      for (const f of dirs) {
+        if (f.type !== 'directory' || !PR_DIR.test(f.name)) continue;
+        await Filesystem.rmdir({ path: f.name, directory: Directory.Data, recursive: true }).catch(() => {});
+        n++;
+      }
+    } else if (typeof indexedDB !== 'undefined' && indexedDB.databases) {
+      if (STORAGE_SUFFIX) { try { (await dbp)?.close(); } catch {} dbp = null; }
+      for (const { name } of await indexedDB.databases()) if (PR_DB.test(name)) { await deleteDB(name); n++; }
     }
+    return n;
   },
   async getBytes(key) {
     if (native) {

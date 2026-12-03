@@ -11,9 +11,12 @@ import { layout, fitView } from './view.js';
 import { refreshTray } from './tray.js';
 import { updateHud } from './hud.js';
 import { kick } from './loop.js';
+import { perfNote } from './perf.js';
+import { applyDevRules } from '../ui/dev.js';
 
 export async function openLevel(meta) {
   unlockAudio();
+  const t0 = performance.now();
   try {
     const lb = await store.getBytes('L_' + meta.id);
     if (!lb) throw new Error('Level data missing');
@@ -28,6 +31,7 @@ export async function openLevel(meta) {
     // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
     if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);
+    perfNote('open', performance.now() - t0);
   } catch (e) {
     console.error(e);
     toast(e.message || String(e), 4000);
@@ -45,6 +49,7 @@ function startGame(meta, level, st, fit) {
   const renderer = ensureRenderer();
   renderer.setLevel(level, st.beads);
   const game = new Game(level, st);
+  applyDevRules(game);
   Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
     pending: new Uint32Array(game.n + 1), findCursor: 0, winShown: game.won, vel: null, viewAnim: null });
   P.layout = st.layout || '';
