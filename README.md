@@ -10,12 +10,14 @@ sort them back by color to reveal the picture.
 On Android, open the downloaded APK and allow installs from your browser when asked. The installed app checks for
 new versions on its own and offers an **Update** button.
 
-Every open pull request has a browser preview at `/pr/<number>/` with its own saves. Pull requests that change the
-Android app also get a test APK, linked in a comment on the PR, that installs next to the real game as
+Every open pull request has a browser preview at `/pr/<number>/`. A preview starts with a copy of your saves from the
+main version and then keeps its own (Settings → PR saves → **Copy again** to start over). The installed Android app
+can run most of them too ([Testing pull requests in the app](#testing-pull-requests-in-the-app)). Pull requests that
+change the Android app instead get a test APK, linked in a comment on the PR, that installs next to the real game as
 "Bead Sorter (test)" with a purple icon.
 
 ## Rules
-- Tap a bead to pick it up together with every touching bead of the same color. Long-press to pick up just one.
+- Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count). Long-press to pick up just one.
 - Tap an empty hole of that color: the selected beads fill that hole and the touching empty holes of the same color.
   Long-press a hole to drop just one bead. Leftover beads stay selected.
 - Beads in a hole of their own color are fused in place and can't move.
@@ -67,6 +69,15 @@ Every push to `main` builds a release APK signed with the project's permanent ke
 https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk. The installed app checks
 `apk/version.json` when it starts or resumes and shows an **Update** button when a newer build is out. Android asks
 once to allow installs from Bead Sorter ("Install unknown apps"), then asks to confirm each update.
+
+### Testing pull requests in the app
+Settings → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it inside
+the installed app; tap **Installed version** to go back. A bar on the menu shows which PR is running. The first time
+a PR build runs, it copies your real saves and settings; from then on it keeps its own, so nothing you do in a PR build
+touches the real ones. Settings → PR saves → **Copy again** throws the PR's saves away and copies the real ones again. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
+Capacitor packages) can be run this way; the others are marked "Needs a new APK" and need their test APK instead.
+If a PR build won't start, close and reopen the app to get the previous build back. Installing an app update always
+returns to the installed version.
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and

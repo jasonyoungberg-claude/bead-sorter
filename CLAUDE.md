@@ -44,6 +44,7 @@ src/
     haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
     updater.js         Android self-update: check apk/version.json on Pages, download, open the installer.
+    builds.js          Android build switcher: download a PR's web build from Pages and run it (no new APK).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
   ui/                  Menu screen and app-wide UI.
@@ -52,6 +53,7 @@ src/
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
     import.js          importFiles() and the file picker, paste and drag-and-drop entry points.
     update.js          "Update available" bar on the menu (Android only).
+    builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
   play/                Play screen.
     state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
     session.js         openLevel, goMenu, saveNow/scheduleSave, win-panel buttons.
@@ -71,7 +73,8 @@ android/               Capacitor Android project (assets/capacitor.*.json and as
   app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
-  pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK.
+  pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK, and pr/index.json for the app.
+  native-fingerprint.mjs  Hash of what the APK contains natively; the build switcher only runs matching builds.
 ```
 
 ### Dependency rules
@@ -104,7 +107,9 @@ or drop it and start a fresh board), and additive changes should give new fields
 `Game` handles a missing `undo`/`moves`). The owner will tighten this before a public release.
 
 Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
-previews add a `-pr-<n>` suffix to the database and settings names so they never touch the main site's saves.
+previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
+and the settings name so they never touch the real saves. On first launch a PR build copies the real saves one way
+(`store.init()`; a `_copy-pending` marker makes an interrupted copy rerun) and `store.resetCopy()` starts it over.
 
 ## Releases and previews
 
@@ -112,6 +117,11 @@ previews add a `-pr-<n>` suffix to the database and settings names so they never
   versionName). The build number is the commit count and increases on its own; the Android versionCode uses it.
 - **GitHub Pages** (`pages.yml`): `main` is published at https://jasonyoungberg-claude.github.io/bead-sorter/ and
   each open PR from this repo at `/pr/<n>/` (index at `/pr/`), removed when the PR closes.
+- **PR builds in the app:** Settings → Pull request builds lists open PRs from `pr/index.json`. A PR whose native
+  fingerprint (`scripts/native-fingerprint.mjs`: tracked `android/` files, `capacitor.config.json`, `@capacitor/*`
+  versions) matches the installed APK can be downloaded and run in place, using Capacitor's `WebView.setServerBasePath`.
+  The switch only persists once the new build calls `confirmBuild()` at boot, so a broken PR build is undone by
+  restarting the app. Keep `initBuilds()` in the boot sequence and `build.json` in `dist/`.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
   signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`; installed apps

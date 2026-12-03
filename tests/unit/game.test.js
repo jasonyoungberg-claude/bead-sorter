@@ -29,13 +29,23 @@ describe('Game setup', () => {
 
 describe('selection', () => {
   it('selects the touching same-color beads that are not locked', () => {
-    // 3x2: color-2 beads at 0,1,3 are connected; 5 is separate.
-    const level = makeLevel(3, 2, [1, 1, 1, 1, 1, 2]);
-    const g = new Game(level, makeState([2, 2, 1, 2, 1, 2], 2));
+    // 4x2: color-2 beads at 0,1,4 touch by edges; 7 is separate.
+    const level = makeLevel(4, 2, [1, 1, 1, 1, 1, 1, 1, 1]);
+    const g = new Game(level, makeState([2, 2, 1, 1, 2, 1, 1, 2], 2));
     const sel = g.selectBoard(0, false);
     expect(sel.color).toBe(2);
-    expect([...sel.cells].sort()).toEqual([0, 1, 3]);
+    expect([...sel.cells].sort()).toEqual([0, 1, 4]);
     expect(g.selCount(sel)).toBe(3);
+  });
+
+  it('beads touching only at a corner are connected', () => {
+    // 3x3: a diagonal of color-2 beads from the top-left to the bottom-right corner.
+    const level = makeLevel(3, 3, [1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    const g = new Game(level, makeState([2, 1, 1, 1, 2, 1, 1, 1, 2], 2));
+    expect([...g.selectBoard(8, false).cells].sort()).toEqual([0, 4, 8]);
+    // The anti-diagonal wraps neither around rows nor past the edges.
+    const g2 = new Game(makeLevel(3, 2, [1, 1, 1, 1, 1, 1]), makeState([1, 1, 2, 2, 1, 1], 2));
+    expect([...g2.selectBoard(2, false).cells]).toEqual([2]);
   });
 
   it('long-press selects a single bead', () => {
@@ -72,6 +82,18 @@ describe('moves', () => {
     expect(res.rec.k).toBe(2);
     expect([...g.beads]).toEqual([1, 1, 0, 0]);
     expect(g.isLocked(0) && g.isLocked(1)).toBe(true);
+  });
+
+  it('fills empty holes that touch only at a corner', () => {
+    // 3x3 diagonal of color-1 holes, emptied; color-1 beads wait in the tray.
+    const level = makeLevel(3, 3, [1, 2, 2, 2, 1, 2, 2, 2, 1]);
+    const g = new Game(level, makeState([0, 2, 2, 2, 0, 2, 2, 2, 0], 2));
+    g.tray[1] = 3; g.trayCount = 3;
+    const res = g.moveToBoard(g.selectTray(1, false), 0, false);
+    expect(res.rec.k).toBe(3);
+    expect([...res.rec.to].sort()).toEqual([0, 4, 8]);
+    expect(g.won).toBe(true); // the color-2 beads were already in place
+    expect(g.isDone(1)).toBe(true);
   });
 
   it('completing a color unlocks tray slots, and finishing everything wins', () => {
