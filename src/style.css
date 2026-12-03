@@ -80,12 +80,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding-bottom: calc(var(--sb) + 30px); }
 .win.show { display: flex; }
 .win-card { pointer-events: auto; background: #1c1f27ee; border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px;
-  text-align: center; backdrop-filter: blur(8px); animation: rise .45s cubic-bezier(.2,.8,.3,1) both; max-width: 92vw; }
+  text-align: center; backdrop-filter: blur(8px); animation: rise .5s cubic-bezier(.2,1.4,.4,1) both; max-width: 92vw; }
 .win-title { font-size: 26px; font-weight: 800; background: linear-gradient(90deg, var(--accent), var(--accent2));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .win-stats { color: var(--muted); margin: 4px 0 14px; }
 .win-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.9); } }
 
 /* Modal + toast */
 .modal { position: fixed; inset: 0; background: #0009; display: none; align-items: center; justify-content: center; z-index: 20; }

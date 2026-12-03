@@ -36,8 +36,9 @@ Transparent pixels become gaps in the board.
 - WebGL2: the board is a single fragment shader reading per-cell data from integer textures, so drawing cost depends on
   screen size, not board size (tested with a 2048×2048 board, 4.2M beads). Tray and flying beads are instanced sprites.
 - Icons from [Lucide](https://lucide.dev) (ISC license, in `public/licenses/lucide.txt`), inlined as SVG.
-- Synthesized Web Audio sound effects. Haptics only in the Android app, from a small native plugin
-  (`android/.../HapticsPlugin.java`) that composes `VibrationEffect` primitives; the web build never vibrates.
+- Synthesized Web Audio sound effects. Haptics only in the Android app: `src/platform/haptics.js` describes effects as data
+  (`VibrationEffect` primitives, envelopes, waveforms) and a generic native bridge (`android/.../HapticsPlugin.java`)
+  plays them, so effects change with web updates. The web build never vibrates.
 - Saves to IndexedDB on the web (persistent storage requested) and to app-private files via `@capacitor/filesystem` on Android.
 
 ## Run

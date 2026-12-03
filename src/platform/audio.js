@@ -1,4 +1,4 @@
-// Small synthesized sound kit (no audio files). Soft, short, pentatonic, and kept quiet under the game.
+// Small synthesized sound kit (no audio files). Soft, short, pentatonic; the frequent sounds are kept quiet.
 let ctx = null, master = null, enabled = true, noiseBuf = null;
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -11,7 +11,7 @@ export function unlockAudio() {
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
-    master = ctx.createGain(); master.gain.value = 0.42;
+    master = ctx.createGain(); master.gain.value = 0.55;
     master.connect(comp); comp.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -49,10 +49,10 @@ export const sfx = {
   select(n = 1) {
     if (!ok()) return;
     const t = ctx.currentTime;
-    click(t, 1.0, 0.8);
-    if (n > 1) click(t + 0.03, 1.12, 0.4);
+    click(t, 1.0, 0.6);
+    if (n > 1) click(t + 0.03, 1.12, 0.3);
   },
-  deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.45); },
+  deselect() { if (!ok()) return; click(ctx.currentTime, 0.8, 0.35); },
   // schedule landing plinks; delays in seconds from now
   land(delays, toTray = false) {
     if (!ok()) return;
@@ -65,38 +65,38 @@ export const sfx = {
     let k = 0;
     for (let i = 0; i < n; i += stride, k++) {
       const t = now + delays[i], last = i + stride >= n;
-      click(t, toTray ? 0.75 : 0.95 + k * 0.01, 0.55);
-      if (k < 4 || last) tone(midi(base + PENTA[Math.min(4, k)]), t, 0.14, last ? 0.035 : 0.025, 'sine', 0.003);
+      click(t, toTray ? 0.75 : 0.95 + k * 0.01, 0.42);
+      if (k < 4 || last) tone(midi(base + PENTA[Math.min(4, k)]), t, 0.14, last ? 0.027 : 0.02, 'sine', 0.003);
     }
   },
   error() {
     if (!ok()) return;
     const t = ctx.currentTime;
-    const o = tone(180, t, 0.14, 0.08, 'sine', 0.005);
+    const o = tone(180, t, 0.14, 0.06, 'sine', 0.005);
     o.frequency.exponentialRampToValueAtTime(120, t + 0.13);
-    noise(t, 0.04, 0.035, 500, 1);
+    noise(t, 0.04, 0.027, 500, 1);
   },
   complete() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.05;
-    [0, 4, 7].forEach((s, i) => {
-      tone(midi(72 + s), t + i * 0.08, 0.6, 0.045, 'sine', 0.008);
-      tone(midi(72 + s) * 2.76, t + i * 0.08, 0.2, 0.006, 'sine');
+    [0, 4, 7, 12, 16].forEach((s, i) => {
+      tone(midi(72 + s), t + i * 0.07, 0.9, 0.07, 'sine');
+      tone(midi(72 + s) * 2.76, t + i * 0.07, 0.35, 0.015, 'sine');
     });
   },
   unlock() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.45;
-    tone(midi(84), t, 0.25, 0.03, 'sine'); tone(midi(91), t + 0.08, 0.3, 0.03, 'sine');
+    tone(midi(84), t, 0.3, 0.05, 'triangle'); tone(midi(91), t + 0.08, 0.4, 0.05, 'triangle');
   },
   win() {
     if (!ok()) return;
     const t = ctx.currentTime + 0.1;
-    [60, 64, 67, 72, 76].forEach((m, i) => {
-      tone(midi(m), t + i * 0.1, 1.2, 0.045, 'sine', 0.01);
-      tone(midi(m) * 2, t + i * 0.1, 0.4, 0.01, 'sine');
+    [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => {
+      tone(midi(m), t + i * 0.09, 1.6, 0.06, 'sine');
+      tone(midi(m) * 2, t + i * 0.09, 0.6, 0.02, 'triangle');
     });
-    [72, 76, 79].forEach((m) => tone(midi(m), t + 0.6, 1.6, 0.03, 'sine', 0.08));
+    [72, 76, 79].forEach((m) => tone(midi(m), t + 0.8, 2.2, 0.05, 'sine', 0.05));
   },
-  undo() { if (!ok()) return; const t = ctx.currentTime; click(t, 0.7, 0.5); tone(midi(65), t, 0.1, 0.025); },
+  undo() { if (!ok()) return; const t = ctx.currentTime; click(t, 0.7, 0.38); tone(midi(65), t, 0.1, 0.02); },
 };

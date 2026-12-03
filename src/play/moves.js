@@ -71,9 +71,9 @@ export function afterMove(res, oldList, opts = {}) {
         if (res.unlocked > 0) {
           sfx.unlock();
           const lbl = $('trayLabel'); lbl.classList.add('flash'); setTimeout(() => lbl.classList.remove('flash'), 1200);
-          for (let k = g.capacity - res.unlocked; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 3);
+          for (let k = g.capacity - res.unlocked; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 6);
           toast(`Color complete! +${res.unlocked} tray slots`, 1800);
-        }
+        } else toast('Color complete!', 1400);
       }
     }, delayMs);
   }

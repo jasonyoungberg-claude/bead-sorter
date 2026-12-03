@@ -108,8 +108,8 @@ void main(){
       float d = length(vec2(c) + 0.5 - uFlashP);
       float w = (uFlashR - d) / uFlashW;
       float g = exp(-w * w * 2.0);
-      col += g * 0.3 * vec3(1.0, 0.97, 0.9);
-      flatCol += g * 0.3;
+      col += g * 0.55 * vec3(1.0, 0.97, 0.9);
+      flatCol += g * 0.55;
     }
   }
   float detail = smoothstep(2.5, 6.0, uScale);
