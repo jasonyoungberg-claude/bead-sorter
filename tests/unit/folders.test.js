@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest';
+import {
+  UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
+  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG,
+} from '../../src/core/folders.js';
+
+let n = 0;
+const board = (name, o = {}) => ({ id: 'b' + n++, name, folder: 'F', progress: 0, done: false, started: false, created: n, ...o });
+
+describe('board order', () => {
+  it('puts in-progress boards first by highest %, then untouched, then completed', () => {
+    const list = [
+      board('Done A', { done: true, progress: 1, started: true }),
+      board('Fresh', {}),
+      board('Low', { progress: 0.2, started: true }),
+      board('High', { progress: 0.9, started: true }),
+      board('Opened only', { progress: 0.05, started: false }), // scrambled board looked at, never moved
+    ];
+    expect(list.sort(compareBoards).map((m) => m.name)).toEqual(['High', 'Low', 'Fresh', 'Opened only', 'Done A']);
+  });
+
+  it('breaks ties alphabetically, ignoring case and reading numbers as numbers', () => {
+    const list = [board('pic10'), board('Pic2'), board('apple'), board('b', { done: true }), board('a', { done: true })];
+    expect(list.sort(compareBoards).map((m) => m.name)).toEqual(['apple', 'Pic2', 'pic10', 'a', 'b']);
+    const same = [board('x', { progress: 0.5, started: true, name: 'Zed' }), board('x', { progress: 0.5, started: true, name: 'Abe' })];
+    expect(same.sort(compareBoards).map((m) => m.name)).toEqual(['Abe', 'Zed']);
+  });
+
+  it('treats old saves without `started` as started when they have progress', () => {
+    expect(boardGroup({ progress: 0.3 })).toBe(0);
+    expect(boardGroup({ progress: 0 })).toBe(1);
+    expect(boardGroup({ progress: 1, done: true })).toBe(2);
+  });
+});
+
+describe('folders', () => {
+  it('lists folders newest first with their boards in play order', () => {
+    const metas = [
+      board('a', { folder: 'Old', created: 1 }),
+      board('b', { folder: 'New', created: 5, done: true }),
+      board('c', { folder: 'New', created: 4 }),
+      board('d', { created: 3, folder: undefined }),
+    ];
+    const list = folderList(metas);
+    expect(list.map((f) => f.name)).toEqual(['New', UPLOADS, 'Old']);
+    expect(list[0].boards.map((m) => m.name)).toEqual(['c', 'b']);
+    expect([list[0].done, list[0].total]).toEqual([1, 2]);
+    expect(folderOf(metas[3])).toBe(UPLOADS);
+    expect(boardsIn(metas, 'Old').map((m) => m.name)).toEqual(['a']);
+  });
+
+  it('picks unique names for new folders', () => {
+    const metas = [board('a', { folder: 'Cats' }), board('b', { folder: 'cats 2' })];
+    expect(uniqueFolderName(metas, 'Dogs')).toBe('Dogs');
+    expect(uniqueFolderName(metas, 'Cats')).toBe('Cats 3');
+    expect(uniqueFolderName(metas, '   ')).toBe('New folder');
+    expect(uniqueFolderName([board('a', { folder: 'x'.repeat(40) })], 'x'.repeat(50))).toBe('x'.repeat(38) + ' 2');
+    expect(cleanFolderName('  two   words ')).toBe('two words');
+    expect(uniqueFolderName([], 'built-IN')).toBe('built-IN 2'); // kept for the built-in folders
+    expect(uniqueFolderName([], 'Debug')).toBe('Debug 2');
+  });
+
+  it('protects the Built-in and Debug folders', () => {
+    expect(STARTERS).toBe('Built-in');
+    expect(isProtectedFolder(STARTERS)).toBe(true);
+    expect(isProtectedFolder('built-in')).toBe(true);
+    expect(isProtectedFolder(DEBUG)).toBe(true);
+    expect(isProtectedFolder(UPLOADS)).toBe(false);
+    expect(isProtectedBoard(board('Cactus', { folder: STARTERS }))).toBe(true);
+    expect(isProtectedBoard(board('2 beads', { folder: DEBUG }))).toBe(true);
+    expect(isProtectedBoard(board('Mine', { folder: undefined }))).toBe(false);
+  });
+
+  it('separates built-in progress from the player\'s own boards', () => {
+    const builtins = [{ id: starterId('Little heart'), name: 'Little heart' }, { id: starterId('Cactus'), name: 'Cactus' },
+      { id: debugId('pair'), name: '2 beads', test: 'pair' }];
+    expect(builtins[0].id).toBe('starter-little-heart');
+    expect(builtins[2].id).toBe('debug-pair');
+    const stored = [
+      { id: 'u1', name: 'Mine', folder: 'Art', created: 9 },
+      { id: 'old2', name: 'Cactus', created: 5, progress: 0.4 }, // a second "Cactus" before folders: the player's own
+      { id: 'old1', name: 'Cactus', created: 1, progress: 0.7 }, // the seeded starter from an older save
+      { id: 'u2', name: 'Loose', created: 3 }, // before folders: goes to Uploads
+      { id: 'u3', name: 'Sneaky', folder: 'Built-in', created: 4 }, // not a starter: out of the protected folder
+      { id: 'u4', name: 'Older preview', folder: 'Starter pictures', created: 2 }, // the starters' earlier folder name
+      { id: 'starter-little-heart', name: 'Broken name', progress: 0.2, done: false, started: true },
+      { id: 'starter-gone', name: 'Removed starter' },
+      { id: 't1', name: '2 beads', test: 'pair', created: 6, done: true }, // a stored test board from before Debug
+      { id: 't2', name: 'Old test', test: 'removed', created: 7 }, // a test board the code no longer has
+      null, 'junk', { name: 'no id' },
+    ];
+    const { own, progress, moved } = splitBuiltins(stored, builtins);
+    expect(own.map((m) => `${m.id} ${m.folder}`)).toEqual(['u1 Art', 'u2 Uploads', 'u3 Uploads', 'u4 Uploads', 'old2 Uploads']);
+    expect(progress.get('starter-cactus').progress).toBe(0.7);
+    expect(progress.get('starter-little-heart').started).toBe(true);
+    expect(progress.get('debug-pair').done).toBe(true);
+    expect(moved).toEqual([['t2', null], ['old1', 'starter-cactus'], ['t1', 'debug-pair']]);
+    expect(splitBuiltins(null, builtins)).toEqual({ own: [], progress: new Map(), moved: [] });
+  });
+});
+
+describe('next and random board', () => {
+  const metas = [
+    board('Won', { done: true, progress: 1, started: true }),
+    board('Half', { progress: 0.5, started: true }),
+    board('Untouched'),
+    board('Elsewhere', { folder: 'Other' }),
+  ];
+
+  it('goes to the first unfinished board in the same folder', () => {
+    expect(nextBoard(metas, metas[0]).name).toBe('Half');
+    expect(nextBoard(metas, metas[1]).name).toBe('Untouched');
+    expect(nextBoard(metas, metas[3])).toBeNull();
+    expect(nextBoard([metas[0]], metas[0])).toBeNull();
+  });
+
+  it('chooses unfinished boards when there are any', () => {
+    const f = boardsIn(metas, 'F');
+    for (const r of [0, 0.3, 0.6, 0.999]) expect(randomBoard(f, () => r).done).toBe(false);
+    expect(randomBoard(f, () => 0).name).toBe('Half');
+    expect(randomBoard(f, () => 0.99).name).toBe('Untouched');
+    expect(randomBoard([metas[0]], () => 0.5).name).toBe('Won');
+    expect(randomBoard([], () => 0.5)).toBeNull();
+  });
+});

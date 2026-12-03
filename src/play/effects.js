@@ -3,7 +3,7 @@ import { $ } from '../ui/dom.js';
 import { sfx } from '../platform/audio.js';
 import { haptic } from '../platform/haptics.js';
 import { P, canvas, now } from './state.js';
-import { saveNow } from './session.js';
+import { saveNow, prepareWinPanel } from './session.js';
 
 export function startFlash(color, at) {
   const g = P.game, D = Math.max(g.w, g.h);
@@ -31,6 +31,7 @@ export function celebrateWin(at) {
   setTimeout(() => {
     if (P.game !== g) return;
     $('winStats').textContent = `${g.w}×${g.h} · ${g.N.toLocaleString()} beads · ${g.moves.toLocaleString()} moves`;
+    prepareWinPanel();
     $('winPanel').classList.add('show');
   }, 1400);
 }

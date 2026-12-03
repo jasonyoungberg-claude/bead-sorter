@@ -3,7 +3,7 @@
 // The real game's saves ask in a confirmation popup; a PR build's own saves just ask "tap again" on the button.
 import { $, toast } from './dom.js';
 import { settings, closeSettings, forgetSettings, replaceSettings } from './settings.js';
-import { metas, saveMetas, renderLibrary } from './library.js';
+import { savedMetas, resetAllProgress } from './library.js';
 import { devActive } from './dev.js';
 import { store } from '../platform/storage.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
@@ -58,11 +58,11 @@ async function run(fn) {
 // ---------- export / import ----------
 
 async function exportBytes() {
-  const levels = {}, states = {};
+  const levels = {}, states = {}, metas = savedMetas();
   for (const m of metas) {
-    const l = await store.getBytes('L_' + m.id);
-    if (!l) continue;
-    levels[m.id] = l;
+    const l = m.builtin ? null : await store.getBytes('L_' + m.id); // built-in boards come from the code
+    if (!l && !m.builtin) continue;
+    if (l) levels[m.id] = l;
     const s = await store.getBytes('S_' + m.id);
     if (s) states[m.id] = s;
   }
@@ -97,7 +97,7 @@ function readSave(bytes) {
 async function replaceWith(save) {
   await store.clear();
   for (const m of save.metas) {
-    await store.putBytes('L_' + m.id, save.levels[m.id]);
+    if (save.levels[m.id]) await store.putBytes('L_' + m.id, save.levels[m.id]);
     if (save.states[m.id]) await store.putBytes('S_' + m.id, save.states[m.id]);
   }
   await store.putJSON('meta', save.metas);
@@ -136,12 +136,7 @@ function initImport() {
 // ---------- resets ----------
 
 async function resetProgress() {
-  for (const m of metas) {
-    await store.del('S_' + m.id);
-    m.progress = 0; m.done = false; delete m.played;
-  }
-  await saveMetas();
-  renderLibrary();
+  await resetAllProgress();
   toast('All progress reset', 1800);
 }
 

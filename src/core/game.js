@@ -295,3 +295,24 @@ export function decodeHistory(arr) {
   }
   return out;
 }
+
+/**
+ * Whether a saved game state belongs to `level`: same board size, a tray per color, only beads in holes, and every
+ * color's beads (board + tray) matching its hole count. A state that doesn't fit (a broken or mismatched save) is
+ * replaced by a fresh shuffle instead of being played.
+ */
+export function stateFitsLevel(level, st) {
+  const n = level.palette.length / 3, size = level.w * level.h, { beads, tray } = st || {};
+  if (!beads || !tray || beads.length !== size || level.target.length !== size || tray.length !== n + 1) return false;
+  if (!(st.capacity > 0)) return false;
+  const left = new Int32Array(n + 1);
+  for (let i = 0; i < size; i++) {
+    const t = level.target[i], b = beads[i];
+    if (t) left[t]++;
+    if (!b) continue;
+    if (!t || b > n) return false;
+    left[b]--;
+  }
+  for (let c = 1; c <= n; c++) if (left[c] !== tray[c]) return false;
+  return tray[0] === 0;
+}

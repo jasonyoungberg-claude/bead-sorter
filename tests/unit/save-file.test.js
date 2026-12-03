@@ -21,6 +21,16 @@ describe('save file', () => {
     expect(back.settings).toEqual({ sound: false });
   });
 
+  it('keeps built-in boards without a level: their progress and game state', () => {
+    const d = data();
+    d.metas.push({ id: 'starter-cactus', builtin: true, progress: 0.25 });
+    d.states['starter-cactus'] = Uint8Array.of(7);
+    const back = decodeSave(encodeSave(d));
+    expect(back.metas.map((m) => m.id)).toEqual(['a', 'b', 'starter-cactus']);
+    expect(back.levels['starter-cactus']).toBeUndefined();
+    expect([...back.states['starter-cactus']]).toEqual([7]);
+  });
+
   it('rejects other data with a readable message', () => {
     expect(() => decodeSave(Uint8Array.of(1, 2, 3))).toThrow("isn't a Bead Sorter save");
     expect(() => decodeSave(pack({ hello: 1 }))).toThrow("isn't a Bead Sorter save");

@@ -43,6 +43,7 @@ src/
     palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
+    folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
@@ -64,7 +65,8 @@ src/
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
     beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
-    library.js         Level list (metas), addLevel, loadLibrary, menu cards.
+    library.js         Level list (metas), addLevel, loadLibrary/loadLevel (built-in boards from code), board cards.
+    folders.js         Folder cards, the open folder's bar, folder menus (play random, rename, reset, delete), picker.
     import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
@@ -136,7 +138,10 @@ heading. Two rules always hold: an old or unreadable save must never crash the a
 or drop it and start a fresh board), and additive changes should give new fields a default for old saves (see how
 `Game` handles a missing `undo`/`moves`). The owner will tighten this before a public release.
 
-Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
+Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. The
+built-in boards (`builtin` in the meta) are never stored as levels: the starter pictures (`starter-<name>` ids, folder
+Built-in) are built from `core/samples.js` at every launch, and the test boards (`debug-<key>`, folder Debug) from
+`core/test-boards.js` while the developer menu shows them. `meta` keeps only their progress. PR
 previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
 and the settings name so they never touch the real saves. PR saves start empty; `store.copyFromMain()` (Saves →
 Copy from main) copies the real saves in one way (on Android a `_copy-pending` marker makes an interrupted copy rerun

@@ -1,11 +1,13 @@
-// Opening and leaving a level, and saving game state ('S_<id>' in storage).
+// Opening and leaving a level, saving game state ('S_<id>' in storage), and the win panel's buttons.
 import { $, toast, showScreen } from '../ui/dom.js';
-import { saveMetas, renderLibrary } from '../ui/library.js';
+import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
+import { showFolder } from '../ui/folders.js';
+import { folderOf, nextBoard } from '../core/folders.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
 import { pack, unpack } from '../core/pack.js';
 import { scramble, LAYOUTS } from '../core/level.js';
-import { Game, decodeHistory } from '../core/game.js';
+import { Game, decodeHistory, stateFitsLevel } from '../core/game.js';
 import { P, ensureRenderer } from './state.js';
 import { layout, fitView } from './view.js';
 import { refreshTray } from './tray.js';
@@ -18,16 +20,17 @@ export async function openLevel(meta) {
   unlockAudio();
   const t0 = performance.now();
   try {
-    const lb = await store.getBytes('L_' + meta.id);
-    if (!lb) throw new Error('Level data missing');
-    const L = unpack(lb);
-    const level = { w: L.json.w, h: L.json.h, palette: L.arrays.palette, target: L.arrays.target };
+    const level = await loadLevel(meta);
     let st;
-    const sb = await store.getBytes('S_' + meta.id);
-    if (sb) {
-      const S = unpack(sb);
-      st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
-    }
+    try {
+      const sb = await store.getBytes('S_' + meta.id);
+      if (sb) {
+        const S = unpack(sb);
+        st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
+      }
+    } catch (e) { console.warn('Unreadable game state, shuffling a fresh board', e); st = null; }
+    // A broken or mismatched save starts over rather than breaking the board.
+    if (st && !stateFitsLevel(level, st)) { console.warn('Saved game does not fit the picture, shuffling a fresh board'); st = null; }
     // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
     if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);
@@ -75,10 +78,18 @@ export function resetLevel() {
 
 export function goMenu() {
   if (P.game) { saveNow(); }
+  if (P.meta) showFolder(folderOf(P.meta), { render: false }); // back to the folder the picture is in
   P.game = null;
   cancelAnimationFrame(P.raf); P.raf = 0;
   showScreen('menu');
   renderLibrary();
+}
+
+/** Before the win panel shows: offer Next board when the folder has an unfinished one. */
+export function prepareWinPanel() {
+  const next = P.meta && nextBoard(metas, P.meta);
+  $('winNext').style.display = next ? '' : 'none';
+  $('winNext').title = next ? `Next: ${next.name}` : '';
 }
 
 let saveTimer = 0;
@@ -91,7 +102,7 @@ export function saveNow() {
   const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed, layout: P.layout },
     { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
   const m = P.meta;
-  m.progress = g.correctTotal / g.N; m.done = g.won; m.played = Date.now();
+  m.progress = g.correctTotal / g.N; m.done = g.won; m.started = g.moves > 0; m.played = Date.now();
   store.putBytes('S_' + m.id, bytes).then(saveMetas).catch((e) => toast('Save failed: ' + e.message));
 }
 
@@ -101,8 +112,14 @@ export function initSession() {
   $('winView').addEventListener('click', () => { $('winPanel').classList.remove('show'); fitView(true); });
   $('winRestart').addEventListener('click', async () => {
     const m = P.meta;
-    await store.del('S_' + m.id); m.progress = 0; m.done = false; await saveMetas();
+    await store.del('S_' + m.id); m.progress = 0; m.done = false; m.started = false; await saveMetas();
     P.game = null; openLevel(m);
+  });
+  $('winNext').addEventListener('click', () => {
+    const next = P.meta && nextBoard(metas, P.meta);
+    if (!next) return;
+    saveNow();
+    openLevel(next);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   window.addEventListener('pagehide', saveNow);

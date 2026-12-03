@@ -28,6 +28,20 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
   you haven't touched yet gets a fresh shuffle every time you open it.
 - Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
+## Folders
+- Pictures live in folders. Adding several pictures at once makes a new folder (named after the zip, or the date);
+  adding one picture puts it in Uploads. Either way you can pick another folder before adding.
+- In a folder, pictures you've started come first (highest % first), then untouched ones, then finished ones; ties
+  are alphabetical. A picture's menu can move it to another folder.
+- Every folder has a ⋯ menu (on its card, and next to Play random inside it): Play random, Rename, Reset progress
+  and Delete. Reset progress and Delete ask for a second tap.
+- Built-in (the starter pictures) and Debug (the developer test boards) are protected: they can't be renamed or
+  deleted, nothing else goes in them, and their pictures can only be started over (not renamed, moved or deleted).
+  They are built into the game, so a broken save can't change or remove them; a saved game that doesn't fit its
+  picture is replaced by a fresh shuffle.
+- Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
+  opens the first unfinished picture in the folder's order.
+
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
 (Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.
@@ -84,7 +98,7 @@ browser tab) closes, and PR builds are always in it. The menu has four switches,
   past that aren't drawn but still count.
 - **Performance overlay**: frame rate, average and worst frame time (JavaScript only), the longest gap between frames,
   canvas and board size, and how long the last tap and the last level load took.
-- **Test boards**: a "Test boards" section at the end of the library with boards that test the game rather than
+- **Test boards**: a protected "Debug" folder with boards that test the game rather than
   look nice: 2 beads, a checkerboard, close shades, 256 colors, islands and gaps, rings, wide and tall strips,
   512×512 and 2048×2048. Turning it off hides them (progress is kept).
 - **Wrong-color moves**: beads can go into any empty hole; a drop fills the tapped hole and the touching empty holes

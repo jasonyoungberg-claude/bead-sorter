@@ -7,14 +7,15 @@ export const SAVE_VERSION = 1;
 
 /**
  * data: {metas, levels: {id: Uint8Array}, states: {id: Uint8Array}, settings}. Levels and states are the stored
- * 'L_<id>' and 'S_<id>' bytes; a meta without a stored level is left out.
+ * 'L_<id>' and 'S_<id>' bytes; a meta without a stored level is left out, except built-in boards (`builtin`), whose
+ * levels come from the code and only their progress and game state are saved.
  */
 export function encodeSave({ metas, levels, states, settings }) {
   const arrays = {}, kept = [];
   for (const m of metas) {
-    if (!levels[m.id]) continue;
+    if (!levels[m.id] && !m.builtin) continue;
     kept.push(m);
-    arrays['L_' + m.id] = levels[m.id];
+    if (levels[m.id]) arrays['L_' + m.id] = levels[m.id];
     if (states[m.id]) arrays['S_' + m.id] = states[m.id];
   }
   return pack({ format: SAVE_FORMAT, version: SAVE_VERSION, created: Date.now(), metas: kept, settings: settings || {} },
@@ -32,9 +33,9 @@ export function decodeSave(bytes) {
   for (const m of j.metas) {
     if (!m || typeof m.id !== 'string') continue;
     const l = u.arrays['L_' + m.id];
-    if (!(l instanceof Uint8Array)) continue;
+    if (!(l instanceof Uint8Array) && !m.builtin) continue;
     metas.push(m);
-    levels[m.id] = l.slice();
+    if (l instanceof Uint8Array) levels[m.id] = l.slice();
     const s = u.arrays['S_' + m.id];
     if (s instanceof Uint8Array) states[m.id] = s.slice();
   }

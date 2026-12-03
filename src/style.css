@@ -225,6 +225,64 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 button.chip { width: 34px; height: 34px; cursor: pointer; }
 button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); }
 
+/* Folders (ui/folders.js): folder cards, the open folder's bar, the folder picker */
+.fcard { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  cursor: pointer; transition: transform .15s ease; animation: pop .3s ease both; }
+.fcard:active { transform: scale(.97); }
+.fthumbs { aspect-ratio: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; padding: 8px;
+  background: repeating-conic-gradient(#1a1d24 0 25%, #20242d 0 50%) 0 0/16px 16px; }
+.fthumbs.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.fthumbs > div { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.fthumbs img { max-width: 88%; max-height: 88%; image-rendering: pixelated; filter: drop-shadow(0 3px 6px #0006); }
+.fcard .info { padding: 8px 10px 10px; }
+.fcard .name { font-weight: 650; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fcard .name svg { width: 16px; height: 16px; flex: none; color: var(--accent2); }
+.fcard .name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcard .meta { color: var(--muted); font-size: 12px; }
+.fcard .bar { height: 5px; border-radius: 3px; background: var(--panel2); margin-top: 6px; overflow: hidden; }
+.fcard .bar > div { height: 100%; background: #2fbf71; }
+.fcard .more { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; border: 0; border-radius: 10px;
+  background: #0007; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.fcard .more svg { width: 18px; height: 18px; }
+.fcard .menu { position: absolute; top: 40px; right: 6px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }
+.fcard .menu.open { display: block; }
+.fcard .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.fcard .menu button:hover { background: #ffffff10; }
+.fcard .menu button.danger { color: #ff8a8a; }
+.folder-bar { display: none; align-items: center; gap: 6px; margin: 12px 0 14px; }
+#menu.in-folder .folder-bar { display: flex; }
+#menu.in-folder > .hint { display: none; }
+.folder-bar #folderBack { margin-left: -8px; }
+.folder-title { flex: 1; min-width: 0; }
+.folder-title h2 { margin: 0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folder-more { position: relative; }
+#folderMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }
+#folderMenu.open { display: block; }
+#folderMenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+#folderMenu button:hover { background: #ffffff10; }
+#folderMenu button.danger { color: #ff8a8a; }
+@media (max-width: 420px) { #folderPlay span { display: none; } #folderPlay { width: 40px; padding: 0; justify-content: center; } }
+.folder-pick-list { display: flex; flex-direction: column; gap: 4px; max-height: min(320px, 50vh); overflow-y: auto; margin-bottom: 10px; }
+.folder-pick-list.empty { display: none; }
+.folder-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.folder-opt svg { width: 18px; height: 18px; flex: none; color: var(--accent2); }
+.folder-opt.on { border-color: var(--accent); }
+.fo-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.folder-new { display: flex; gap: 8px; }
+.folder-new input { flex: 1; min-width: 0; height: 40px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 12px; padding: 0 12px; font: inherit; user-select: text; -webkit-user-select: text; }
+.win-actions #winNext svg { width: 18px; height: 18px; }
+.imp-folder { flex: none; max-width: 34vw; padding: 0 10px; gap: 6px; }
+.imp-folder svg { width: 18px; height: 18px; flex: none; color: var(--accent2); }
+#impFolderName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+#importer.tune #impFolder { display: none; }
+#importer.bulk .imp-folder { max-width: 52vw; }
 /* Developer menu (ui/dev.js), its test-board section in the library and the performance overlay (play/perf.js) */
 .dev-row { display: none; }
 .dev-row.show { display: flex; }

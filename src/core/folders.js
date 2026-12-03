@@ -1,0 +1,123 @@
+// Folders and board order: which folder a board is in, the order boards show in, Next board and Play random.
+// Boards are library metas ({id, name, folder, progress, done, started, created}); folders are just names on them.
+
+export const UPLOADS = 'Uploads';
+export const STARTERS = 'Built-in';
+export const DEBUG = 'Debug';
+const OLD_STARTERS = 'Starter pictures'; // the starters' folder in earlier previews of folders
+export const MAX_FOLDER_NAME = 40;
+
+export const folderOf = (m) => m.folder || UPLOADS;
+
+/** Built-in (starter pictures) and Debug (developer test boards) are protected: they can't be renamed, deleted or
+ * receive other pictures, and their pictures can't be renamed, moved or deleted. No other folder may take their names. */
+const PROTECTED = [STARTERS, DEBUG].map((n) => n.toLowerCase());
+export const isProtectedFolder = (name) => PROTECTED.includes(String(name || '').toLowerCase());
+export const isProtectedBoard = (m) => isProtectedFolder(folderOf(m));
+
+/** Played at least one move. Older saves have no `started`: any progress counts. */
+export const isStarted = (m) => (m.started === undefined ? (m.progress || 0) > 0 : !!m.started);
+
+/** 0 = in progress, 1 = untouched, 2 = completed. */
+export const boardGroup = (m) => (m.done ? 2 : isStarted(m) ? 0 : 1);
+
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** In progress (highest % first), then untouched, then completed; ties alphabetical. */
+export function compareBoards(a, b) {
+  const ga = boardGroup(a), gb = boardGroup(b);
+  if (ga !== gb) return ga - gb;
+  if (ga === 0 && (a.progress || 0) !== (b.progress || 0)) return (b.progress || 0) - (a.progress || 0);
+  return names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/** The boards in `folder`, in play order. */
+export const boardsIn = (metas, folder) => metas.filter((m) => folderOf(m) === folder).sort(compareBoards);
+
+/**
+ * Every folder that holds a board: [{name, boards (in play order), done, total, newest}], the folder with the most
+ * recently added board first.
+ */
+export function folderList(metas) {
+  const by = new Map();
+  for (const m of metas) {
+    const name = folderOf(m);
+    let f = by.get(name);
+    if (!f) by.set(name, (f = { name, boards: [], done: 0, total: 0, newest: 0 }));
+    f.boards.push(m); f.total++;
+    if (m.done) f.done++;
+    f.newest = Math.max(f.newest, m.created || 0);
+  }
+  const list = [...by.values()];
+  for (const f of list) f.boards.sort(compareBoards);
+  return list.sort((a, b) => b.newest - a.newest || names.compare(a.name, b.name));
+}
+
+/** The board to play after `current`: the first unfinished one in its folder's order, or null when none is left. */
+export function nextBoard(metas, current) {
+  const folder = folderOf(current);
+  return boardsIn(metas, folder).find((m) => m.id !== current.id && !m.done) || null;
+}
+
+/** A random unfinished board from `boards`, or any of them when all are done. `rand` returns [0, 1). */
+export function randomBoard(boards, rand = Math.random) {
+  const open = boards.filter((m) => !m.done), pool = open.length ? open : boards;
+  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))] : null;
+}
+
+/** Trimmed and shortened folder name ('' when blank). */
+export const cleanFolderName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, MAX_FOLDER_NAME);
+
+/** `base`, or `base 2`, `base 3`… so that no existing folder has that name. */
+export function uniqueFolderName(metas, base) {
+  base = cleanFolderName(base) || 'New folder';
+  const taken = new Set(metas.map((m) => folderOf(m).toLowerCase()).concat(PROTECTED));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let k = 2; ; k++) {
+    const suffix = ' ' + k, name = base.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix;
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+}
+
+/** Id of a built-in starter picture ('starter-little-heart'). Built-in levels come from the code, never the save. */
+export const starterId = (name) => 'starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Id of a developer test board (core/test-boards.js key). */
+export const debugId = (key) => 'debug-' + key;
+export const isBuiltinId = (id) => /^(starter|debug)-/.test(id);
+
+/** Fields of a built-in board's meta that come from the save; everything else is rebuilt from the code. */
+export const STARTER_SAVED = ['progress', 'done', 'started', 'played'];
+
+/**
+ * Split the stored library into the player's own boards and saved progress for the built-in boards (`builtins`:
+ * [{id, name, test?}], starters and test boards). An entry is a built-in's if it has its id or, in older saves that
+ * stored them like imports: a test board with the same `test` key, or an entry in a starter folder (or no folder)
+ * with a starter's name (the oldest such entry per name). Every other entry is the player's own and ends up in a
+ * folder that isn't protected; broken entries are dropped.
+ * Returns {own, progress: Map(built-in id → stored entry), moved: [[old id, built-in id]] for game states to carry over}.
+ */
+export function splitBuiltins(stored, builtins) {
+  const ids = new Set(builtins.map((s) => s.id));
+  const byName = new Map(builtins.filter((s) => !s.test).map((s) => [s.name, s.id]));
+  const byTest = new Map(builtins.filter((s) => s.test).map((s) => [s.test, s.id]));
+  const own = [], progress = new Map(), moved = [], legacy = [];
+  for (const m of Array.isArray(stored) ? stored : []) {
+    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id) continue;
+    const inStarters = !m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS;
+    if (ids.has(m.id)) { if (!progress.has(m.id)) progress.set(m.id, m); }
+    else if (m.test) { if (byTest.has(m.test)) legacy.push([m, byTest.get(m.test)]); else moved.push([m.id, null]); }
+    else if (inStarters && byName.has(m.name)) legacy.push([m, byName.get(m.name)]);
+    else if (!isBuiltinId(m.id)) own.push(m);
+  }
+  legacy.sort((a, b) => (a[0].created || 0) - (b[0].created || 0));
+  for (const [m, id] of legacy) {
+    if (!progress.has(id)) { progress.set(id, m); moved.push([m.id, id]); }
+    else if (!m.test) own.push(m);
+    else moved.push([m.id, null]); // a duplicate test board: just remove it
+  }
+  for (const m of own) {
+    if (typeof m.name !== 'string') m.name = 'Untitled';
+    if (!m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS) m.folder = UPLOADS;
+  }
+  return { own, progress, moved };
+}

@@ -2,7 +2,9 @@
 // the bulk view (ui/import-bulk.js), where the panel edits settings shared by all of them and tapping a picture tunes
 // it here on its own. The steps are core/import-pipeline.js.
 import { $, toast, showScreen } from './dom.js';
-import { addLevel, renderLibrary } from './library.js';
+import { addLevel } from './library.js';
+import { showFolder, pickFolder, bulkFolderName } from './folders.js';
+import { UPLOADS } from '../core/folders.js';
 import { settings, saveSettings } from './settings.js';
 import { decodeBlob } from '../platform/image-files.js';
 import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
@@ -17,6 +19,7 @@ const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
 const E = {
   open: false, ctx: 'single', // 'single' picture, 'bulk' view, or 'tune' one bulk picture on its own
   ti: -1, own: false, // tune: which bulk picture, and whether its settings were changed here
+  folder: UPLOADS, // where the pictures go: Uploads for one picture, a new folder for several (the person can pick another)
   name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
   sampled: null, cut: null, col: null, level: null, error: '',
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
@@ -50,6 +53,18 @@ export function closeImporter(all = false) {
   showScreen('menu');
 }
 
+function setFolder(name) {
+  E.folder = name;
+  $('impFolderName').textContent = name;
+}
+
+async function chooseFolder() {
+  const bulk = E.ctx === 'bulk';
+  const name = await pickFolder({ title: bulk ? 'Add these pictures to' : 'Add this picture to', current: E.folder,
+    suggest: bulk ? E.folder : '' });
+  if (name) setFolder(name);
+}
+
 /** Open the editor for pictures ([{name, blob}]): one picture on its own, several in the bulk view. */
 export async function openImporter(items) {
   E.open = true;
@@ -57,6 +72,7 @@ export async function openImporter(items) {
   setTab('grid');
   setMode('beads');
   freePicture();
+  setFolder(items.length > 1 ? bulkFolderName(items) : UPLOADS);
   if (items.length > 1) {
     setCtx('bulk');
     showScreen('importer');
@@ -325,16 +341,16 @@ function pickAt(sx, sy) {
 
 /** The Add button: add this picture (single), add every selected one (bulk), or finish tuning one (tune). */
 async function add() {
-  if (E.ctx === 'bulk') { addAll(); return; }
+  if (E.ctx === 'bulk') { addAll(E.folder); return; }
   if (E.ctx === 'tune') { backToBulk(); return; }
   if (!E.level || E.busy) return;
   const name = $('impName').value.trim().slice(0, 60) || E.name;
   E.busy = true; $('impAdd').disabled = true;
   try {
-    const meta = await addLevel(name, E.level);
+    const meta = await addLevel(name, E.level, E.folder);
     closeImporter(true);
-    renderLibrary();
-    toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
+    showFolder(E.folder);
+    toast(`Added “${meta.name}” to ${E.folder} · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
   } catch (e) { toast('Could not save: ' + (e.message || e), 4000); }
   E.busy = false;
 }
@@ -503,6 +519,7 @@ export function initImportEditor() {
   $('impCancel').addEventListener('click', () => closeImporter(true));
   $('impBack').addEventListener('click', () => closeImporter());
   $('impAdd').addEventListener('click', add);
+  $('impFolder').addEventListener('click', chooseFolder);
   $('impShared').addEventListener('click', () => {
     const it = B.items[E.ti];
     if (!it) return;

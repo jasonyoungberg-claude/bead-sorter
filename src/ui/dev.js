@@ -3,10 +3,9 @@
 // the performance overlay and the test boards in the library, and the pull request builds list.
 import { $, toast } from './dom.js';
 import { settings } from './settings.js';
-import { metas, addLevel, renderLibrary } from './library.js';
+import { renderLibrary, syncDebugBoards } from './library.js';
 import { buildsAvailable, openBuilds } from './builds.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
-import { TEST_BOARDS } from '../core/test-boards.js';
 import { P } from '../play/state.js';
 import { layout } from '../play/view.js';
 import { updateHud } from '../play/hud.js';
@@ -37,25 +36,6 @@ export function applyDevRules(game) {
 
 /** Whether the library lists the test boards. */
 export const showTestBoards = () => dev.unlocked && dev.testBoards;
-
-let adding = null;
-/** Add the test boards that aren't in the library yet (meta.test holds the board's key). */
-function addTestBoards() {
-  if (adding) return adding;
-  adding = (async () => {
-    const have = new Set(metas.map((m) => m.test).filter(Boolean));
-    const missing = TEST_BOARDS.filter((b) => !have.has(b.key));
-    if (!missing.length) return;
-    toast('Adding test boards…', 10000);
-    for (const b of missing) {
-      await new Promise((r) => setTimeout(r, 0)); // let the page paint between boards; the big ones take a moment
-      await addLevel(b.name, b.make(), { test: b.key });
-    }
-    renderLibrary();
-    toast('Test boards added', 1400);
-  })().catch((e) => toast('Test boards failed: ' + e.message, 4000)).finally(() => { adding = null; });
-  return adding;
-}
 
 function apply() {
   $('devRow').classList.toggle('show', dev.unlocked);
@@ -89,12 +69,12 @@ export function initDev() {
   for (const [id, key] of Object.entries(SWITCHES)) {
     $(id).addEventListener('change', (e) => {
       dev[key] = e.target.checked; save(); apply();
-      if (key === 'testBoards') { renderLibrary(); if (e.target.checked) addTestBoards(); }
+      if (key === 'testBoards') syncDebugBoards(); // the Debug folder, built from core/test-boards.js
     });
   }
   // Hiding turns every switch off too, so a player who found the menu by accident gets the normal game back.
   $('devHide').addEventListener('click', () => {
-    dev = { ...DEFAULTS }; save(); apply(); renderLibrary(); closeDev();
+    dev = { ...DEFAULTS }; save(); apply(); syncDebugBoards(); closeDev();
   });
   apply();
 }
