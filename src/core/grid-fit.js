@@ -2,7 +2,7 @@
 // included) and sample one color per cell. A grid is {px, ox, py, oy}: cell size and line offset per axis, in pixels.
 // Pixels are Uint32 ABGR, as everywhere in core/.
 
-const NOISE = 24; // per-pixel color change (|dr|+|dg|+|db|+|da|) below this is treated as compression noise
+const NOISE = 24; // per-pixel color change (|dr|+|dg|+|db|+|da|) at or below this is never an edge
 
 function diff(a, b) {
   if (a === b) return 0;
@@ -12,66 +12,74 @@ function diff(a, b) {
     Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) + Math.abs(aa - ab);
 }
 
-/** Edge strength at each boundary along one axis: E[x] sums color changes between column x-1 and x (or rows). */
+/**
+ * Edge strength at each boundary along one axis: E[x] sums color changes between column x-1 and x (or rows).
+ * Changes up to the noise level are ignored: 3× the median change (most neighbours sit inside the same cell, so the
+ * median measures compression noise), and at least NOISE.
+ */
 export function edgeProfile(w, h, px, horizontal) {
   const len = horizontal ? w : h, E = new Float64Array(len);
   const other = horizontal ? h : w, step = Math.max(1, Math.floor(other / 1024)); // sample at most ~1024 lines
+  const d = (t, x) => horizontal ? diff(px[t * w + x - 1], px[t * w + x]) : diff(px[(x - 1) * w + t], px[x * w + t]);
+  const hist = new Uint32Array(1021);
+  let n = 0;
+  for (let t = 0; t < other; t += step) for (let x = 1; x < len; x++) { hist[d(t, x)]++; n++; }
+  let med = 0;
+  for (let acc = 0; med < 1020 && (acc += hist[med]) < n / 2;) med++;
+  const noise = Math.max(NOISE, 3 * med);
   for (let t = 0; t < other; t += step) {
-    for (let x = 1; x < len; x++) {
-      const d = horizontal ? diff(px[t * w + x - 1], px[t * w + x]) : diff(px[(x - 1) * w + t], px[x * w + t]);
-      if (d > NOISE) E[x] += d - NOISE;
-    }
+    for (let x = 1; x < len; x++) { const v = d(t, x); if (v > noise) E[x] += v - noise; }
   }
   return E;
 }
 
 /**
- * How well grid lines at o + k·p explain the edges. Edges are folded modulo p into quarter-pixel bins (centered on whole pixels) and a
- * triangular window about 1.25 px wide is slid over them: the best spot is the line phase. Coherence c is the
- * weighted share of edge energy on the lines, rescaled so randomly placed edges score 0 (and edges that drift off
- * the lines, as with a slightly wrong size, lose weight). Score c²·p peaks at the true size: half the size catches
- * the same edges but has twice the lines (score p/2), double the size misses half the edges (score ≤ p/2).
+ * How well grid lines at o + k·p explain the edges. Edges are folded modulo p into quarter-pixel bins (centered on
+ * whole pixels) and a window is slid over them: full weight within ½ px of the line (a nearest-neighbour resize puts
+ * edges up to ½ px off), fading to zero at 1 px. The best spot is the line phase. Coherence c is the weighted share
+ * of edge energy on the lines, rescaled so randomly placed edges score 0; edges that drift off the lines, as with a
+ * slightly wrong size, lose weight. Score c²·p peaks at the true size: half the size catches the same edges but has
+ * twice the lines (score p/2), double the size misses half the edges (score ≤ p/2).
  */
 function evalPitch(xs, vs, T, p, fold) {
-  const B = Math.max(8, Math.ceil(p * 4)), k = Math.max(1, Math.round(0.5 * B / p));
+  const B = Math.max(8, Math.ceil(p * 4)), bin = p / B, k = Math.min(Math.floor(B / 2), Math.floor(1 / bin));
+  const wt = [];
+  let wsum = 0;
+  for (let j = -k; j <= k; j++) { const v = Math.max(0, Math.min(1, (1 - Math.abs(j) * bin) / 0.5)); wt.push(v); wsum += v; }
   fold.fill(0, 0, B);
   for (let i = 0; i < xs.length; i++) fold[Math.round(((xs[i] % p) / p) * B) % B] += vs[i];
-  let wsum = 0;
-  for (let j = -k; j <= k; j++) wsum += 1 - Math.abs(j) / (k + 1);
   let best = -1, bb = 0;
   for (let b = 0; b < B; b++) {
     let s = 0;
-    for (let j = -k; j <= k; j++) s += fold[(b + j + B) % B] * (1 - Math.abs(j) / (k + 1));
+    for (let j = -k; j <= k; j++) s += fold[(b + j + B) % B] * wt[j + k];
     if (s > best) { best = s; bb = b; }
   }
-  // Phase: energy-weighted mean position inside the window
+  // Phase: energy-weighted mean position within ½ px
   let m = 0, e = 0;
-  for (let j = -k; j <= k; j++) { const f = fold[(bb + j + B) % B]; m += f * j; e += f; }
+  for (let j = -k; j <= k; j++) {
+    if (Math.abs(j) * bin > 0.5 + 1e-9) continue;
+    const f = fold[(bb + j + B) % B]; m += f * j; e += f;
+  }
   const o = (((bb + (e > 0 ? m / e : 0)) / B) * p + p) % p;
-  const u = wsum / B, c = u >= 1 ? 0 : (best / T - u) / (1 - u);
+  const u = Math.min(1, wsum / B), c = u >= 1 ? 0 : (best / T - u) / (1 - u);
   return { p, o, c, score: c > 0 ? c * c * p : 0 };
 }
 
 /**
- * Edges as (position, energy) pairs. A smoothly resized edge spreads over 2-3 neighbouring columns, so short runs
- * of nonzero columns become one edge at their weighted center (a sub-pixel position).
+ * Edges as (position, energy) pairs: the local peaks of the profile. A smoothly resized edge spreads over two or
+ * three columns, so each peak takes in its direct neighbours and sits at their weighted center (sub-pixel).
+ * Columns under 10% of a typical strong edge are noise (summed over many rows, noise never quite vanishes).
  */
 function sparse(E) {
-  const xs = [], vs = [];
+  const xs = [], vs = [], len = E.length;
   let T = 0;
-  // Columns with under 10% of a typical strong edge are noise (summed over many rows, noise never quite vanishes).
-  const sorted = Float64Array.from(E).sort(), thr = 0.1 * sorted[Math.floor(sorted.length * 0.95)];
-  const on = (x) => E[x] > thr;
-  for (let x = 1; x < E.length;) {
-    if (!on(x)) { x++; continue; }
-    let e = x;
-    while (e + 1 < E.length && on(e + 1)) e++;
-    if (e - x <= 2) {
-      let v = 0, m = 0;
-      for (let i = x; i <= e; i++) { v += E[i]; m += E[i] * i; }
-      xs.push(m / v); vs.push(v); T += v;
-    } else for (let i = x; i <= e; i++) { xs.push(i); vs.push(E[i]); T += E[i]; }
-    x = e + 1;
+  const sorted = Float64Array.from(E).sort(), thr = 0.1 * sorted[Math.floor(len * 0.95)];
+  const at = (x) => (x > 0 && x < len && E[x] > thr ? E[x] : 0);
+  for (let x = 1; x < len; x++) {
+    const e = at(x);
+    if (!e || e < at(x - 1) || e <= at(x + 1)) continue;
+    const a = at(x - 1), b = at(x + 1), v = a + e + b;
+    xs.push(x + (b - a) / v); vs.push(v); T += v;
   }
   return { xs, vs, T };
 }
@@ -94,10 +102,8 @@ export function fitAxis(E, fixedP = 0) {
   const len = E.length, { xs, vs, T } = sparse(E);
   if (T === 0 || xs.length < 2) return null;
   const fold = new Float64Array(Math.ceil(Math.max(fixedP, len) * 4) + 16);
-  if (fixedP) {
-    const f = evalPitch(xs, vs, T, fixedP, fold);
-    return { ...f, lines: linesHit(xs, vs, f) };
-  }
+  const done = (f) => ({ ...f, lines: linesHit(xs, vs, f) });
+  if (fixedP) return done(refine(xs, vs, evalPitch(xs, vs, T, fixedP, fold), true));
   const maxP = Math.min(len / 3, 160);
   let best = null;
   // Coarse scan: steps small enough that the grid drifts under 1/4 px across the image
@@ -106,18 +112,34 @@ export function fitAxis(E, fixedP = 0) {
     if (!best || f.score > best.score) best = f;
   }
   if (!best || best.c <= 0) return null;
-  const dp = Math.max(0.002, 0.25 * best.p / len);
-  for (let p = best.p - dp; p <= best.p + dp; p += dp / 8) {
-    const f = evalPitch(xs, vs, T, p, fold);
-    if (f.score > best.score) best = f;
-  }
-  // Prefer a whole number when it fits about as well (the usual case: an integer upscale with noise)
+  best = refine(xs, vs, best, false);
+  // Snap to a whole number when that is within rounding (the usual case: an integer upscale with noise)
   const pi = Math.round(best.p);
-  if (pi >= 2 && pi !== best.p && Math.abs(best.p - pi) * len / best.p < 0.75) {
-    const f = evalPitch(xs, vs, T, pi, fold);
-    if (f.c >= best.c * 0.9) best = f;
+  if (pi >= 2 && Math.abs(best.p - pi) * len / best.p < 0.5) best = refine(xs, vs, { ...best, p: pi }, true);
+  return done(best);
+}
+
+/**
+ * Least-squares fit of the lines to the edges near them: x ≈ o + k·p, weighted by edge strength. The scan only
+ * finds p to within the drift its window tolerates; this pins it down (and the offset) to a fraction of a pixel.
+ */
+function refine(xs, vs, f, fixed) {
+  let { p, o } = f;
+  for (let it = 0; it < 3; it++) {
+    let sw = 0, sk = 0, skk = 0, sx = 0, skx = 0, kmin = Infinity, kmax = -Infinity;
+    for (let i = 0; i < xs.length; i++) {
+      const k = Math.round((xs[i] - o) / p);
+      if (Math.abs(xs[i] - o - k * p) > 0.75) continue;
+      const w = vs[i];
+      sw += w; sk += w * k; skk += w * k * k; sx += w * xs[i]; skx += w * k * xs[i];
+      kmin = Math.min(kmin, k); kmax = Math.max(kmax, k);
+    }
+    if (!sw) break;
+    const den = sw * skk - sk * sk;
+    if (!fixed && kmax - kmin >= 2 && den > 0) p = (sw * skx - sk * sx) / den;
+    o = (sx - p * sk) / sw;
   }
-  return { ...best, lines: linesHit(xs, vs, best) };
+  return { ...f, p, o: ((o % p) + p) % p };
 }
 
 const round2 = (v) => Math.round(v * 100) / 100;

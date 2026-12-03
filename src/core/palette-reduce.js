@@ -53,20 +53,22 @@ export function countColors(cells) {
 }
 
 /**
- * Cluster colors. Two passes over the same agglomerative merge loop:
+ * Cluster colors. Three passes over the same agglomerative merge loop:
  *  1. "merge": while the two closest groups are nearer than `merge` (same units as colorDistance), merge them.
- *  2. "max": while there are more than `max` groups, merge the pair with the lowest Ward cost
+ *  2. "rare": groups covering less than `rare` percent of all cells join their nearest group (compression specks
+ *     and blended edge pixels are rare; real details are usually rare *and* clearly different, so set it low).
+ *  3. "max": while there are more than `max` groups, merge the pair with the lowest Ward cost
  *     (n1·n2/(n1+n2)·d², the increase in total squared error), so rare colors fold into close common ones first
  *     and big distinct areas keep their own color.
  * Each group is shown as its most common member (`pick: 'common'`, keeps the artist's exact colors) or as the
  * count-weighted OKLab average (`pick: 'mean'`).
  * Returns a Map from every input color to its output color.
  */
-export function reduceColors(counts, { merge = 0, max = 0, pick = 'common' } = {}) {
+export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'common' } = {}) {
   const out = new Map();
   let colors = [...counts.keys()];
   if (!colors.length) return out;
-  if ((merge <= 0 && (!max || colors.length <= max))) { for (const c of colors) out.set(c, c); return out; }
+  if (merge <= 0 && rare <= 0 && (!max || colors.length <= max)) { for (const c of colors) out.set(c, c); return out; }
 
   // Pre-bucket by dropping low bits until few enough groups remain (only matters for photo-like inputs).
   let groupOf = null, bits = 8;
@@ -111,11 +113,14 @@ export function reduceColors(counts, { merge = 0, max = 0, pick = 'common' } = {
     for (let j = 0; j < n0; j++) if (j !== i && alive[j]) { const d = cost(i, j); if (d < bd) { bd = d; bj = j; } }
     nn[i] = bj; nd[i] = bd;
   };
-  const doMerge = (i, j) => {
+  const combine = (i, j) => { // j joins i
     const t = n[i] + n[j];
     L[i] = (L[i] * n[i] + L[j] * n[j]) / t; A[i] = (A[i] * n[i] + A[j] * n[j]) / t; B[i] = (B[i] * n[i] + B[j] * n[j]) / t;
     n[i] = t; alive[j] = 0; parent[j] = i; live--;
     if (bestN[j] > bestN[i]) { bestN[i] = bestN[j]; best[i] = best[j]; }
+  };
+  const doMerge = (i, j) => {
+    combine(i, j);
     findNN(i);
     for (let k = 0; k < n0; k++) {
       if (!alive[k] || k === i) continue;
@@ -133,6 +138,19 @@ export function reduceColors(counts, { merge = 0, max = 0, pick = 'common' } = {
     }
   };
   if (merge > 0) { const t = (merge / 100) ** 2; run((i, j) => d2(i, j) >= t); }
+  if (rare > 0) {
+    let total = 0;
+    for (let g = 0; g < n0; g++) if (alive[g]) total += n[g];
+    const minN = total * rare / 100;
+    for (;;) {
+      let si = -1;
+      for (let i = 0; i < n0; i++) if (alive[i] && (si < 0 || n[i] < n[si])) si = i;
+      if (live <= 1 || n[si] >= minN) break;
+      let bj = -1, bd = Infinity;
+      for (let j = 0; j < n0; j++) if (j !== si && alive[j]) { const d = d2(si, j); if (d < bd) { bd = d; bj = j; } }
+      combine(bj, si);
+    }
+  }
   if (max > 0 && live > max) { ward = true; run(() => live <= max); }
 
   for (const c of colors) {

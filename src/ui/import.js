@@ -1,13 +1,16 @@
 // Import flow: file picker, Paste button, Ctrl+V, and drag & drop all funnel into importFiles().
+// One picture opens the import editor (ui/import-editor.js); several are added with automatic settings.
 import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
 import { imageToLevel } from '../core/import-pipeline.js';
 import { addLevel, renderLibrary } from './library.js';
 import { P } from '../play/state.js';
 import { goMenu } from '../play/session.js';
+import { openImporter } from './import-editor.js';
 
 let importing = false;
-export async function importFiles(files) {
+/** Import images or zips. A single picture opens the editor unless `review` is false. */
+export async function importFiles(files, { review = true } = {}) {
   if (!files || !files.length) return;
   if (importing) { toast('Still importing…'); return; }
   importing = true;
@@ -15,6 +18,14 @@ export async function importFiles(files) {
     toast('Reading images…', 60000);
     const items = await expandFiles(files);
     if (!items.length) { toast('No images found'); return; }
+    if (review && items.length === 1 && !items[0].error) {
+      try {
+        const { w, h, data } = await decodeBlob(items[0].blob);
+        toast('Adjust the import, then tap Add', 2500);
+        openImporter({ name: items[0].name, w, h, data });
+      } catch (e) { toast(`${items[0].name}: ${e.message || e}`, 4500); }
+      return;
+    }
     let added = 0, last = null;
     const errors = [];
     for (const it of items) {

@@ -68,3 +68,12 @@ describe('recolor', () => {
     expect(countColors(out).size).toBe(1);
   });
 });
+
+describe('reduceColors rare cleanup', () => {
+  it('folds colors used by few cells into their nearest color', () => {
+    const red = rgb(220, 40, 40), blue = rgb(40, 60, 220), speck = rgb(200, 60, 70), dot = rgb(250, 250, 250);
+    const m = reduceColors(counts([[red, 500], [blue, 480], [speck, 3], [dot, 30]]), { rare: 1 });
+    expect(m.get(speck)).toBe(red);
+    expect(m.get(dot)).toBe(dot); // 3% of cells: kept
+  });
+});
