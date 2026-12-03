@@ -105,6 +105,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* Graphics settings (ui/graphics.js) */
 .gfx-row span small, .gfx-adv .row span small { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bead-row span small { display: block; margin-top: 2px; }
+.bead-row select:disabled { opacity: 0.5; }
 .seg { display: flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; flex-shrink: 0; }
 .seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600;
   padding: 6px 10px; border-radius: 8px; cursor: pointer; }
@@ -250,4 +252,4 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   Menlo, Consolas, monospace; word-break: break-all; }
 #confirm { z-index: 25; }
 #buildsRow[hidden], #devHide[hidden] { display: none; }
-.saves-stack .btn { flex: none; }
+.saves-stack .btn { flex: none; min-height: 40px; }
