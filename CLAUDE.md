@@ -68,6 +68,7 @@ tests/
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
   app/src/main/java/com/beadsorter/app/AppUpdaterPlugin.java   Native half of the self-updater.
+  app/src/debug/res/   Test app overrides: "(test)" name and purple launcher icon (regenerate if the icon changes).
 scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
   pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK.
@@ -115,7 +116,8 @@ previews add a `-pr-<n>` suffix to the database and settings names so they never
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
   signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`; installed apps
   offer the update on launch and resume. PR builds are debug APKs with the app ID `com.beadsorter.app.test`,
-  so they install next to the real game. Never change `applicationId`, the signing setup or the update URL without
+  so they install next to the real game, with a purple icon from `android/app/src/debug/res/`. They are published
+  to `/pr/<n>/apk/` and linked in a comment on the PR. Never change `applicationId`, the signing setup or the update URL without
   the owner's go-ahead, and say in the PR when a change needs testing on a real device.
 
 ## Repository and accounts

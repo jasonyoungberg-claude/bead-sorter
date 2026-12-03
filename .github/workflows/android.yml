@@ -1,6 +1,7 @@
 # Builds the Android APK. With the signing secrets set, it builds a release APK signed with the permanent key;
 # on main that APK is also published to GitHub Pages (apk/), where the installed app finds it and offers to update.
-# Without the secrets (always the case on PRs) it builds a debug APK (artifact only; it can't update an installed copy).
+# Without the secrets (always the case on PRs) it builds a debug APK (it can't update an installed copy); on PRs that
+# test APK is published at pr/<n>/apk/ on GitHub Pages and linked from a comment on the PR.
 name: Android APK
 on:
   push:
@@ -16,6 +17,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pull-requests: write # the test APK comment on PRs
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -84,3 +86,35 @@ jobs:
             apk: "bead-sorter.apk", published: new Date().toISOString() }, null, 2))'
           scripts/deploy-pages.sh "$RUNNER_TEMP/apk" apk
           echo "APK: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/apk/bead-sorter.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish test APK
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/test-apk"
+          cp "$RUNNER_TEMP/apk/bead-sorter.apk" "$RUNNER_TEMP/test-apk/bead-sorter-test.apk"
+          node -e 'const e = process.env; require("fs").writeFileSync(e.RUNNER_TEMP + "/test-apk/version.json", JSON.stringify({
+            version: e.BUILD_VERSION, build: Number(e.BUILD_NUMBER), commit: e.PR_SHA.slice(0, 7),
+            apk: "bead-sorter-test.apk", published: new Date().toISOString() }, null, 2))'
+          scripts/deploy-pages.sh "$RUNNER_TEMP/test-apk" "pr/$PR_NUMBER/apk"
+          echo "Test APK: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/$PR_NUMBER/apk/bead-sorter-test.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Link the test APK on the PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // One comment per PR, edited on every rebuild so the link stays in one place.
+            const n = context.payload.pull_request.number;
+            const site = `https://${context.repo.owner}.github.io/${context.repo.repo}`;
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const marker = '<!-- test-apk -->';
+            const body = `${marker}\n**📱 Test APK:** ${site}/pr/${n}/apk/bead-sorter-test.apk\n\n` +
+              `Build ${process.env.BUILD_NUMBER} from ${sha}. Installs as "Bead Sorter (test)" with a purple icon, next ` +
+              `to the real game. Each build is signed with a new debug key, so uninstall an older test app first. ` +
+              `Updated whenever a push rebuilds the APK; removed when the PR closes.`;
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: n });
+            const old = comments.find((c) => c.user.type === 'Bot' && c.body.startsWith(marker));
+            if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: n, body });
