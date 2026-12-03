@@ -1,0 +1,87 @@
+// Opening and leaving a level, and saving game state ('S_<id>' in storage).
+import { $, toast, showScreen } from '../ui/dom.js';
+import { settings } from '../ui/settings.js';
+import { saveMetas, renderLibrary } from '../ui/library.js';
+import { store } from '../platform/storage.js';
+import { unlockAudio } from '../platform/audio.js';
+import { pack, unpack } from '../core/pack.js';
+import { scramble } from '../core/level.js';
+import { Game, decodeHistory } from '../core/game.js';
+import { P, ensureRenderer } from './state.js';
+import { layout, fitView } from './view.js';
+import { refreshTray } from './tray.js';
+import { updateHud } from './hud.js';
+import { kick } from './loop.js';
+
+export async function openLevel(meta) {
+  unlockAudio();
+  try {
+    const lb = await store.getBytes('L_' + meta.id);
+    if (!lb) throw new Error('Level data missing');
+    const L = unpack(lb);
+    const level = { w: L.json.w, h: L.json.h, palette: L.arrays.palette, target: L.arrays.target };
+    let st;
+    const sb = await store.getBytes('S_' + meta.id);
+    if (sb) {
+      const S = unpack(sb);
+      st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
+    } else {
+      const seed = (Math.random() * 2 ** 31) | 0;
+      st = { ...scramble(level, seed, settings.layout), seed, moves: 0 };
+    }
+    const renderer = ensureRenderer();
+    renderer.setLevel(level, st.beads);
+    const game = new Game(level, st);
+    Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
+      pending: new Uint32Array(game.n + 1), findCursor: 0, winShown: game.won, vel: null, viewAnim: null });
+    const n = game.n;
+    P.palF = new Float32Array(n * 3 + 3);
+    for (let i = 0; i < n * 3; i++) P.palF[i + 3] = level.palette[i] / 255;
+    $('levelName').textContent = meta.name;
+    $('winPanel').classList.remove('show');
+    showScreen('play');
+    refreshTray();
+    layout();
+    fitView(false);
+    updateHud();
+    kick();
+  } catch (e) {
+    console.error(e);
+    toast(e.message || String(e), 4000);
+  }
+}
+
+export function goMenu() {
+  if (P.game) { saveNow(); }
+  P.game = null;
+  cancelAnimationFrame(P.raf); P.raf = 0;
+  showScreen('menu');
+  renderLibrary();
+}
+
+let saveTimer = 0;
+export function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 700); }
+export function saveNow() {
+  clearTimeout(saveTimer);
+  const g = P.game;
+  if (!g) return;
+  const h = g.serializeHistory();
+  const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed },
+    { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
+  const m = P.meta;
+  m.progress = g.correctTotal / g.N; m.done = g.won; m.played = Date.now();
+  store.putBytes('S_' + m.id, bytes).then(saveMetas).catch((e) => toast('Save failed: ' + e.message));
+}
+
+export function initSession() {
+  $('backBtn').addEventListener('click', goMenu);
+  $('winBack').addEventListener('click', goMenu);
+  $('winView').addEventListener('click', () => { $('winPanel').classList.remove('show'); fitView(true); });
+  $('winRestart').addEventListener('click', async () => {
+    const m = P.meta;
+    await store.del('S_' + m.id); m.progress = 0; m.done = false; await saveMetas();
+    P.game = null; openLevel(m);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+  window.addEventListener('pagehide', saveNow);
+}

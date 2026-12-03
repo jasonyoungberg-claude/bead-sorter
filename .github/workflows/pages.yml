@@ -1,0 +1,77 @@
+# Publishes the web game to GitHub Pages (gh-pages branch):
+#   main          → https://<owner>.github.io/<repo>/
+#   open PR #n    → https://<owner>.github.io/<repo>/pr/<n>/   (list of previews at /pr/; removed when the PR closes)
+name: Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+jobs:
+  publish:
+    # Previews only for branches in this repo (fork PRs get no write token).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Build the PR head itself (not the merge commit); a closed PR only needs the scripts from main.
+          ref: ${{ github.event.action == 'closed' && github.event.repository.default_branch || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        if: github.event.action != 'closed'
+        with:
+          node-version: 24
+          cache: npm
+      - if: github.event.action != 'closed'
+        run: npm ci
+      - name: Build
+        if: github.event.action != 'closed'
+        env:
+          BUILD_CHANNEL: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+        run: npm run build
+      - name: Publish main
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/deploy-pages.sh dist .
+      - name: Publish PR preview
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node -e 'const e = process.env; require("fs").writeFileSync("dist/preview.json", JSON.stringify({
+            number: Number(e.PR_NUMBER), title: e.PR_TITLE, branch: e.PR_BRANCH, sha: e.PR_SHA,
+            updated: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" }))'
+          scripts/deploy-pages.sh dist "pr/$PR_NUMBER"
+          echo "Preview: $SITE_URL/pr/$PR_NUMBER/" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove PR preview
+        if: github.event.action == 'closed'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -x scripts/deploy-pages.sh ]; then scripts/deploy-pages.sh --remove "pr/$PR_NUMBER"; fi
+      - name: Link the preview on the PR
+        if: github.event_name == 'pull_request' && github.event.action == 'opened'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const n = context.payload.pull_request.number;
+            const url = `${process.env.SITE_URL}/pr/${n}/`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: n,
+              body: `Preview: ${url}\n\nUpdated on every push; removed when the PR closes. All previews: ${process.env.SITE_URL}/pr/` });

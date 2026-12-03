@@ -1,0 +1,135 @@
+# Bead Sorter: guide for agents
+
+A relaxing mobile game: imported pixel art becomes a board of bead holes, beads start in the wrong holes, and the
+player sorts them back by color. Plain HTML/CSS/JS built with Vite (no framework, no TypeScript), a WebGL2 renderer,
+and a Capacitor 9 Android shell. Game rules are in [README.md](README.md#rules).
+
+Several agents work on this repo in parallel. The layout below exists so that most changes touch one small module;
+please keep it that way.
+
+## Commands
+
+```
+npm ci                # install (Node 24+ for Capacitor 9; tests and build also run on Node 22)
+npm run dev           # dev server at http://localhost:5173
+npm test              # unit tests (Vitest, Node, < 1 s): run after every change to src/core/
+npm run test:e2e      # build + Playwright smoke tests in Chromium: run after any UI/play/ change
+npm run check         # both
+npm run build         # static site in dist/
+npm run android       # build + copy into android/ (then: cd android && ./gradlew assembleDebug)
+```
+
+CI (`.github/workflows/ci.yml`) runs unit tests, the build and the smoke tests on every PR. Keep it green.
+See "Releases and previews" below for the Pages and APK workflows.
+
+In Claude Code cloud sessions Chromium and Playwright are preinstalled: run `npx playwright test` directly and do
+**not** run `npx playwright install`.
+
+## Module map
+
+```
+src/
+  main.js              Entry point: calls each module's init*(), then boots. Wiring only, no logic.
+  style.css            All styles.
+  core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
+    game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
+    level.js           Seeded RNG, scramble (starting layout), tray size plan.
+    pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
+    pack.js            Binary save container (JSON header + typed arrays).
+    samples.js         Built-in starter pictures.
+  platform/            Browser/device services. No game rules.
+    storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
+    image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
+    audio.js           Synthesized Web Audio effects (sfx.*).
+    haptics.js         Capacitor haptics / navigator.vibrate (haptic.*).
+    build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
+    updater.js         Android self-update: check apk/version.json on Pages, download, open the installer.
+  render/
+    renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
+  ui/                  Menu screen and app-wide UI.
+    dom.js             $(id), toast(), showScreen().
+    settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
+    library.js         Level list (metas), addLevel, loadLibrary, menu cards.
+    import.js          importFiles() and the file picker, paste and drag-and-drop entry points.
+    update.js          "Update available" bar on the menu (Android only).
+  play/                Play screen.
+    state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
+    session.js         openLevel, goMenu, saveNow/scheduleSave, win-panel buttons.
+    view.js            Layout of board and tray, view transform (fit, clamp, zoom, center).
+    tray.js            Tray slot model and slot ↔ screen math.
+    selection.js       setSel / selHas (selection highlight).
+    moves.js           Presenting moves: flight animation, afterMove, undo/redo.
+    effects.js         Color-complete ripple, sparkles, win celebration.
+    hud.js             Top bar and tray label.
+    input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
+    loop.js            requestAnimationFrame loop (kick, setArrival).
+tests/
+  unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
+  e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
+android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
+  app/src/main/java/com/beadsorter/app/AppUpdaterPlugin.java   Native half of the self-updater.
+scripts/
+  deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
+  pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK.
+```
+
+### Dependency rules
+
+- `core/` imports only from `core/`. Anything that needs the DOM, storage, sound or time-of-day goes elsewhere.
+- `platform/` and `render/` never import from `ui/` or `play/`.
+- `ui/` and `play/` may import each other (ES module cycles are fine) but must not run imported code at module
+  load time. Register listeners inside an exported `init*()` function and call it from `main.js`.
+- Only `main.js` and `play/state.js` have top-level side effects.
+- Game rules belong in `core/game.js`, not in `play/`. `play/` presents results returned by `Game`.
+
+## Conventions
+
+- ES modules, vanilla JS, no new frameworks or build steps without asking. Keep dependencies minimal.
+- Match the existing compact style: 2-space indent, single quotes, semicolons, lines up to ~120 columns.
+- Start every file with a one-line comment saying what it owns.
+- Board cells are indexed `i = y * w + x`. Colors are 1-based palette indices; `0` means empty hole (in `beads`)
+  or no hole/gap (in `target`). Palettes are `Uint8Array` RGB triples; pixels from images are `Uint32` ABGR.
+- Large boards are real (2048×2048 = 4.2M beads): use typed arrays, avoid per-cell objects and closures in hot loops,
+  and keep work proportional to what changed.
+- `window.__bs` is a debug handle that the e2e tests depend on. Keep `P`, `store`, `importFiles`, `openLevel`
+  and `metas` on it.
+
+### Save compatibility
+
+The game is in early development, so changes that break existing saves are allowed when there is a good reason
+(a needed feature, a much simpler format). Explain the reason in the PR description under a **Breaking: saves**
+heading. Two rules always hold: an old or unreadable save must never crash the app or hide the library (migrate it,
+or drop it and start a fresh board), and additive changes should give new fields a default for old saves (see how
+`Game` handles a missing `undo`/`moves`). The owner will tighten this before a public release.
+
+Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
+previews add a `-pr-<n>` suffix to the database and settings names so they never touch the main site's saves.
+
+## Releases and previews
+
+- **Version:** `version` in `package.json` is the player-facing version (shown in Settings and used as the Android
+  versionName). The build number is the commit count and increases on its own; the Android versionCode uses it.
+- **GitHub Pages** (`pages.yml`): `main` is published at https://jasonyoungberg-claude.github.io/bead-sorter/ and
+  each open PR from this repo at `/pr/<n>/` (index at `/pr/`), removed when the PR closes.
+- **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
+  Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
+  signed with the release key (repository secrets) and published to `/apk/` with `version.json`; installed apps
+  offer the update on launch and resume. Never change `applicationId`, the signing setup or the update URL without
+  the owner's go-ahead, and say in the PR when a change needs testing on a real device.
+
+## Repository and accounts
+
+`jasonyoungberg-claude` is the GitHub account agents work through; the project owner reviews and merges from a
+separate account. Don't merge a PR unless the owner asks.
+
+## Working in parallel
+
+- Branch from `main`, keep each PR to one concern, and prefer touching one module area. Rebase or merge `main`
+  before opening the PR.
+- Shared hotspots: `play/state.js` (P), `index.html`, `style.css`, `main.js`. Keep edits there additive (append new
+  fields, elements or rules near related ones) and don't reorder or reformat existing lines.
+- When a feature needs a new concern, add a new module rather than growing an existing one, and add it to the
+  module map above in the same PR.
+- New rules or import logic come with unit tests in `tests/unit/`. New UI flows should extend
+  `tests/e2e/smoke.spec.js` when they can break silently.
+- Refactors must not change behavior: run `npm run check` before and after.

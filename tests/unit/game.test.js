@@ -1,0 +1,151 @@
+import { describe, it, expect } from 'vitest';
+import { Game, decodeHistory } from '../../src/core/game.js';
+import { makeLevel, makeState } from './helpers.js';
+
+// 4x1 board: holes want [1,1,2,2]; beads start swapped as [2,2,1,1].
+function swapped(opts) {
+  const level = makeLevel(4, 1, [1, 1, 2, 2]);
+  return new Game(level, makeState([2, 2, 1, 1], 2, opts));
+}
+
+describe('Game setup', () => {
+  it('counts beads, correct beads and colors', () => {
+    const level = makeLevel(3, 2, [1, 1, 2, 2, 0, 1]);
+    const g = new Game(level, makeState([1, 2, 1, 2, 0, 1], 2));
+    expect(g.N).toBe(5);
+    expect(g.correctTotal).toBe(3);
+    expect(g.colorCount).toBe(2);
+    expect(g.doneColors).toBe(0);
+    expect(g.won).toBe(false);
+  });
+
+  it('treats a bead in its own color as locked', () => {
+    const g = new Game(makeLevel(2, 1, [1, 2]), makeState([1, 1], 2));
+    expect(g.isLocked(0)).toBe(true);
+    expect(g.isLocked(1)).toBe(false);
+    expect(g.selectBoard(0, false)).toBeNull();
+  });
+});
+
+describe('selection', () => {
+  it('selects the touching same-color beads that are not locked', () => {
+    // 3x2: color-2 beads at 0,1,3 are connected; 5 is separate.
+    const level = makeLevel(3, 2, [1, 1, 1, 1, 1, 2]);
+    const g = new Game(level, makeState([2, 2, 1, 2, 1, 2], 2));
+    const sel = g.selectBoard(0, false);
+    expect(sel.color).toBe(2);
+    expect([...sel.cells].sort()).toEqual([0, 1, 3]);
+    expect(g.selCount(sel)).toBe(3);
+  });
+
+  it('long-press selects a single bead', () => {
+    const g = swapped();
+    const sel = g.selectBoard(0, true);
+    expect([...sel.cells]).toEqual([0]);
+    expect(sel.single).toBe(true);
+  });
+
+  it('cannot select an empty hole or an empty tray color', () => {
+    const g = new Game(makeLevel(2, 1, [1, 2]), makeState([0, 1], 2));
+    expect(g.selectBoard(0, false)).toBeNull();
+    expect(g.selectTray(1, false)).toBeNull();
+  });
+});
+
+describe('moves', () => {
+  it('moves a selection to the tray up to its free space', () => {
+    const g = swapped({ capacity: 1, step: 1, maxCap: 4 });
+    const sel = g.selectBoard(0, false);
+    const res = g.moveToTray(sel, false);
+    expect(res.rec.k).toBe(1);
+    expect(g.trayCount).toBe(1);
+    expect(g.tray[2]).toBe(1);
+    expect(g.moveToTray(g.selectBoard(1, false), false)).toEqual({ full: true });
+  });
+
+  it('only drops into empty holes of the selected color, filling touching holes', () => {
+    const g = swapped();
+    g.moveToTray(g.selectBoard(0, false), false); // holes 0,1 now empty
+    const sel = g.selectBoard(2, false); // color 1 beads at 2,3
+    expect(g.moveToBoard(sel, 3, false)).toBeNull(); // occupied
+    const res = g.moveToBoard(sel, 0, false);
+    expect(res.rec.k).toBe(2);
+    expect([...g.beads]).toEqual([1, 1, 0, 0]);
+    expect(g.isLocked(0) && g.isLocked(1)).toBe(true);
+  });
+
+  it('completing a color unlocks tray slots, and finishing everything wins', () => {
+    const g = swapped({ capacity: 2, step: 1, maxCap: 4 });
+    g.moveToTray(g.selectBoard(0, false), false);
+    const res = g.moveToBoard(g.selectBoard(2, false), 0, false);
+    expect(res.completed).toBe(true);
+    expect(res.unlocked).toBe(1);
+    expect(g.capacity).toBe(3);
+    expect(g.doneColors).toBe(1);
+    const fin = g.moveToBoard(g.selectTray(2, false), 2, false);
+    expect(fin.completed).toBe(true);
+    expect(g.won).toBe(true);
+    expect(g.moves).toBe(3);
+  });
+
+  it('never unlocks past maxCap', () => {
+    const g = swapped({ capacity: 2, step: 5, maxCap: 3 });
+    g.moveToTray(g.selectBoard(0, false), false);
+    const res = g.moveToBoard(g.selectBoard(2, false), 0, false);
+    expect(res.unlocked).toBe(1);
+    expect(g.capacity).toBe(3);
+  });
+});
+
+describe('undo / redo', () => {
+  it('restores beads, tray and capacity exactly, and redo re-applies', () => {
+    const g = swapped({ capacity: 2, step: 1, maxCap: 4 });
+    const start = [...g.beads];
+    g.moveToTray(g.selectBoard(0, false), false);
+    g.moveToBoard(g.selectBoard(2, false), 0, false);
+    const mid = { beads: [...g.beads], tray: [...g.tray], capacity: g.capacity };
+
+    g.undo();
+    expect(g.capacity).toBe(2);
+    expect(g.doneColors).toBe(0);
+    g.undo();
+    expect([...g.beads]).toEqual(start);
+    expect(g.trayCount).toBe(0);
+    expect(g.undo()).toBeNull();
+
+    g.redo(); g.redo();
+    expect({ beads: [...g.beads], tray: [...g.tray], capacity: g.capacity }).toEqual(mid);
+    expect(g.redo()).toBeNull();
+  });
+
+  it('a new move clears the redo stack', () => {
+    const g = swapped();
+    g.moveToTray(g.selectBoard(0, true), true);
+    g.undo();
+    expect(g.redoStack.length).toBe(1);
+    g.moveToTray(g.selectBoard(1, true), true);
+    expect(g.redoStack.length).toBe(0);
+  });
+
+  it('history survives serialize → decode', () => {
+    const g = swapped({ capacity: 2, step: 1, maxCap: 4 });
+    g.moveToTray(g.selectBoard(0, false), false);
+    g.moveToBoard(g.selectBoard(2, false), 0, false);
+    g.undo();
+    const h = g.serializeHistory();
+    const norm = (stack) => stack.map((r) => ({ ...r, from: r.from && [...r.from], to: r.to && [...r.to] }));
+    expect(norm(decodeHistory(h.undo))).toEqual(norm(g.undoStack));
+    expect(norm(decodeHistory(h.redo))).toEqual(norm(g.redoStack));
+    expect(decodeHistory(null)).toEqual([]);
+  });
+});
+
+describe('findEmpty', () => {
+  it('finds the next empty hole of a color, wrapping around', () => {
+    const g = new Game(makeLevel(4, 1, [1, 2, 1, 1]), makeState([0, 1, 2, 0], 2));
+    expect(g.findEmpty(1, 0)).toBe(0);
+    expect(g.findEmpty(1, 1)).toBe(3);
+    expect(g.findEmpty(1, 4)).toBe(0);
+    expect(g.findEmpty(2, 0)).toBe(-1);
+  });
+});

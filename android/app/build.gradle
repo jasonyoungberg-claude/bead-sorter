@@ -13,8 +13,10 @@ android {
     defaultConfig {
         applicationId "com.beadsorter.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // versionName comes from package.json; versionCode is BUILD_NUMBER (git commit count, set by CI).
+        // Self-update compares versionCode, so local builds without BUILD_NUMBER are always "older".
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName(new groovy.json.JsonSlurper().parse(file('../../package.json')).version)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +24,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing key from the environment (CI decodes the ANDROID_KEYSTORE_BASE64 secret). Every APK that should
+    // update an installed copy must be signed with this same key. See README "Android releases".
+    def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePath) signingConfig signingConfigs.release
         }
     }
 }

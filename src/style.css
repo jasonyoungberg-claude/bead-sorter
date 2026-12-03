@@ -101,3 +101,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding: 9px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .25s, transform .25s;
   pointer-events: none; z-index: 30; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px #0006; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Update bar (Android self-update, ui/update.js) */
+.update-bar { display: none; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); }
+.update-bar.show { display: flex; }
+.update-bar span { flex: 1; font-size: 14px; }
+.small.version { margin-top: 14px; font-variant-numeric: tabular-nums; }
