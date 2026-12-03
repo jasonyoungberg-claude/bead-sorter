@@ -113,7 +113,7 @@ previews add a `-pr-<n>` suffix to the database and settings names so they never
   each open PR from this repo at `/pr/<n>/` (index at `/pr/`), removed when the PR closes.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
-  signed with the release key (repository secrets) and published to `/apk/` with `version.json`; installed apps
+  signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`; installed apps
   offer the update on launch and resume. Never change `applicationId`, the signing setup or the update URL without
   the owner's go-ahead, and say in the PR when a change needs testing on a real device.
 

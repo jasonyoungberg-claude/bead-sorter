@@ -1,6 +1,6 @@
 # Builds the Android APK. With the signing secrets set, it builds a release APK signed with the permanent key;
 # on main that APK is also published to GitHub Pages (apk/), where the installed app finds it and offers to update.
-# Without the secrets it builds a debug APK (artifact only; it can't update an installed copy).
+# Without the secrets (always the case on PRs) it builds a debug APK (artifact only; it can't update an installed copy).
 name: Android APK
 on:
   push:
@@ -22,6 +22,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Signing secrets live in the "release" environment, which only main may use; PR builds get no environment,
+    # so they never see the key and build a debug APK instead.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
