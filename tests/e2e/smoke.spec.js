@@ -224,7 +224,7 @@ test('import a pasted upscaled image', async ({ page }) => {
   await expect(page.locator('#impStats')).toHaveText(/^4×4 · 16 beads · 2 colors/);
   await expect(page.locator('.imp-simple .imp-grid-info')).toHaveText(/clean 3× upscale/);
   await expect(page.locator('#impGridSeg button.on')).toHaveText('Auto');
-  await expect(page.locator('#impSkip')).toBeHidden(); // single picture: no queue controls
+  await expect(page.locator('#impQueue')).toBeHidden(); // single picture: no bulk controls
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
   const name = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
@@ -306,33 +306,56 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   expect(meta).toBe('Smiley 8x7 2');
 });
 
-test('import editor: bulk import steps through pictures, then adds the rest', async ({ page }) => {
+test('import editor: bulk import shows every picture with shared settings', async ({ page }) => {
   await page.evaluate(async () => {
+    // Three pictures on a white background and one without a plain background (warned about once removal is on)
     const files = [];
-    for (const [i, color] of ['#3366ff', '#ff3366', '#33cc66', '#ffcc00'].entries()) {
+    for (const [i, color] of ['#3366ff', '#ff3366', '#33cc66', 'busy'].entries()) {
       const cv = document.createElement('canvas');
       cv.width = 8; cv.height = 8;
       const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 8, 8); ctx.fillStyle = color; ctx.fillRect(2, 2, 4, 3); ctx.fillStyle = '#222'; ctx.fillRect(3, 3, 1, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 8, 8);
+      if (color === 'busy') {
+        for (let k = 0; k < 64; k++) { ctx.fillStyle = ['#e33', '#3e3', '#33e', '#ee3'][(k * 7) % 4]; ctx.fillRect(k % 8, k >> 3, 1, 1); }
+      } else { ctx.fillStyle = color; ctx.fillRect(2, 2, 4, 3); ctx.fillStyle = '#222'; ctx.fillRect(3, 3, 1, 1); }
       files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `pic${i + 1}.png`, { type: 'image/png' }));
     }
     await window.__bs.importFiles(files);
   });
-  await expect(page.locator('#importer')).toHaveClass(/active/);
-  await expect(page.locator('#impQueueText')).toHaveText('Picture 1 of 4');
-  await expect(page.locator('#impStats')).toHaveText(/^4×3 /); // transparent margins are cropped
-  await page.click('#impView button[data-v=beads]');
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('.imp-tile')).toHaveCount(4);
+  await expect(page.locator('#impTitle')).toHaveText('4 pictures');
+  await expect(page.locator('#impAdd')).toHaveText('Add 4');
+  await expect(page.locator('.imp-tile').first().locator('.t-meta')).toHaveText('8×8 · 3 colors');
+
+  // Shared: removing the background applies to all; the busy one gets a warning.
+  await page.locator('#impBgOn').check();
+  await expect(page.locator('.imp-tile').first().locator('.t-meta')).toHaveText('4×3 · 2 colors');
+  await expect(page.locator('.imp-tile.warn')).toHaveCount(1);
+  await expect(page.locator('.imp-tile').nth(3).locator('.t-note')).toHaveText('No plain background found');
+  await expect(page.locator('#impQueueText')).toHaveText(/1 picture looks different/);
+
+  // Tune the second picture on its own.
+  await page.locator('.imp-tile').nth(1).click();
+  await expect(page.locator('#importer')).toHaveClass(/tune/);
+  await expect(page.locator('#impAdd')).toHaveText('Done');
+  await expect(page.locator('#impStats')).toHaveText(/^4×3 · /);
+  await page.locator('.imp-simple .imp-merge').fill('5');
+  await expect(page.locator('.imp-simple .imp-palette .chip')).toHaveCount(2);
+  await page.fill('#impName', 'Second');
   await page.click('#impAdd');
-  await expect(page.locator('#impQueueText')).toHaveText('Picture 2 of 4 · 1 added');
-  await expect(page.locator('#impName')).toHaveValue('pic2');
-  await page.click('#impSkip');
-  await expect(page.locator('#impName')).toHaveValue('pic3');
-  await expect(page.locator('#impAddRest')).toHaveText('Add all 2');
-  await page.click('#impAddRest');
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('.imp-tile').nth(1).locator('.t-note')).toHaveText('Tuned on its own');
+  await expect(page.locator('.imp-tile').nth(1).locator('.t-name')).toHaveText('Second');
+
+  // Leave the busy one out and add the rest.
+  await page.locator('.imp-tile').nth(3).locator('input').uncheck();
+  await expect(page.locator('#impAdd')).toHaveText('Add 3');
+  await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 3);
-  const names = await page.evaluate(() => window.__bs.metas.slice(0, 3).map((m) => `${m.name} ${m.w}x${m.h}`));
-  expect(names).toEqual(['pic4 4x3', 'pic3 4x3', 'pic1 4x3']);
+  const names = await page.evaluate(() => window.__bs.metas.slice(0, 3).map((m) => `${m.name} ${m.w}x${m.h} ${m.colors}`));
+  expect(names).toEqual(['pic3 4x3 2', 'Second 4x3 2', 'pic1 4x3 2']);
 });
 
 test('import editor: cancel adds nothing', async ({ page }) => {

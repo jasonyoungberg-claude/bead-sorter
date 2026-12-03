@@ -1,20 +1,22 @@
-// Import editor screen: adjust the grid, remove the background and reduce colors before adding pictures, one after
-// another for bulk imports. The steps are core/import-pipeline.js; this module draws the preview and wires controls.
+// Import editor screen: the settings panel (simple and advanced) and one picture's preview. Several pictures open
+// the bulk view (ui/import-bulk.js), where the panel edits settings shared by all of them and tapping a picture tunes
+// it here on its own. The steps are core/import-pipeline.js.
 import { $, toast, showScreen } from './dom.js';
 import { addLevel, renderLibrary } from './library.js';
-import { addPictures } from './import.js';
 import { settings, saveSettings } from './settings.js';
 import { decodeBlob } from '../platform/image-files.js';
 import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
 import { sampleGrid } from '../core/grid-fit.js';
 import { buildLevel } from '../core/pixel-art.js';
 import { colorDistance } from '../core/palette-reduce.js';
+import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll } from './import-bulk.js';
 
 const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
 
-/** Editor state: the queue, the current picture, its settings, cached step results and the view transform. */
+/** Editor state: context, the current picture, its settings, cached step results and the view transform. */
 const E = {
-  open: false, queue: [], qi: 0, added: 0, touched: { bg: false, colors: false },
+  open: false, ctx: 'single', // 'single' picture, 'bulk' view, or 'tune' one bulk picture on its own
+  ti: -1, own: false, // tune: which bulk picture, and whether its settings were changed here
   name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
   sampled: null, cut: null, col: null, level: null, error: '',
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
@@ -25,87 +27,107 @@ const round2 = (v) => Math.round(v * 100) / 100;
 const hex = (c) => '#' + [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v.toString(16).padStart(2, '0')).join('');
 
 export const isImporterOpen = () => E.open;
+export const viewMode = () => E.mode;
+/** Settings the panel edits: shared ones in the bulk view, else the picture's. */
+const S = () => (E.ctx === 'bulk' ? B.shared : E.s);
 
-/** Leave the editor. Pictures already added stay; the rest of a bulk import is dropped. */
-export function closeImporter() {
-  if (!E.open) return;
-  E.open = false;
-  E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = null;
-  E.queue = [];
-  showScreen('menu');
-  if (E.added) renderLibrary();
+function setCtx(ctx) {
+  E.ctx = ctx;
+  const el = $('importer');
+  el.classList.toggle('bulk', ctx === 'bulk');
+  el.classList.toggle('tune', ctx === 'tune');
 }
 
-/** Open the editor for pictures ([{name, blob}]), shown one at a time. */
+function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = null; }
+
+/** Leave the editor (from tuning one bulk picture: back to all of them). `all` closes even then. */
+export function closeImporter(all = false) {
+  if (!E.open) return;
+  if (E.ctx === 'tune' && !all) { backToBulk(); return; }
+  E.open = false;
+  freePicture();
+  clearBulk();
+  showScreen('menu');
+}
+
+/** Open the editor for pictures ([{name, blob}]): one picture on its own, several in the bulk view. */
 export async function openImporter(items) {
-  E.queue = items; E.qi = 0; E.added = 0; E.touched = { bg: false, colors: false };
-  E.open = true; E.mode = 'source';
-  $('importer').classList.toggle('bulk', items.length > 1);
+  E.open = true;
   setAdvanced(!!settings.importAdvanced);
   setTab('grid');
   setMode('source');
+  freePicture();
+  if (items.length > 1) {
+    setCtx('bulk');
+    showScreen('importer');
+    $('impTitle').textContent = `${items.length} pictures`;
+    if (!(await loadBulk(items))) { closeImporter(true); return; }
+    $('impTitle').textContent = `${B.items.length} pictures`;
+    bulkUpdate();
+    syncControls();
+    return;
+  }
+  setCtx('single');
   showScreen('importer');
   resize();
-  await show(0);
+  try {
+    const { w, h, data } = await decodeBlob(items[0].blob);
+    const px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
+    const auto = autoSettings(w, h, px);
+    loadPicture({ name: items[0].name, w, h, px }, auto, structuredClone(auto.settings));
+  } catch (e) { toast(`${items[0].name}: ${e.message || e}`, 4500); closeImporter(true); }
 }
 
-/** Decode and show queue item i (skipping ones that fail), or finish when the queue is done. */
-async function show(i) {
-  for (; i < E.queue.length; i++) {
-    const it = E.queue[i];
-    try {
-      const { w, h, data } = await decodeBlob(it.blob);
-      if (!E.open) return;
-      E.qi = i;
-      load(it.name, w, h, data);
-      return;
-    } catch (e) { toast(`${it.name}: ${e.message || e}`, 3500); }
-  }
-  finish();
-}
-
-function load(name, w, h, data) {
-  E.name = name; E.w = w; E.h = h;
-  E.px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
+function loadPicture({ name, w, h, px }, auto, s) {
+  E.name = name; E.w = w; E.h = h; E.px = px;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(E.px.buffer), w, h), 0, 0);
+  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer.slice(0)), w, h), 0, 0);
   E.src = cv;
-  E.auto = autoSettings(w, h, E.px, carried());
-  E.s = structuredClone(E.auto.settings);
-  E.square = E.s.grid.px === E.s.grid.py;
+  E.auto = auto; E.s = s;
+  E.square = s.grid.px === s.grid.py;
   $('impName').value = name;
-  const n = E.queue.length, left = n - E.qi;
-  $('impQueueText').textContent = `Picture ${E.qi + 1} of ${n}` + (E.added ? ` · ${E.added} added` : '');
-  $('impAddRest').textContent = left > 1 ? `Add all ${left}` : 'Add';
-  $('impAdd').textContent = left > 1 ? 'Add · next' : 'Add';
+  resize();
   fitView();
+  E.dirty = 0;
   invalidate(0);
 }
 
-/** Choices the player made on earlier pictures of a bulk import, carried over to the next ones. */
-function carried() {
-  if (!E.s) return null;
-  return { bg: E.touched.bg ? { ...E.s.bg } : null, colors: E.touched.colors ? { ...E.s.colors } : null };
+/** Bulk: open picture i on its own. Changes made here stay with that picture. */
+export function tunePicture(i) {
+  const it = B.items[i];
+  if (!it) return;
+  setCtx('tune');
+  E.ti = i; E.own = false;
+  $('impQueueText').textContent = it.warn || 'Changes here apply to this picture only';
+  $('impQueueText').classList.toggle('warn', !!it.warn);
+  $('impShared').disabled = !it.own;
+  loadPicture(it, it.auto, structuredClone(settingsFor(it)));
 }
 
-function finish() {
-  const n = E.added;
-  closeImporter();
-  if (n > 1) toast(`Added ${n} pictures`, 3000);
-}
-
-async function next() {
-  E.dirty = 3;
-  if (E.qi + 1 < E.queue.length) await show(E.qi + 1);
-  else finish();
+function backToBulk() {
+  const it = B.items[E.ti];
+  if (it) {
+    it.name = $('impName').value.trim().slice(0, 60) || it.name;
+    it.el.querySelector('.t-name').textContent = it.name;
+    if (E.own) it.own = structuredClone(E.s);
+  }
+  freePicture();
+  setCtx('bulk');
+  bulkUpdate();
+  syncControls();
 }
 
 // ---- Pipeline (cached per step) ----
 
 function invalidate(step) {
   E.dirty = Math.min(E.dirty, step);
-  if (!E.raf) E.raf = requestAnimationFrame(() => { E.raf = 0; if (E.open && E.px) { run(); syncControls(); draw(); } });
+  if (!E.raf) E.raf = requestAnimationFrame(() => {
+    E.raf = 0;
+    if (!E.open) return;
+    if (E.ctx === 'bulk') { bulkUpdate(); syncControls(); return; }
+    if (E.px) { run(); syncControls(); draw(); }
+  });
 }
 
 function run() {
@@ -139,13 +161,13 @@ function setTab(t) {
 }
 
 /** Taps on the picture pick background colors on the Background tab, or in simple mode once removal is on. */
-const picking = () => (settings.importAdvanced ? E.tab === 'bg' : !!(E.s && E.s.bg.mode !== 'off'));
+const picking = () => E.ctx !== 'bulk' && (settings.importAdvanced ? E.tab === 'bg' : !!(E.s && E.s.bg.mode !== 'off'));
 function updatePicking() { $('impStage').classList.toggle('picking', picking()); }
 
 function setMode(m) {
   E.mode = m;
   document.querySelectorAll('#impView button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
-  draw();
+  if (E.ctx === 'bulk') drawTile(); else draw();
 }
 
 function seg(id, attr, value) {
@@ -154,71 +176,99 @@ function seg(id, attr, value) {
 
 const sameGrid = (a, b) => a.px === b.px && a.py === b.py && a.ox === b.ox && a.oy === b.oy;
 
+/** Show the palette of the current picture as chips. */
+function paletteChips(L) {
+  document.querySelectorAll('.imp-palette').forEach((pal) => {
+    pal.innerHTML = '';
+    if (!L) return;
+    const n = L.palette.length / 3;
+    for (let i = 0; i < Math.min(n, 96); i++) {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.style.background = `rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`;
+      pal.appendChild(c);
+    }
+    if (n > 96) pal.insertAdjacentHTML('beforeend', `<span class="small">+${n - 96} more</span>`);
+  });
+}
+
+export function refreshPanel() { if (E.open) syncControls(); }
+
 function syncControls() {
-  const g = E.s.grid, d = E.auto.detect;
+  const bulk = E.ctx === 'bulk', cur = S();
+  if (!cur) return;
   const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
-  set('impPx', round2(g.px)); set('impPy', round2(g.py)); set('impOx', round2(g.ox)); set('impOy', round2(g.oy));
-  $('impSquare').checked = E.square;
-  $('impPy').disabled = E.square;
-  $('impPy').closest('.stepper').querySelectorAll('button').forEach((b) => { b.disabled = E.square; });
-  if (E.sampled) { set('impCols', E.sampled.W); set('impRows', E.sampled.H); }
-  const isAuto = sameGrid(g, d.grid), isPixels = sameGrid(g, PIXELS);
-  seg('impGridSeg', 'g', isAuto && d.how !== 'pixels' ? 'auto' : isPixels ? 'pixels' : '');
   let info;
-  if (!isAuto) info = isPixels ? 'Off: every pixel becomes a bead.' : 'Grid set by hand.';
-  else if (d.how === 'exact') info = `Found a clean ${g.px === g.py ? g.px + '×' : g.px + '×' + g.py} upscale.`;
-  else if (d.how === 'fit') info = `Found a ${round2(g.px)} × ${round2(g.py)} px grid in a blurry or compressed picture.`;
-  else info = 'No upscale found: every pixel becomes a bead.';
+  if (bulk) {
+    seg('impGridSeg', 'g', cur.grid);
+    info = cur.grid === 'pixels' ? 'Off: every pixel becomes a bead.' : 'Each picture gets its own detected grid.';
+  } else {
+    const g = E.s.grid, d = E.auto.detect;
+    set('impPx', round2(g.px)); set('impPy', round2(g.py)); set('impOx', round2(g.ox)); set('impOy', round2(g.oy));
+    $('impSquare').checked = E.square;
+    $('impPy').disabled = E.square;
+    $('impPy').closest('.stepper').querySelectorAll('button').forEach((b) => { b.disabled = E.square; });
+    if (E.sampled) { set('impCols', E.sampled.W); set('impRows', E.sampled.H); }
+    const isAuto = sameGrid(g, d.grid), isPixels = sameGrid(g, PIXELS);
+    seg('impGridSeg', 'g', isAuto && d.how !== 'pixels' ? 'auto' : isPixels ? 'pixels' : '');
+    if (!isAuto) info = isPixels ? 'Off: every pixel becomes a bead.' : 'Grid set by hand.';
+    else if (d.how === 'exact') info = `Found a clean ${g.px === g.py ? g.px + '×' : g.px + '×' + g.py} upscale.`;
+    else if (d.how === 'fit') info = `Found a ${round2(g.px)} × ${round2(g.py)} px grid in a blurry or compressed picture.`;
+    else info = 'No upscale found: every pixel becomes a bead.';
+  }
   document.querySelectorAll('.imp-grid-info').forEach((el) => { el.textContent = info; });
 
-  $('impBgOn').checked = E.s.bg.mode !== 'off';
-  seg('impBgMode', 'm', E.s.bg.mode);
-  $('impBgTol').value = E.s.bg.tol; $('impBgTolV').textContent = E.s.bg.tol;
-  const chips = $('impBgColors');
-  chips.innerHTML = '';
-  for (const c of E.s.bg.colors) {
-    const b = document.createElement('button');
-    b.className = 'chip'; b.style.background = hex(c); b.title = 'Remove ' + hex(c);
-    b.innerHTML = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-    b.addEventListener('click', () => { E.touched.bg = true; E.s.bg.colors = E.s.bg.colors.filter((x) => x !== c); invalidate(1); });
-    chips.appendChild(b);
+  $('impBgOn').checked = cur.bg.mode !== 'off';
+  seg('impBgMode', 'm', cur.bg.mode);
+  $('impBgTol').value = cur.bg.tol; $('impBgTolV').textContent = cur.bg.tol;
+  if (!bulk) {
+    const chips = $('impBgColors');
+    chips.innerHTML = '';
+    for (const c of E.s.bg.colors) {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.style.background = hex(c); b.title = 'Remove ' + hex(c);
+      b.innerHTML = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+      b.addEventListener('click', () => setBg({ colors: E.s.bg.colors.filter((x) => x !== c) }));
+      chips.appendChild(b);
+    }
+    if (!E.s.bg.colors.length) chips.innerHTML = '<span class="small">No colors picked yet</span>';
   }
-  if (!E.s.bg.colors.length) chips.innerHTML = '<span class="small">No colors picked yet</span>';
   updatePicking();
 
   // Max colors: 2 … min(colors, 128), and one notch past 128 for "All" on very colorful pictures
-  const src = E.col ? E.col.sourceColors : 0;
+  const src = bulk ? B.maxColors : E.col ? E.col.sourceColors : 0;
   document.querySelectorAll('.imp-max').forEach((mx) => {
     mx.max = src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src);
     mx.disabled = src <= 2;
-    if (document.activeElement !== mx) mx.value = E.s.colors.max || mx.max;
+    if (document.activeElement !== mx) mx.value = cur.colors.max || mx.max;
   });
-  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = E.s.colors.max || 'All'; });
-  $('impRare').value = E.s.colors.rare || 0;
-  $('impRareV').textContent = E.s.colors.rare ? `<${E.s.colors.rare}%` : 'Off';
-  $('impMerge').value = E.s.colors.merge;
-  $('impMergeV').textContent = E.s.colors.merge ? E.s.colors.merge : 'Off';
-  seg('impPick', 'p', E.s.colors.pick);
-  const pal = $('impPalette');
-  pal.innerHTML = '';
-  if (E.level) {
-    const n = E.level.palette.length / 3;
-    for (let i = 0; i < Math.min(n, 96); i++) {
-      const s = document.createElement('span');
-      s.className = 'chip';
-      s.style.background = `rgb(${E.level.palette[i * 3]},${E.level.palette[i * 3 + 1]},${E.level.palette[i * 3 + 2]})`;
-      pal.appendChild(s);
-    }
-    if (n > 96) pal.insertAdjacentHTML('beforeend', `<span class="small">+${n - 96} more</span>`);
-  }
+  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = cur.colors.max || 'All'; });
+  document.querySelectorAll('.imp-merge').forEach((el) => { if (document.activeElement !== el) el.value = cur.colors.merge; });
+  document.querySelectorAll('.imp-merge-v').forEach((el) => { el.textContent = cur.colors.merge ? cur.colors.merge : 'Off'; });
+  $('impRare').value = cur.colors.rare || 0;
+  $('impRareV').textContent = cur.colors.rare ? `<${cur.colors.rare}%` : 'Off';
+  seg('impPick', 'p', cur.colors.pick);
+  paletteChips(bulk ? null : E.level);
 
+  const add = $('impAdd');
+  if (bulk) {
+    const n = includedCount();
+    $('impStats').textContent = `${n} of ${B.items.length} selected`;
+    $('impStats').classList.remove('error');
+    add.textContent = n === 1 ? 'Add 1' : `Add ${n}`;
+    add.disabled = !n || B.adding;
+    return;
+  }
   let beads = 0;
   if (E.level) for (let i = 0; i < E.level.target.length; i++) if (E.level.target[i]) beads++;
   $('impStats').textContent = E.error || (E.level ? `${E.level.w}×${E.level.h} · ${beads.toLocaleString()} beads · ` +
     `${E.level.palette.length / 3} colors` : '');
   $('impStats').classList.toggle('error', !!E.error);
-  $('impAdd').disabled = $('impAddRest').disabled = !E.level || E.busy;
+  add.textContent = E.ctx === 'tune' ? 'Done' : 'Add';
+  add.disabled = E.ctx === 'single' && (!E.level || E.busy);
 }
+
+function changed() { if (E.ctx === 'tune') { E.own = true; $('impShared').disabled = false; } }
 
 function setGrid(patch) {
   const g = E.s.grid;
@@ -228,11 +278,12 @@ function setGrid(patch) {
   g.ox = round2((((g.ox || 0) % g.px) + g.px) % g.px); g.oy = round2((((g.oy || 0) % g.py) + g.py) % g.py);
   if (g.ox >= g.px) g.ox = 0;
   if (g.oy >= g.py) g.oy = 0;
+  changed();
   invalidate(0);
 }
 
-function setBg(patch) { E.touched.bg = true; Object.assign(E.s.bg, patch); invalidate(1); }
-function setColors(patch) { E.touched.colors = true; Object.assign(E.s.colors, patch); invalidate(2); }
+function setBg(patch) { Object.assign(S().bg, patch); changed(); invalidate(1); }
+function setColors(patch) { Object.assign(S().colors, patch); changed(); invalidate(2); }
 
 function numberField(id, apply) {
   const el = $(id);
@@ -255,30 +306,18 @@ function pickAt(sx, sy) {
   else setBg({ colors: [...bg.colors, c], mode: bg.mode === 'off' ? 'edges' : bg.mode });
 }
 
+/** The Add button: add this picture (single), add every selected one (bulk), or finish tuning one (tune). */
 async function add() {
+  if (E.ctx === 'bulk') { addAll(); return; }
+  if (E.ctx === 'tune') { backToBulk(); return; }
   if (!E.level || E.busy) return;
   const name = $('impName').value.trim().slice(0, 60) || E.name;
   E.busy = true; $('impAdd').disabled = true;
   try {
     const meta = await addLevel(name, E.level);
-    E.added++;
-    if (E.queue.length === 1) toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
-    E.busy = false;
-    await next();
-  } catch (e) { E.busy = false; toast('Could not save: ' + (e.message || e), 4000); syncControls(); }
-}
-
-/** Bulk: add this picture as shown and the rest with automatic grids plus the choices made here. */
-async function addRest() {
-  if (!E.level || E.busy) return;
-  E.busy = true; syncControls();
-  try {
-    await addLevel($('impName').value.trim().slice(0, 60) || E.name, E.level);
-    E.added++;
-    const rest = E.queue.slice(E.qi + 1), prefs = carried(), before = E.added;
-    closeImporter();
-    if (rest.length) await addPictures(rest, prefs, { before });
-    else toast(`Added ${before} pictures`, 3000);
+    closeImporter(true);
+    renderLibrary();
+    toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
   } catch (e) { toast('Could not save: ' + (e.message || e), 4000); }
   E.busy = false;
 }
@@ -444,18 +483,29 @@ function initGestures() {
 }
 
 export function initImportEditor() {
-  $('impCancel').addEventListener('click', closeImporter);
+  $('impCancel').addEventListener('click', () => closeImporter(true));
+  $('impBack').addEventListener('click', () => closeImporter());
   $('impAdd').addEventListener('click', add);
-  $('impSkip').addEventListener('click', () => { if (!E.busy) next(); });
-  $('impAddRest').addEventListener('click', addRest);
+  $('impShared').addEventListener('click', () => {
+    const it = B.items[E.ti];
+    if (!it) return;
+    it.own = null;
+    tunePicture(E.ti);
+  });
   $('impMore').addEventListener('click', () => setAdvanced(true));
   $('impLess').addEventListener('click', () => setAdvanced(false));
   $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setTab(t.dataset.t); });
   $('impView').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setMode(t.dataset.v); });
   $('impFit').addEventListener('click', () => { fitView(); draw(); });
   // Grid
-  const auto = () => { E.square = E.auto.detect.grid.px === E.auto.detect.grid.py; setGrid({ ...E.auto.detect.grid }); };
-  const pixels = () => { E.square = true; setGrid({ ...PIXELS }); };
+  const auto = () => {
+    if (E.ctx === 'bulk') { B.shared.grid = 'auto'; invalidate(0); return; }
+    E.square = E.auto.detect.grid.px === E.auto.detect.grid.py; setGrid({ ...E.auto.detect.grid });
+  };
+  const pixels = () => {
+    if (E.ctx === 'bulk') { B.shared.grid = 'pixels'; invalidate(0); return; }
+    E.square = true; setGrid({ ...PIXELS });
+  };
   $('impGridSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) (b.dataset.g === 'auto' ? auto : pixels)(); });
   $('impGridAuto').addEventListener('click', auto);
   $('impGridPixels').addEventListener('click', pixels);
@@ -468,14 +518,14 @@ export function initImportEditor() {
   $('impSquare').addEventListener('change', (e) => { E.square = e.target.checked; if (E.square) setGrid({ py: E.s.grid.px }); else syncControls(); });
   // Background
   const bgMode = (m) => {
-    if (m !== 'off' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
+    if (m !== 'off' && E.ctx !== 'bulk' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
     setBg({ mode: m });
   };
   $('impBgOn').addEventListener('change', (e) => bgMode(e.target.checked ? 'edges' : 'off'));
   $('impBgMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) bgMode(b.dataset.m); });
   $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number(e.target.value) }));
   // Colors
-  $('impMerge').addEventListener('input', (e) => setColors({ merge: Number(e.target.value) }));
+  document.querySelectorAll('.imp-merge').forEach((el) => el.addEventListener('input', () => setColors({ merge: Number(el.value) })));
   $('impRare').addEventListener('input', (e) => setColors({ rare: Number(e.target.value) }));
   document.querySelectorAll('.imp-max').forEach((mx) => mx.addEventListener('input', () => {
     const v = Number(mx.value);
@@ -483,5 +533,5 @@ export function initImportEditor() {
   }));
   $('impPick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setColors({ pick: b.dataset.p }); });
   initGestures();
-  new ResizeObserver(() => { if (E.open) { resize(); draw(); } }).observe($('impStage'));
+  new ResizeObserver(() => { if (E.open && E.ctx !== 'bulk') { resize(); draw(); } }).observe($('impStage'));
 }

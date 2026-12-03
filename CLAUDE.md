@@ -37,6 +37,7 @@ src/
     placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Exact upscale detection (detectScale) and level building (buildLevel).
     import-pipeline.js Import steps (grid → background → colors), autoSettings defaults, imageToLevel.
+    import-bulk.js     Shared settings for many pictures (sharedDefaults, applyShared) and bulkWarnings.
     grid-fit.js        Fitted grids for noisy/fractional upscales (fitGrid) and per-cell color sampling.
     background.js      Background guess from the border and removal (edge flood fill or everywhere).
     palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering.
@@ -59,7 +60,8 @@ src/
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
     import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
-    import-editor.js   Import editor screen: queue, simple/advanced controls and the preview canvas.
+    import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
+    import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).
     builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
   play/                Play screen.

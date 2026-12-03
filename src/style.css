@@ -143,12 +143,34 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-top { display: flex; align-items: center; gap: 8px; padding: calc(var(--st) + 8px) 8px 8px; border-bottom: 1px solid var(--line); }
 .imp-name { flex: 1; min-width: 0; height: 40px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
   border-radius: 12px; padding: 0 12px; font: inherit; font-weight: 600; user-select: text; -webkit-user-select: text; }
-#impSkip { display: none; }
-#importer.bulk #impSkip { display: inline-flex; }
-.imp-queue { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px;
+/* Contexts: one picture; .bulk = all pictures side by side with shared settings; .tune = one of them on its own */
+#impBack, .imp-title, .imp-grid, #importer.bulk #impName, #importer.bulk #impCanvas, #importer.bulk .imp-fit,
+#importer.bulk .imp-manual, #importer.bulk .imp-single, #importer.bulk .imp-palette, #importer.tune #impCancel { display: none; }
+#importer.tune #impBack { display: inline-flex; }
+.imp-title { flex: 1; min-width: 0; font-weight: 650; padding-left: 4px; }
+#importer.bulk .imp-title { display: block; }
+.imp-queue { display: none; align-items: center; justify-content: space-between; gap: 10px; min-height: 47px; padding: 6px 12px;
   border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-#importer.bulk .imp-queue { display: flex; }
+#importer.bulk .imp-queue, #importer.tune .imp-queue { display: flex; }
+#importer.bulk #impShared { display: none; }
+#impQueueText { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imp-queue .warn { color: #ffb35c; }
 .imp-queue .btn { height: 34px; }
+.imp-grid { position: absolute; inset: 0; overflow-y: auto; padding: 58px 10px 50px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px; align-content: start; touch-action: pan-y; }
+#importer.bulk .imp-grid { display: grid; }
+.imp-tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  cursor: pointer; font: inherit; color: var(--text); text-align: left; padding: 0; }
+.imp-tile.warn { border-color: #ffb35c; }
+.imp-tile.off { opacity: .45; }
+.imp-tile canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated;
+  background: repeating-conic-gradient(#1a1d24 0 25%, #20242d 0 50%) 0 0/12px 12px; }
+.imp-tile .t-info { padding: 6px 8px 8px; font-size: 12px; }
+.imp-tile .t-name { font-weight: 650; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imp-tile .t-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.imp-tile .t-warn { color: #ffb35c; }
+.imp-tile .t-own { color: var(--accent); }
+.imp-tile input { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
 .imp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .imp-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden;
   background: repeating-conic-gradient(#1a1d24 0 25%, #20242d 0 50%) 0 0/16px 16px; }
