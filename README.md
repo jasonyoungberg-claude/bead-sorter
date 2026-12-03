@@ -30,8 +30,15 @@ Transparent pixels become gaps in the board.
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
+npm test           # unit tests (game rules, scrambling, importer, save format)
+npm run test:e2e   # build + browser smoke tests with Playwright
 ```
-Requires Node 24+ (Capacitor 9).
+Requires Node 24+ (Capacitor 9). Before the first `test:e2e` outside CI, run `npx playwright install chromium`.
+
+## Project layout
+`src/core` holds the pure, unit-tested logic (rules, level generation, pixel-art import, save format),
+`src/platform` the browser and device services, `src/render` the WebGL2 renderer, `src/ui` the menu screen and
+`src/play` the play screen. See [CLAUDE.md](CLAUDE.md) for the full module map and contribution conventions.
 
 ## Android APK
 Needs JDK 21 and the Android SDK (Android Studio installs both).
@@ -40,5 +47,6 @@ npm run android            # build web + copy into android/
 cd android && ./gradlew assembleDebug
 # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
-Or open `android/` in Android Studio and press Run. If the repo is on GitHub, `.github/workflows/android.yml` builds the
-debug APK on every push to `main` and attaches it to the workflow run.
+Or open `android/` in Android Studio and press Run. `.github/workflows/android.yml` builds the debug APK on every push to
+`main` (and on PRs that touch Android or dependency files) and attaches it to the workflow run. `ci.yml` runs the
+tests and build on every PR.
