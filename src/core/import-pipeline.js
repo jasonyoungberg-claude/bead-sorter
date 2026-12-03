@@ -48,7 +48,7 @@ export function autoSettings(w, h, px, prefs = null) {
     bg: { mode: 'off', colors: bgGuess, tol: 6 },
     // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
     // Clean art keeps every color.
-    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'common' },
+    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'mean' },
   };
   if (prefs && prefs.bg) {
     settings.bg = { mode: prefs.bg.mode, tol: prefs.bg.tol, colors: bgGuess.length ? bgGuess : [...(prefs.bg.colors || [])] };

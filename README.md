@@ -43,7 +43,7 @@ palette. **Advanced settings** (remembered) open three tabs:
   touches the edge, *Everywhere* removes it inside too.
 - **Colors.** *Merge similar* joins colors closer than the given perceptual distance (OKLab, where black to white is
   100; about 2 is barely visible), *Drop rare colors* folds specks into their closest color, and *Max colors* caps
-  the palette. Merged colors use the most used member or the average.
+  the palette. Merged colors use their average (or, if you choose, the most used one).
 
 Several pictures (or a zip) open side by side with **shared settings**: each picture still gets its own detected
 grid and background color, and the panel's choices apply to all of them. Pictures that don't look like the rest

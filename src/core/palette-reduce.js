@@ -60,11 +60,11 @@ export function countColors(cells) {
  *  3. "max": while there are more than `max` groups, merge the pair with the lowest Ward cost
  *     (n1·n2/(n1+n2)·d², the increase in total squared error), so rare colors fold into close common ones first
  *     and big distinct areas keep their own color.
- * Each group is shown as its most common member (`pick: 'common'`, keeps the artist's exact colors) or as the
- * count-weighted OKLab average (`pick: 'mean'`).
+ * Each group is shown as the count-weighted OKLab average of its members (`pick: 'mean'`, the default) or as its most
+ * common member (`pick: 'common'`, keeps the artist's exact colors). A color that merged with nothing stays as it is.
  * Returns a Map from every input color to its output color.
  */
-export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'common' } = {}) {
+export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mean' } = {}) {
   const out = new Map();
   let colors = [...counts.keys()];
   if (!colors.length) return out;
@@ -155,7 +155,7 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'com
 
   for (const c of colors) {
     const g = root(idx.get(c));
-    out.set(c, pick === 'mean' ? fromOklab(L[g], A[g], B[g]) : best[g]);
+    out.set(c, pick === 'mean' && n[g] > bestN[g] ? fromOklab(L[g], A[g], B[g]) : best[g]);
   }
   return out;
 }

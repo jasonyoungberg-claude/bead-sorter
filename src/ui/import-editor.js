@@ -55,7 +55,7 @@ export async function openImporter(items) {
   E.open = true;
   setAdvanced(!!settings.importAdvanced);
   setTab('grid');
-  setMode('source');
+  setMode('beads');
   freePicture();
   if (items.length > 1) {
     setCtx('bulk');

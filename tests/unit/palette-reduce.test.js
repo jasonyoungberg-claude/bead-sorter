@@ -29,7 +29,7 @@ describe('reduceColors', () => {
   });
 
   it('merges near-duplicates into the most common member', () => {
-    const m = reduceColors(counts([[red, 10], [red2, 3], [blue, 2], [blue2, 8], [green, 4]]), { merge: 4 });
+    const m = reduceColors(counts([[red, 10], [red2, 3], [blue, 2], [blue2, 8], [green, 4]]), { merge: 4, pick: 'common' });
     expect(m.get(red2)).toBe(red);
     expect(m.get(blue)).toBe(blue2);
     expect(m.get(green)).toBe(green);
@@ -41,6 +41,13 @@ describe('reduceColors', () => {
     const v = m.get(rgb(100, 100, 100));
     expect(v & 255).toBeGreaterThan(100);
     expect(v & 255).toBeLessThan(104);
+  });
+
+  it('averages by default but keeps a color that merged with nothing exactly', () => {
+    const m = reduceColors(counts([[red, 10], [red2, 3], [green, 4]]), { merge: 4 });
+    expect(m.get(red2)).toBe(m.get(red));
+    expect(m.get(red)).not.toBe(red);
+    expect(m.get(green)).toBe(green);
   });
 
   it('caps the number of colors, folding rare close colors first', () => {
