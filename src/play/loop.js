@@ -4,7 +4,7 @@ import { clampView, boardToScreen } from './view.js';
 import { slotPos } from './tray.js';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.js';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
-import { fpsCap, pixelRatio, smoothEdges } from '../ui/graphics.js';
+import { fpsCap, pixelRatio } from '../ui/graphics.js';
 import { frameLimiter } from '../core/graphics.js';
 import { perfFrame } from './perf.js';
 import { applyBeadLook } from '../ui/beads.js';
@@ -84,7 +84,7 @@ function frame(ts) {
   }
   P.sparkles = sk;
   r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash,
-    liftMin: LIFT_MIN_SCALE, smooth: smoothEdges() });
+    liftMin: LIFT_MIN_SCALE });
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t);

@@ -83,15 +83,14 @@ describe('presets', () => {
     expect(presetValues('low', 3).fps).toBe(30);
   });
   it('resolves saved settings, migrating old fixed-fraction saves', () => {
-    expect(resolveGraphics({}, 3)).toEqual({ preset: 'medium', fps: 60, res: 2 / 3, smooth: true });
-    expect(resolveGraphics({ gfx: 'low', fps: 90, res: 0.9 }, 3)).toEqual({ preset: 'low', fps: 30, res: 1 / 3, smooth: false });
-    expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.8 }, 3)).toEqual({ preset: 'custom', fps: 40, res: 0.8, smooth: true });
-    expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.8, smooth: false }, 3).smooth).toBe(false);
+    expect(resolveGraphics({}, 3)).toEqual({ preset: 'medium', fps: 60, res: 2 / 3 });
+    expect(resolveGraphics({ gfx: 'low', fps: 90, res: 0.9 }, 3)).toEqual({ preset: 'low', fps: 30, res: 1 / 3 });
+    expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.8 }, 3)).toEqual({ preset: 'custom', fps: 40, res: 0.8 });
     expect(resolveGraphics({ gfx: 'custom', fps: 40, res: 0.01 }, 3).res).toBe(0.25);
     expect(resolveGraphics({ gfx: 'custom' }, 2).preset).toBe('medium');
     expect(resolveGraphics({ fps: 30, res: 0.5 }, 3).preset).toBe('low'); // saved by the first version
     expect(resolveGraphics({ fps: 0, res: 1 }, 3).preset).toBe('high');
-    expect(resolveGraphics({ fps: 60, res: 0.6 }, 3)).toEqual({ preset: 'custom', fps: 60, res: 0.6, smooth: true });
+    expect(resolveGraphics({ fps: 60, res: 0.6 }, 3)).toEqual({ preset: 'custom', fps: 60, res: 0.6 });
     expect(resolveGraphics({ gfx: 'ultra' }, 2).preset).toBe('medium');
   });
 });

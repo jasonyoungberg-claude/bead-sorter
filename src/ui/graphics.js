@@ -1,4 +1,4 @@
-// Graphics settings: Low/Medium/High presets, the Advanced panel (frame rate, resolution, smooth edges), refresh rate.
+// Graphics settings: Low/Medium/High presets, the Advanced panel (frame-rate cap, resolution), refresh-rate detection.
 import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { kick } from '../play/loop.js';
@@ -14,8 +14,6 @@ const current = () => resolveGraphics(settings, native());
 export function fpsCap() { return effectiveFps(current().fps, hz); }
 /** Device pixels per CSS pixel to render the board canvas at. */
 export function pixelRatio() { return renderPixelRatio(native(), current().res); }
-/** Whether the board anti-aliases the borders between cells. */
-export function smoothEdges() { return current().smooth; }
 
 function measureHz(frames = 40) {
   return new Promise((resolve) => {
@@ -27,9 +25,9 @@ function measureHz(frames = 40) {
 async function detectHz() { hz = await measureHz(); syncGraphics(); }
 
 /** Pick a preset by name, or 'custom' with the given values. */
-function setGraphics(gfx, fps, res, smooth = current().smooth) {
+function setGraphics(gfx, fps, res) {
   settings.gfx = gfx;
-  if (gfx === 'custom') { settings.fps = fps; settings.res = res; settings.smooth = smooth; }
+  if (gfx === 'custom') { settings.fps = fps; settings.res = res; }
   saveSettings(); syncGraphics(); kick();
 }
 
@@ -43,7 +41,6 @@ export function syncGraphics() {
   sel.innerHTML = fpsChoices(hz).map((c, i) => `<option value="${i ? c : 0}">${i ? c + ' fps' : `Max (${c} fps)`}</option>`).join('');
   sel.value = String(cap);
   $('optRes').value = String(resStep(res));
-  $('optSmooth').checked = current().smooth;
   $('resInfo').textContent = `${pct}% · ${px} pixels`;
   $('gfxAdv').classList.toggle('show', advOpen);
   $('gfxAdvBtn').classList.toggle('open', advOpen);
@@ -62,7 +59,6 @@ export function initGraphics() {
   $('gfxAdvBtn').addEventListener('click', () => { advOpen = !advOpen; syncGraphics(); });
   $('optFps').addEventListener('change', (e) => setGraphics('custom', Number(e.target.value), current().res));
   $('optRes').addEventListener('input', (e) => setGraphics('custom', current().fps, RES_STEPS[Number(e.target.value)]));
-  $('optSmooth').addEventListener('change', (e) => setGraphics('custom', current().fps, current().res, e.target.checked));
   window.addEventListener('resize', () => { if ($('settings').classList.contains('show')) syncGraphics(); });
   syncGraphics();
 }

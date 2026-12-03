@@ -44,7 +44,7 @@ src/
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
-    graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio, smooth cell edges.
+    graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
@@ -64,7 +64,7 @@ src/
   ui/                  Menu screen and app-wide UI.
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
-    graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution, smooth edges), refresh rate.
+    graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
     beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
     library.js         Level list (metas), addLevel, loadLibrary/loadLevel (built-in boards from code), board cards.
     folders.js         Folder cards, the open folder's bar, folder menus (play random, rename, reset, delete), picker.

@@ -26,7 +26,7 @@ uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvas
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
-uniform bool uSmooth; // anti-alias the borders between cells (the graphics preset's smooth)
+uniform bool uSmooth; // anti-alias the borders between cells (off only for boards at the GPU's texture size limit)
 // Each cell's border color for that blend, close up (its pixel color) and zoomed out (its flat color). Bilinear
 // filtered, with a one-cell border of background around the board; uEdgeSize is their size in texels (w+2, h+2).
 uniform sampler2D uTgt; uniform sampler2D uFlat; uniform vec2 uEdgeSize;
@@ -368,8 +368,7 @@ export class Renderer {
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
-      const smooth = s.smooth !== false && this.edgeOk;
-      gl.uniform1i(u.uSmooth, smooth ? 1 : 0);
+      gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
       bind(4, this.tex.tgt || null, u.uTgt); bind(5, this.tex.flat || null, u.uFlat); // own units even when unused
       gl.uniform2f(u.uEdgeSize, this.w + 2, this.h + 2);
       gl.bindVertexArray(this.emptyVao);

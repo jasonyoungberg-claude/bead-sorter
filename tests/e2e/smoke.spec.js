@@ -84,7 +84,7 @@ test.describe('graphics settings', () => {
   test.use({ deviceScaleFactor: 2 });
   const canvasRatio = (page) => page.evaluate(() => { const c = document.getElementById('gl'); return c.width / c.clientWidth; });
 
-  test('presets and advanced controls set frame rate, resolution and smooth edges', async ({ page }) => {
+  test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
     await page.click('#settingsBtn');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Medium'); // default
     await expect(page.locator('#gfxSummary')).toHaveText('60 fps · 100%'); // Medium targets 2x, this screen's native
@@ -104,15 +104,7 @@ test.describe('graphics settings', () => {
     await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
     await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
     saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
-    expect([saved.gfx, saved.fps, saved.res, saved.smooth]).toEqual(['custom', 30, 0.8, false]); // Low's smooth: off
-    await page.click('#gfxPreset button[data-preset="medium"]');
-    await expect(page.locator('#optSmooth')).toBeChecked();
-    await page.locator('#optSmooth').uncheck();
-    await expect(page.locator('#gfxSummary')).toHaveText('Custom · 60 fps · 100%');
-    await page.locator('#optFps').selectOption('30');
-    await page.locator('#optRes').fill('11');
-    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
-    expect([saved.gfx, saved.fps, saved.res, saved.smooth]).toEqual(['custom', 30, 0.8, false]);
+    expect([saved.gfx, saved.fps, saved.res]).toEqual(['custom', 30, 0.8]);
 
     // The board canvas renders at the chosen fraction of the screen's pixel density.
     await page.click('#settingsClose');

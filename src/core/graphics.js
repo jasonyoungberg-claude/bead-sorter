@@ -5,13 +5,11 @@
  * so a preset looks and costs about the same on every phone: a 3x screen renders Low at 33% and Medium at 67%, a 2x
  * screen Low at 50%. Medium's 2x is about the finest detail an eye resolves at phone distance (~1 arcminute at 30 cm
  * is ~0.09 mm, about half a CSS pixel), so it looks nearly as sharp as High while drawing half the pixels on 3x screens.
- * smooth anti-aliases the borders between cells (shapes inside a cell are always smoothed, for free). It costs two
- * texture reads (one filtered) per pixel on a border, which is most pixels when zoomed out, so Low leaves it off.
  */
 export const PRESETS = {
-  low: { fps: 30, density: 1, smooth: false },
-  medium: { fps: 60, density: 2, smooth: true },
-  high: { fps: 0, density: 0, smooth: true },
+  low: { fps: 30, density: 1 },
+  medium: { fps: 60, density: 2 },
+  high: { fps: 0, density: 0 },
 };
 export const DEFAULT_PRESET = 'medium';
 export const RES_MIN = 0.25;
@@ -74,16 +72,15 @@ export function renderPixelRatio(native, res) {
 /** A preset's values on a screen with this native density: res is the fraction of native it renders at. */
 export function presetValues(name, native) {
   const p = PRESETS[name], d = native > 0 ? native : 1;
-  return { fps: p.fps, res: p.density ? Math.min(1, p.density / d) : 1, smooth: p.smooth };
+  return { fps: p.fps, res: p.density ? Math.min(1, p.density / d) : 1 };
 }
 
 // Before presets targeted a density, they were fixed fractions; saves holding exactly these mean that preset.
 const LEGACY = { low: [30, 0.5], medium: [60, 0.75], high: [0, 1] };
 
 /**
- * The graphics settings in force: { preset, fps, res, smooth }. settings.gfx names a preset or 'custom' (then
- * settings.fps, settings.res and settings.smooth hold the values; smooth defaults to on). Older saves without gfx are
- * mapped to their preset, else kept as custom.
+ * The graphics settings in force: { preset, fps, res }. settings.gfx names a preset or 'custom' (then settings.fps
+ * and settings.res hold the values). Older saves without gfx are mapped to their preset, else kept as custom.
  */
 export function resolveGraphics(settings, native) {
   let name = settings.gfx;
@@ -97,9 +94,7 @@ export function resolveGraphics(settings, native) {
     }
   }
   if (name === 'custom' && !valid) name = DEFAULT_PRESET;
-  if (name === 'custom') {
-    return { preset: name, fps, res: Math.min(1, Math.max(RES_MIN, res)), smooth: settings.smooth !== false };
-  }
+  if (name === 'custom') return { preset: name, fps, res: Math.min(1, Math.max(RES_MIN, res)) };
   return { preset: name, ...presetValues(name, native) };
 }
 
