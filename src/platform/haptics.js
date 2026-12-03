@@ -50,7 +50,7 @@ function pauses(times, len) {
 let lastBeat = 0;
 function beat(scale, amp) {
   const t = performance.now();
-  if (t - lastBeat < 45) return;
+  if (t - lastBeat < 60) return;
   lastBeat = t;
   play([prims(['tick', scale]), oneShot(6, amp)], 'media');
 }
@@ -69,8 +69,8 @@ export const haptic = {
     play([prims(...steps), { type: 'waveform', timings, amplitudes }], 'touch');
   },
   /** A bead taking off or landing: a very light tick, throttled so long runs stay a gentle patter. */
-  lift() { beat(0.15, 25); },
-  drop() { beat(0.25, 40); },
+  lift() { beat(0.06, 10); },
+  drop() { beat(0.1, 16); },
   /** A color is finished; unlocked adds the tray-slot flourish (one effect, so neither cuts the other off). */
   complete(unlocked) { play(unlocked ? FX.unlock : FX.complete, 'media'); },
   error() { play(FX.error, 'touch'); },

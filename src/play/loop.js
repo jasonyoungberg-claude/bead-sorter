@@ -2,7 +2,7 @@
 import { P, renderer, now } from './state.js';
 import { clampView, boardToScreen } from './view.js';
 import { slotPos } from './tray.js';
-import { drawFlights, flightsBusy, outgoingCount } from './flights.js';
+import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.js';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
 import { fpsCap, pixelRatio } from '../ui/graphics.js';
 import { frameLimiter } from '../core/graphics.js';
@@ -43,6 +43,7 @@ function frame(ts) {
     P.flash.r = (t - P.flash.t0) * P.flash.speed;
     if (P.flash.r > P.flash.end + P.flash.w * 3) P.flash = null;
   }
+  updateFlights(t); // launches and landings first, so this frame already shows their result
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
   r.beginSprites();
   // tray slots + beads

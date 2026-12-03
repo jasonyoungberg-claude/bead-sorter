@@ -173,26 +173,33 @@ function flightPos(f, t, arriving = null) {
   return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) };
 }
 
-/** Per frame: launch beads that are due, land finished flights, draw the rest, run settled callbacks. */
-export function drawFlights(r, t) {
+/** Per frame, before anything is drawn: launch beads that are due, land finished flights, run settled callbacks.
+ * (Landing before the tray is drawn matters: the frame loop may stop after this frame, and a bead that landed
+ * after the tray was drawn would stay invisible until something else redraws.) */
+export function updateFlights(t) {
   ensure();
   for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += s.gap; }
   streams = streams.filter((s) => s.next < s.n);
-  const keep = [], seen = new Map(); // per color: arriving tray flights drawn so far
+  const keep = [];
   for (const f of P.flights) {
     if (t >= f.t0 + f.dur) { land(f, t); continue; }
     keep.push(f);
   }
   P.flights = keep;
-  for (const f of keep) {
+  if (settle.length) {
+    const due = settle.filter((e) => !busy(e.c));
+    if (due.length) { settle = settle.filter((e) => busy(e.c)); for (const e of due) e.fn(); }
+  }
+}
+
+/** Per frame: draw the beads in the air. */
+export function drawFlights(r, t) {
+  const seen = new Map(); // per color: arriving tray flights drawn so far
+  for (const f of P.flights) {
     let arriving = null;
     if (f.dst.kind === 't') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
     const p = flightPos(f, t, arriving);
     r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
-  }
-  if (settle.length) {
-    const due = settle.filter((e) => !busy(e.c));
-    if (due.length) { settle = settle.filter((e) => busy(e.c)); for (const e of due) e.fn(); }
   }
 }
 
