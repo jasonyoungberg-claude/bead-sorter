@@ -27,9 +27,32 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
-(Ctrl+V or the Paste button) or drag and drop. Upscaled pixel art is detected automatically: an image is only shrunk when
-every color edge lines up on a block grid (with a cropped offset allowed), so true 1:1 pixel art is never downscaled.
-Transparent pixels become gaps in the board.
+(Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.
+
+A single picture opens the **import editor**, which starts from the automatic settings and shows the grid over the
+original and a bead preview:
+- **Grid.** Clean upscales are found exactly (every color edge on a block grid; true 1:1 pixel art is never shrunk).
+  Blurry or JPEG-compressed pictures get a fitted grid, fractional cell sizes included. Adjust the cell size,
+  offset or columns × rows by hand, or go back to Auto or Every pixel.
+- **Background.** The border color is pre-picked; tap the picture to pick more. *Outside* removes it where it
+  touches the edge, *Everywhere* removes it inside too. Empty margins are trimmed.
+- **Colors.** *Merge similar* joins colors that look alike, *Drop rare colors* folds specks into their closest
+  color, and *Max colors* caps the palette. Merged colors use the most used member or the average.
+
+Several pictures at once are added with the automatic settings.
+
+### How it works
+- **Grid fitting** (`core/grid-fit.js`): sum color changes between neighbouring columns (and rows) into an edge
+  profile, ignoring changes under the picture's noise level. Each peak becomes an edge at a sub-pixel position. Every
+  cell size from 2 to 160 px is tried by folding the edges modulo that size and measuring how much edge energy lands
+  on one line position; the score favors the true size over its halves and doubles. A weighted least-squares fit
+  of edges to lines then pins down the size and offset. Each cell's color is the majority (or per-channel median)
+  of its middle 60%, which skips blurred edges and JPEG ringing.
+- **Background** (`core/background.js`): the most common border color (or a two-gray transparency checker), removed
+  with a 4-way flood fill from the edges so it can't leak through diagonal outlines.
+- **Colors** (`core/palette-reduce.js`): agglomerative clustering in OKLab, a perceptual color space. Merge joins
+  the closest pair until it is farther apart than the threshold; max colors joins the pair with the lowest Ward
+  cost, so rare colors fold into close common ones first while large distinct areas keep theirs.
 
 ## Tech
 - Plain HTML/CSS/JS built with Vite. No framework.

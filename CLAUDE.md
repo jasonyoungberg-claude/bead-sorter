@@ -34,7 +34,11 @@ src/
   core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
     game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
     level.js           Seeded RNG, scramble (starting layout), tray size plan.
-    pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
+    pixel-art.js       Exact upscale detection (detectScale) and level building (buildLevel).
+    import-pipeline.js Import steps (grid → background → colors), autoSettings defaults, imageToLevel.
+    grid-fit.js        Fitted grids for noisy/fractional upscales (fitGrid) and per-cell color sampling.
+    background.js      Background guess from the border and removal (edge flood fill or everywhere).
+    palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
   platform/            Browser/device services. No game rules.
@@ -52,6 +56,7 @@ src/
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     library.js         Level list (metas), addLevel, loadLibrary, menu cards.
     import.js          importFiles() and the file picker, paste and drag-and-drop entry points.
+    import-editor.js   Import editor screen: grid/background/colors controls and the preview canvas.
     update.js          "Update available" bar on the menu (Android only).
     builds.js          "Pull request builds" list in Settings and the "Testing PR #n" bar (Android only).
   play/                Play screen.
