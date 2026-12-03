@@ -131,17 +131,18 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
   return mix(tc, mix(floorCol, wallCol, wall), inside);
 }
 
-// A cell holding a bead (no hole shows). settle: 0 = loose, raised with a shadow; 1 = placed in its own hole,
-// faded toward its plain color.
+// A cell holding a bead (no hole shows). The bead sits flush with the cell, so instead of a drop shadow there is
+// only a thin seam around it, darker on the side away from the light. settle: 0 = loose, 1 = placed in its own
+// hole, faded toward its plain color.
 vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym){
-  float lift = 1.0 - settle;
-  vec2 off = (vec2(-0.012, -0.03) - (sel ? vec2(0.0, 0.05) : vec2(0.0))) * lift;
-  float shd = smoothstep(0.07, -0.07, sdBead(f - vec2(0.03, 0.06) * lift, BEAD_R));
-  vec3 col = tc * (1.0 - (sel ? 0.55 : 0.42) * shd * lift);
-  vec4 bb = beadShape(f - off, BEAD_R, bc, aa);
-  bb.rgb = withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
+  float d = sdBead(f, BEAD_R);
+  float away = dot(sdGrad(f, BEAD_R, d), -normalize(LIGHT.xy));
+  float seam = smoothstep(0.028 + aa, 0.0, d) * (0.5 + 0.5 * away);
+  vec3 col = tc * (1.0 - 0.4 * seam);
+  vec4 bb = beadShape(f, BEAD_R, bc, aa);
+  bb.rgb = withSymbol(bb.rgb, f, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
   col = mix(col, bb.rgb, bb.a);
-  if (sel) col = mix(col, vec3(1.0), 0.9 * smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))));
+  if (sel) col = mix(col, vec3(1.0), 0.9 * smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f, BEAD_R + 0.04))));
   return mix(col, mix(tc, bc, bb.a), FUSED_FADE * settle);
 }
 
@@ -160,7 +161,7 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   } else {
     vec3 bc = pal(bd);
     bool fused = bd == t;
-    // A bead landing in its own hole sinks in and fades over 0.35 s (no squash).
+    // A bead landing in its own hole fades toward its plain color over 0.35 s (no squash).
     float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, uTime - arr) : 1.0) : 0.0;
     col = beadCell(f, tc, bc, aa, settle, sel && !fused, palSymbol(bd));
     flatCol = fused ? bc : mix(bc, PLATE, 0.45);
