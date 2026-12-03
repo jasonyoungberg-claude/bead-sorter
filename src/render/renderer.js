@@ -26,6 +26,7 @@ uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvas
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
+uniform bool uSmooth; // anti-alias the borders between cells (the graphics preset's smooth)
 out vec4 o;
 ${COMMON}
 ${STYLE_COMMON}
@@ -36,17 +37,32 @@ void main(){
   vec2 css = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
   vec2 b = (css - uT) / uScale;
   ivec2 c = ivec2(floor(b));
-  if (b.x < 0.0 || b.y < 0.0 || c.x >= uSize.x || c.y >= uSize.y) { o = vec4(uBg, 1.0); return; }
-  uvec4 cell = texelFetch(uCells, c, 0);
-  uint t = cell.r | (cell.g << 8u);
-  uint bd = cell.b | (cell.a << 8u);
-  if (t == 0u) { o = vec4(uBg, 1.0); return; }
   vec2 f = fract(b) - 0.5;
-  float aa = 0.8 / uScale;
-  uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
-  float arr = texelFetch(uAnim, c, 0).r;
-  bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
-  o = vec4(styledCell(c, f, aa, t, bd, fl == 1u, lifted, arr), 1.0);
+  float px = 1.0 / (uScale * uDpr); // one device pixel in cell units
+  vec3 col = uBg;
+  if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, uSize))) {
+    uvec4 cell = texelFetch(uCells, c, 0);
+    uint t = cell.r | (cell.g << 8u);
+    uint bd = cell.b | (cell.a << 8u);
+    if (t != 0u) {
+      uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
+      float arr = texelFetch(uAnim, c, 0).r;
+      bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
+      col = styledCell(c, f, AA_PX * px, t, bd, fl == 1u, lifted, arr);
+    }
+  }
+  // Cell borders: a pixel that overlaps a neighbor cell blends in that cell's edge color by the area it covers
+  // (an exact box filter for axis-aligned edges), so pixel-art edges stay even at any zoom and while panning.
+  vec2 cov = clamp(0.5 + (0.5 - abs(f)) / px, 0.0, 1.0); // share of the pixel inside this cell, per axis
+  bool near = all(greaterThanEqual(c, ivec2(-1))) && all(lessThanEqual(c, uSize)); // on the board or next to it
+  if (uSmooth && near && (cov.x < 1.0 || cov.y < 1.0)) {
+    ivec2 s = ivec2(f.x < 0.0 ? -1 : 1, f.y < 0.0 ? -1 : 1);
+    vec3 nx = cov.x < 1.0 ? edgeCol(c + ivec2(s.x, 0)) : col;
+    vec3 ny = cov.y < 1.0 ? edgeCol(c + ivec2(0, s.y)) : col;
+    vec3 nd = cov.x < 1.0 && cov.y < 1.0 ? edgeCol(c + s) : ny;
+    col = mix(mix(col, nx, 1.0 - cov.x), mix(ny, nd, 1.0 - cov.x), 1.0 - cov.y);
+  }
+  o = vec4(col, 1.0);
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -54,27 +70,27 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec3 aPosR;
 layout(location=2) in vec3 aCol;
 layout(location=3) in vec3 aKSA;
-uniform vec2 uRes;
-out vec2 vF; out vec3 vCol; flat out vec3 vK; out float vAA;
+uniform vec2 uRes; uniform float uDpr;
+out vec2 vF; out vec3 vCol; flat out vec3 vK; out float vPx;
 void main(){
   float pad = 1.4;
   vF = aCorner * pad;
   vec2 p = aPosR.xy + aCorner * pad * aPosR.z;
   vec2 ndc = p / uRes * 2.0 - 1.0;
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-  vCol = aCol; vK = aKSA; vAA = 0.8 * 0.5 / max(aPosR.z, 0.5);
+  vCol = aCol; vK = aKSA; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
 }`;
 
 const SPRITE_FS = `#version 300 es
 precision highp float;
-in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vAA;
-uniform float uTime;
+in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vPx;
+uniform float uTime; uniform float uDpr;
 out vec4 o;
 ${COMMON}
 ${STYLE_COMMON}
 void main(){
   vec2 f = vF * 0.5;
-  float aa = vAA;
+  float aa = AA_PX * vPx;
   int kind = int(vK.x + 0.5);
   float sel = mod(vK.y, 2.0), alpha = vK.z;
   int sym = int(vK.y * 0.5); // the bead color's symbol (255: none)
@@ -97,7 +113,7 @@ void main(){
       float lk = (min(body, shackle) - 1.0) * LS;
       col = mix(col, vec3(0.55, 0.58, 0.68), smoothstep(aa, -aa, lk));
     } else if (sel > 0.5) {
-      float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));
+      float ring = smoothstep(0.05 + 0.8 * cssPx(aa), 0.0, abs(length(f) - 0.30));
       col = mix(col, vec3(1.0), ring * (0.35 + 0.3 * pulse));
       col += 0.03 * pulse;
     }
@@ -313,6 +329,7 @@ export class Renderer {
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
+      gl.uniform1i(u.uSmooth, s.smooth === false ? 0 : 1);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel
@@ -330,6 +347,7 @@ export class Renderer {
       const { p, u } = this.spriteProg;
       gl.useProgram(p);
       gl.uniform2f(u.uRes, this.cssW, this.cssH);
+      gl.uniform1f(u.uDpr, dpr);
       gl.uniform1f(u.uTime, s.time);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.bindVertexArray(this.vao);

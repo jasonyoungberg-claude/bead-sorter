@@ -5,7 +5,7 @@
 export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'];
 export const shapeIndex = (name) => Math.max(0, BEAD_SHAPES.indexOf(name));
 
-/** Shared GLSL: bead shape, symbols and lighting, used by the board and the tray/flight sprites. Needs COMMON first. */
+/** Shared GLSL: bead shape, symbols and lighting, for the board and the tray/flight sprites. Needs COMMON and uDpr. */
 export const STYLE_COMMON = `
 uniform int uShape;
 const float BEAD_R = 0.38;     // bead size in cell units (inner radius of the shape)
@@ -13,6 +13,14 @@ const float HOLE_R = 0.415;    // the hole is a little larger than the bead
 const float FUSED_FADE = 0.6;  // how far a placed bead fades toward its plain color
 const float DARK_EDGE = 0.3;   // light edges on very dark beads and holes, so black shows on black
 const float SYMBOL_INK = 0.55; // how strongly a symbol stands out from its bead
+// Anti-aliasing: every function takes aa, AA_PX device pixels in its own units (cell or bead units), and shape edges
+// ramp over ±aa, so an edge is about one screen pixel wide at any zoom and screen density.
+const float AA_PX = 0.6;
+// One CSS pixel in the same units, for lines that should look equally thick on every screen (selection rings).
+float cssPx(float aa){ return aa / AA_PX * uDpr; }
+// smoothstep(e0, e1, x) for a design edge narrower than a pixel: the ramp is widened to ±aa so it never steps.
+float soft(float e0, float e1, float x, float aa){ float c = 0.5 * (e0 + e1), h = max(0.5 * (e1 - e0), aa);
+  return smoothstep(c - h, c + h, x); }
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 // 1 for very dark colors, 0 from mid-dark up: how much the light-edge treatment applies.
 float darkness(vec3 c){ return 1.0 - smoothstep(0.04, 0.3, lum(c)); }
@@ -24,8 +32,11 @@ float sdBead(vec2 f, float r){
   if (uShape >= 2) return sdOct(f, r * 0.96); // octagon and gem
   return length(f) - r;
 }
-vec2 sdGrad(vec2 f, float r, float d){
-  const float e = 0.008;
+// Direction in which the shape's distance d grows. The difference is taken over about one pixel, which averages the
+// direction across the creases where two sides of a square or octagon bevel meet, so their lighting blends there.
+vec2 sdGrad(vec2 f, float r, float d, float aa){
+  if (uShape == 0) return f * inversesqrt(max(dot(f, f), 1e-12)); // circle: exact
+  float e = max(0.008, 1.6 * aa);
   vec2 g = vec2(sdBead(f + vec2(e, 0.0), r) - d, sdBead(f + vec2(0.0, e), r) - d);
   return length(g) > 1e-6 ? normalize(g) : vec2(0.0);
 }
@@ -84,7 +95,8 @@ vec3 gemTop(vec2 f, float R, float aa){
   vec2 l = mix(facetLight(n * T_STAR), facetLight(corner * T_KITE), smoothstep(-aa, aa, dStar));
   float crown = smoothstep(-aa, aa, h - rt);
   // A faint line where facets meet, as on a cut stone.
-  float edge = max(smoothstep(aa * 1.3, 0.0, abs(h - rt)), smoothstep(aa * 1.3, 0.0, abs(dStar)) * crown);
+  float lw = 1.04 * cssPx(aa);
+  float edge = max(smoothstep(lw, 0.0, abs(h - rt)), smoothstep(lw, 0.0, abs(dStar)) * crown);
   return vec3(l.x * crown - 0.05 * edge, l.y * crown, crown);
 }
 // A filled bead: flat top in exactly its color, with bevelled edges lit from the top left. The octagon's bevel is
@@ -98,8 +110,8 @@ vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
     return vec4(col, cov);
   }
   float bw = uShape == 2 ? 0.13 : 0.085;
-  float bev = smoothstep(-bw, -bw + 0.025, d);
-  float s = facet(sdGrad(f, r, d) * 0.75 * bev);
+  float bev = soft(-bw, -bw + 0.025, d, aa);
+  float s = facet(sdGrad(f, r, d, aa) * 0.75 * bev);
   vec3 col = lightUp(bc, s) + vec3(0.09 + 0.3 * max(s, 0.0)) * bev * darkness(bc) * DARK_EDGE;
   return vec4(col, cov);
 }
@@ -109,19 +121,19 @@ vec4 beadSprite(vec2 f, vec3 bc, float aa, bool sel, int sym){
   float shd = smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07), BEAD_R));
   vec4 bb = beadShape(f - off, BEAD_R, bc, aa);
   vec3 col = withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0); float a = bb.a;
-  if (sel) { float ring = smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
+  if (sel) { float ring = smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
   return vec4(col * a, a + 0.38 * shd * (1.0 - a));
 }
 `;
 
-/** GLSL for the board cells. Needs pal(), palSymbol(), uTime, uSel, uScale and the flash uniforms in scope. */
+/** GLSL for the board cells. Needs pal(), palSymbol(), the cell textures and the board's uniforms in scope. */
 export const BOARD_STYLED = `
 // An empty cell: its edges are exactly the pixel's color, with a shallow prism-shaped hole in the middle.
 vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
   float d = sdBead(f, HOLE_R);
   float inside = smoothstep(aa, -aa, d);
-  float wall = smoothstep(-0.07, -0.055, d);
-  float s = facet(-sdGrad(f, HOLE_R, d) * 0.7);
+  float wall = soft(-0.07, -0.055, d, aa);
+  float s = facet(-sdGrad(f, HOLE_R, d, aa) * 0.7);
   float dk = darkness(tc) * DARK_EDGE;
   vec3 floorCol = mix(tc * 0.86, tc + vec3(0.03), dk);
   floorCol = withSymbol(floorCol, f, sym, tc, aa, 1.0);
@@ -136,15 +148,31 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
 // hole, faded toward its plain color.
 vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym){
   float d = sdBead(f, BEAD_R);
-  float away = dot(sdGrad(f, BEAD_R, d), -normalize(LIGHT.xy));
-  float seam = smoothstep(0.028 + aa, 0.0, d) * (0.5 + 0.5 * away);
+  float away = dot(sdGrad(f, BEAD_R, d, 0.0), -normalize(LIGHT.xy));
+  float seam = smoothstep(0.028 + 0.8 * cssPx(aa), 0.0, d) * (0.5 + 0.5 * away);
   vec3 col = tc * (1.0 - 0.4 * seam);
   vec4 bb = beadShape(f, BEAD_R, bc, aa);
   bb.rgb = withSymbol(bb.rgb, f, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
   col = mix(col, bb.rgb, bb.a);
-  if (sel) col = mix(col, vec3(1.0), 0.9 * smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f, BEAD_R + 0.04))));
+  if (sel) col = mix(col, vec3(1.0), 0.9 * smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f, BEAD_R + 0.04))));
   return mix(col, mix(tc, bc, bb.a), FUSED_FADE * settle);
 }
+
+// The cell seen from afar: one flat color (the board shows this when zoomed out).
+vec3 flatCell(vec3 tc, vec3 bc, bool empty, bool want, bool fused, bool sel, float pulse){
+  if (empty) return want ? mix(tc * 0.75, vec3(1.0), 0.2 + 0.2 * pulse) : tc * 0.75;
+  if (sel && !fused) return mix(bc, vec3(1.0), 0.3 + 0.15 * pulse);
+  return fused ? bc : mix(bc, PLATE, 0.45);
+}
+// Brightening of a placed bead by the color-complete ripple.
+float flashGlow(ivec2 c, uint t, bool fused){
+  if (uFlash == 0 || !fused || (uFlash > 0 && int(t) != uFlash)) return 0.0;
+  float d = length(vec2(c) + 0.5 - uFlashP);
+  float w = (uFlashR - d) / uFlashW;
+  return 0.4 * exp(-w * w * 2.0);
+}
+// How far the close-up look has replaced the flat one at this zoom.
+float detail(){ return smoothstep(2.5, 6.0, uScale); }
 
 // lifted: the bead is drawn as a sprite above its hole (play/lift.js), so the cell shows its empty hole.
 vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float arr){
@@ -153,27 +181,37 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   bool empty = bd == 0u || hidden || lifted;
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   bool want = (bd == 0u || hidden) && int(t) == uSel;
-  vec3 col, flatCol;
+  bool fused = !empty && bd == t;
+  float g = flashGlow(c, t, fused), k = detail();
+  vec3 bc = empty ? tc : pal(bd);
+  vec3 col, flatCol = flatCell(tc, bc, empty, want, fused, sel, pulse) + g;
+  if (k <= 0.0) return flatCol; // zoomed far out: skip the close-up look
   if (empty) {
     col = prismHole(f, tc, aa, want, pulse, palSymbol(t));
-    flatCol = tc * 0.75;
-    if (want) flatCol = mix(flatCol, vec3(1.0), 0.2 + 0.2 * pulse);
   } else {
-    vec3 bc = pal(bd);
-    bool fused = bd == t;
     // A bead landing in its own hole fades toward its plain color over 0.35 s (no squash).
     float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, uTime - arr) : 1.0) : 0.0;
-    col = beadCell(f, tc, bc, aa, settle, sel && !fused, palSymbol(bd));
-    flatCol = fused ? bc : mix(bc, PLATE, 0.45);
-    if (sel && !fused) flatCol = mix(bc, vec3(1.0), 0.3 + 0.15 * pulse);
-    if (uFlash != 0 && fused && (uFlash < 0 || int(t) == uFlash)) {
-      float d = length(vec2(c) + 0.5 - uFlashP);
-      float w = (uFlashR - d) / uFlashW;
-      float g = exp(-w * w * 2.0);
-      col += g * 0.4 * vec3(1.0, 0.97, 0.9);
-      flatCol += g * 0.4;
-    }
+    col = beadCell(f, tc, bc, aa, settle, sel && !fused, palSymbol(bd)) + g * vec3(1.0, 0.97, 0.9);
   }
-  return mix(flatCol, col, smoothstep(2.5, 6.0, uScale));
+  return mix(flatCol, col, k);
+}
+
+// The color a cell shows along its border (the background for gaps and outside the board): its pixel color, or
+// its flat color when zoomed out. Neighbors blend it in across the shared edge. Kept cheap: no shape is evaluated,
+// and the selection and animation flags are left out (they would only tint a one-pixel blend).
+vec3 edgeCol(ivec2 c){
+  if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, uSize))) return uBg;
+  uvec4 cell = texelFetch(uCells, c, 0);
+  uint t = cell.r | (cell.g << 8u);
+  if (t == 0u) return uBg;
+  vec3 tc = pal(t);
+  float k = detail();
+  if (k >= 1.0 && uFlash == 0) return tc; // close up, every cell's border is its pixel color
+  uint bd = cell.b | (cell.a << 8u);
+  bool fused = bd == t;
+  bool empty = bd == 0u;
+  float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
+  vec3 flatCol = flatCell(tc, empty ? tc : pal(bd), empty, empty && int(t) == uSel, fused, false, pulse);
+  return mix(flatCol, tc, k) + flashGlow(c, t, fused);
 }
 `;
