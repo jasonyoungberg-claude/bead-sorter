@@ -26,6 +26,10 @@ uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvas
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
+uniform bool uSmooth; // anti-alias the borders between cells (off only for boards at the GPU's texture size limit)
+// Each cell's border color for that blend, close up (its pixel color) and zoomed out (its flat color). Bilinear
+// filtered, with a one-cell border of background around the board; uEdgeSize is their size in texels (w+2, h+2).
+uniform sampler2D uTgt; uniform sampler2D uFlat; uniform vec2 uEdgeSize;
 out vec4 o;
 ${COMMON}
 ${STYLE_COMMON}
@@ -36,17 +40,36 @@ void main(){
   vec2 css = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
   vec2 b = (css - uT) / uScale;
   ivec2 c = ivec2(floor(b));
-  if (b.x < 0.0 || b.y < 0.0 || c.x >= uSize.x || c.y >= uSize.y) { o = vec4(uBg, 1.0); return; }
-  uvec4 cell = texelFetch(uCells, c, 0);
-  uint t = cell.r | (cell.g << 8u);
-  uint bd = cell.b | (cell.a << 8u);
-  if (t == 0u) { o = vec4(uBg, 1.0); return; }
   vec2 f = fract(b) - 0.5;
-  float aa = 0.8 / uScale;
-  uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
-  float arr = texelFetch(uAnim, c, 0).r;
-  bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
-  o = vec4(styledCell(c, f, aa, t, bd, fl == 1u, lifted, arr), 1.0);
+  float px = 1.0 / (uScale * uDpr); // one device pixel in cell units
+  vec3 col = uBg;
+  if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, uSize))) {
+    uvec4 cell = texelFetch(uCells, c, 0);
+    uint t = cell.r | (cell.g << 8u);
+    uint bd = cell.b | (cell.a << 8u);
+    if (t != 0u) {
+      uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
+      float arr = texelFetch(uAnim, c, 0).r;
+      bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
+      col = styledCell(c, f, AA_PX * px, t, bd, fl == 1u, lifted, arr);
+    }
+  }
+  // Cell borders: a pixel that overlaps neighbor cells blends in their border colors by the area it covers (an
+  // exact box filter for axis-aligned edges), so pixel-art edges stay even at any zoom and while panning. Bilinear
+  // filtering does the blend in one read: sampling 1 - cov texels from this cell's center toward the neighbors weights
+  // each of the four texels by its share of the pixel. This cell's own texel is then swapped for its exact color.
+  vec2 cov = clamp(0.5 + (0.5 - abs(f)) / px, 0.0, 1.0); // share of the pixel inside this cell, per axis
+  bool near = all(greaterThanEqual(c, ivec2(-1))) && all(lessThanEqual(c, uSize)); // on the board or next to it
+  if (uSmooth && near && (cov.x < 1.0 || cov.y < 1.0)) {
+    vec2 uv = (vec2(c) + 1.5 + sign(f) * (1.0 - cov)) / uEdgeSize;
+    ivec2 e = c + 1;
+    float k = detail();
+    vec3 mixed = vec3(0.0), own = vec3(0.0);
+    if (k > 0.0) { mixed += k * texture(uTgt, uv).rgb; own += k * texelFetch(uTgt, e, 0).rgb; }
+    if (k < 1.0) { mixed += (1.0 - k) * texture(uFlat, uv).rgb; own += (1.0 - k) * texelFetch(uFlat, e, 0).rgb; }
+    col = mixed + cov.x * cov.y * (col - own);
+  }
+  o = vec4(col, 1.0);
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -54,27 +77,27 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec3 aPosR;
 layout(location=2) in vec3 aCol;
 layout(location=3) in vec3 aKSA;
-uniform vec2 uRes;
-out vec2 vF; out vec3 vCol; flat out vec3 vK; out float vAA;
+uniform vec2 uRes; uniform float uDpr;
+out vec2 vF; out vec3 vCol; flat out vec3 vK; out float vPx;
 void main(){
   float pad = 1.4;
   vF = aCorner * pad;
   vec2 p = aPosR.xy + aCorner * pad * aPosR.z;
   vec2 ndc = p / uRes * 2.0 - 1.0;
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-  vCol = aCol; vK = aKSA; vAA = 0.8 * 0.5 / max(aPosR.z, 0.5);
+  vCol = aCol; vK = aKSA; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
 }`;
 
 const SPRITE_FS = `#version 300 es
 precision highp float;
-in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vAA;
-uniform float uTime;
+in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vPx;
+uniform float uTime; uniform float uDpr;
 out vec4 o;
 ${COMMON}
 ${STYLE_COMMON}
 void main(){
   vec2 f = vF * 0.5;
-  float aa = vAA;
+  float aa = AA_PX * vPx;
   int kind = int(vK.x + 0.5);
   float sel = mod(vK.y, 2.0), alpha = vK.z;
   int sym = int(vK.y * 0.5); // the bead color's symbol (255: none)
@@ -97,7 +120,7 @@ void main(){
       float lk = (min(body, shackle) - 1.0) * LS;
       col = mix(col, vec3(0.55, 0.58, 0.68), smoothstep(aa, -aa, lk));
     } else if (sel > 0.5) {
-      float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));
+      float ring = smoothstep(0.05 + 0.8 * cssPx(aa), 0.0, abs(length(f) - 0.30));
       col = mix(col, vec3(1.0), ring * (0.35 + 0.3 * pulse));
       col += 0.03 * pulse;
     }
@@ -134,6 +157,10 @@ function program(gl, vs, fs) {
 
 const FLOATS = 9;
 export const BG = [0.078, 0.086, 0.11];
+const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
+/** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
+const rgb565 = (r, g, b) => (Math.round(r * 31 / 255) << 11) | (Math.round(g * 63 / 255) << 5) | Math.round(b * 31 / 255);
+const BG565 = rgb565(BG[0] * 255, BG[1] * 255, BG[2] * 255);
 export const PANEL = [0.11, 0.122, 0.153];
 
 export class Renderer {
@@ -187,12 +214,12 @@ export class Renderer {
     d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha;
   }
 
-  makeTex(internal, format, type, w, h, data) {
+  makeTex(internal, format, type, w, h, data, filter = this.gl.NEAREST) {
     const gl = this.gl;
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -220,7 +247,28 @@ export class Renderer {
     this.tex.flags = this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags);
     this.tex.anim = this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim);
     this.tex.pal = this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data);
-    this.dirty = { cells: null, flags: null, anim: null };
+    this.dirty = { cells: null, flags: null, anim: null, flat: null };
+    // Border colors for smooth cell edges (RGB565 keeps them at 2 bytes a cell; they only tint one-pixel blends).
+    this.edgeOk = w + 2 <= this.maxTex && h + 2 <= this.maxTex;
+    if (!this.edgeOk) return;
+    const ew = w + 2, tgt = new Uint16Array(ew * (h + 2)).fill(BG565);
+    this.flat = new Uint16Array(ew * (h + 2)).fill(BG565);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, t = target[i], e = (y + 1) * ew + x + 1;
+      if (t) { tgt[e] = rgb565(palette[t * 3 - 3], palette[t * 3 - 2], palette[t * 3 - 1]); this.flat[e] = this.flatColor(t, beads[i]); }
+    }
+    const lin = gl.LINEAR;
+    this.tex.tgt = this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, tgt, lin);
+    this.tex.flat = this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, this.flat, lin);
+  }
+
+  /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.js, without selection or animation. */
+  flatColor(t, b) {
+    const pal = this.palette;
+    if (!b) return rgb565(pal[t * 3 - 3] * 0.75, pal[t * 3 - 2] * 0.75, pal[t * 3 - 1] * 0.75);
+    const r = pal[b * 3 - 3], g = pal[b * 3 - 2], bl = pal[b * 3 - 1];
+    if (b === t) return rgb565(r, g, bl);
+    return rgb565(r * 0.55 + PLATE[0] * 255 * 0.45, g * 0.55 + PLATE[1] * 255 * 0.45, bl * 0.55 + PLATE[2] * 255 * 0.45);
   }
 
   // Palette texture: sRGB bytes (the shader works in that space, fine for a stylised look); alpha = symbol id.
@@ -251,20 +299,26 @@ export class Renderer {
     if (!d) this.dirty[kind] = [x, y, x, y];
     else { if (x < d[0]) d[0] = x; if (y < d[1]) d[1] = y; if (x > d[2]) d[2] = x; if (y > d[3]) d[3] = y; }
   }
-  setBead(i, b) { this.cells[i * 4 + 2] = b & 255; this.cells[i * 4 + 3] = b >> 8; this.markDirty('cells', i); }
+  setBead(i, b) {
+    this.cells[i * 4 + 2] = b & 255; this.cells[i * 4 + 3] = b >> 8; this.markDirty('cells', i);
+    if (!this.edgeOk) return;
+    const t = this.cells[i * 4] | (this.cells[i * 4 + 1] << 8);
+    if (t) { this.flat[((i / this.w | 0) + 1) * (this.w + 2) + i % this.w + 1] = this.flatColor(t, b); this.markDirty('flat', i); }
+  }
   setFlag(i, v) { this.flags[i] = v; this.markDirty('flags', i); }
   setArrival(i, t) { this.anim[i] = t; this.markDirty('anim', i); }
 
-  upload(kind, tex, format, type, data) {
+  // pad: the texture has a border of this many texels around the board (the border-color textures have one).
+  upload(kind, tex, format, type, data, pad = 0) {
     const d = this.dirty[kind];
     if (!d) return;
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, this.w);
-    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, d[0]);
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, d[1]);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, d[0], d[1], d[2] - d[0] + 1, d[3] - d[1] + 1, format, type, data);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, this.w + 2 * pad);
+    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, d[0] + pad);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, d[1] + pad);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, d[0] + pad, d[1] + pad, d[2] - d[0] + 1, d[3] - d[1] + 1, format, type, data);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
@@ -292,6 +346,7 @@ export class Renderer {
       this.upload('cells', this.tex.cells, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, this.cells);
       this.upload('flags', this.tex.flags, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.flags);
       this.upload('anim', this.tex.anim, gl.RED, gl.FLOAT, this.anim);
+      if (this.edgeOk) this.upload('flat', this.tex.flat, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, this.flat, 1);
       const r = s.boardRect;
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(Math.floor(r.x * dpr), Math.floor(H - (r.y + r.h) * dpr), Math.ceil(r.w * dpr), Math.ceil(r.h * dpr));
@@ -313,6 +368,9 @@ export class Renderer {
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
+      gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
+      bind(4, this.tex.tgt || null, u.uTgt); bind(5, this.tex.flat || null, u.uFlat); // own units even when unused
+      gl.uniform2f(u.uEdgeSize, this.w + 2, this.h + 2);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel
@@ -330,6 +388,7 @@ export class Renderer {
       const { p, u } = this.spriteProg;
       gl.useProgram(p);
       gl.uniform2f(u.uRes, this.cssW, this.cssH);
+      gl.uniform1f(u.uDpr, dpr);
       gl.uniform1f(u.uTime, s.time);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.bindVertexArray(this.vao);
