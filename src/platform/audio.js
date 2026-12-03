@@ -57,16 +57,16 @@ export const sfx = {
   rise(waves) {
     if (!ok()) return;
     const now = ctx.currentTime;
-    waves.forEach((d, k) => click(now + d, 1.0 + k * 0.025, (k < 3 ? 0.5 : 0.5 * Math.pow(0.6, k - 2)) * (k ? 0.8 : 1)));
+    waves.forEach((d, k) => click(now + d, 1.0 + k * 0.025, (k < 3 ? 0.32 : 0.32 * Math.pow(0.6, k - 2)) * (k ? 0.8 : 1)));
   },
   /** A bead taking off (weak), throttled so long runs don't pile up. */
-  lift() { if (!ok() || ctx.currentTime - lastLift < 0.03) return; lastLift = ctx.currentTime; click(lastLift, 1.15, 0.16); },
+  lift() { if (!ok() || ctx.currentTime - lastLift < 0.03) return; lastLift = ctx.currentTime; click(lastLift, 1.15, 0.09); },
   /** A bead landing (weak), throttled. toTray lands lower. */
   drop(toTray = false) {
     if (!ok() || ctx.currentTime - lastDrop < 0.03) return;
     const t = lastDrop = ctx.currentTime;
-    click(t, toTray ? 0.75 : 0.9, 0.22);
-    tone(midi(toTray ? 67 : 72), t, 0.08, 0.008, 'sine', 0.003);
+    click(t, toTray ? 0.75 : 0.9, 0.13);
+    tone(midi(toTray ? 67 : 72), t, 0.08, 0.005, 'sine', 0.003);
   },
   error() {
     if (!ok()) return;

@@ -16,7 +16,7 @@
 //   { type: 'feedback', constant: <HapticFeedbackConstants int>, flags?: 0 }   (View.performHapticFeedback)
 //   Any effect may also carry minSdk. usage: 'touch', 'media', 'alarm', 'notification', 'ringtone', 'communication',
 //   'hardware', 'physical', 'accessibility' or a VibrationAttributes int (applied on Android 13+).
-// BeadHaptics.cancel() stops any vibration.
+// BeadHaptics.cancel() stops any vibration. BeadHaptics.viewHaptics({ enabled }) switches the WebView's own haptics.
 package com.beadsorter.app;
 
 import android.content.Context;
@@ -66,10 +66,17 @@ public class HapticsPlugin extends Plugin {
         } else {
             vibrator = ctx.getSystemService(Vibrator.class);
         }
-        // The WebView's own long-press buzz would double the game's: turn off the view's automatic haptics. The
-        // game plays its own, and 'feedback' effects below pass FLAG_IGNORE_VIEW_SETTING to still work.
+    }
+
+    /** viewHaptics({ enabled }): the WebView's own automatic haptics, such as its long-press buzz. The game turns
+     * them off while it plays its own (they would double up) and back on when its haptics are off. 'feedback'
+     * effects pass FLAG_IGNORE_VIEW_SETTING, so they play either way. */
+    @PluginMethod
+    public void viewHaptics(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", true));
         final View view = getBridge() != null ? getBridge().getWebView() : null;
-        if (view != null) view.post(() -> view.setHapticFeedbackEnabled(false));
+        if (view != null) view.post(() -> view.setHapticFeedbackEnabled(on));
+        call.resolve();
     }
 
     @PluginMethod

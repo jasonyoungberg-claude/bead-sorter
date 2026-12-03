@@ -7,7 +7,14 @@ const Native = registerPlugin('BeadHaptics');
 /** True only inside the Android app with the native bridge. */
 export const hapticsAvailable = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BeadHaptics');
 let enabled = true, lastTap = 0, info = null, infoAsked = false;
-export function setHapticsEnabled(v) { enabled = v; }
+/** Game haptics on or off (settings). While on, the WebView's own long-press buzz is muted so it doesn't double the
+ * game's; while off (and always on the web) the system's long-press haptic is left alone. */
+export function setHapticsEnabled(v) {
+  enabled = v;
+  if (hapticsAvailable) try { Native.viewHaptics({ enabled: !v }).catch(() => {}); } catch {}
+}
+/** Does the game play its own touch haptics right now (Android app with Haptics on)? */
+export const gameHaptics = () => enabled && hapticsAvailable;
 
 /** What the phone supports (see HapticsPlugin.info); fetched once, null until it arrives. */
 export function hapticsInfo() {

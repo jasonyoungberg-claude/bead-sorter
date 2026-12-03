@@ -2,7 +2,7 @@
 // Long-press (LONG_MS) means "just one bead"; dragging past MOVE_TOL pixels turns a tap into a pan.
 import { $, toast } from '../ui/dom.js';
 import { sfx, unlockAudio } from '../platform/audio.js';
-import { haptic } from '../platform/haptics.js';
+import { haptic, gameHaptics } from '../platform/haptics.js';
 import { P, canvas } from './state.js';
 import { clampView, fitView, zoomAt, centerOnCell } from './view.js';
 import { slotAt, slotColor } from './tray.js';
@@ -177,8 +177,8 @@ function initPointer() {
     else { P.view.tx -= e.deltaX; P.view.ty -= dy; clampView(); kick(); }
   }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  // No browser long-press gesture (and its system buzz): the game plays its own long-press haptic.
-  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  // When the game plays its own long-press haptic, cancel the browser's long-press gesture (and its buzz) too.
+  canvas.addEventListener('touchstart', (e) => { if (gameHaptics()) e.preventDefault(); }, { passive: false });
 }
 
 export function initInput() {
