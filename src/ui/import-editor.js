@@ -1,0 +1,555 @@
+// Import editor screen: the settings panel (simple and advanced) and one picture's preview. Several pictures open
+// the bulk view (ui/import-bulk.js), where the panel edits settings shared by all of them and tapping a picture tunes
+// it here on its own. The steps are core/import-pipeline.js.
+import { $, toast, showScreen } from './dom.js';
+import { addLevel, renderLibrary } from './library.js';
+import { settings, saveSettings } from './settings.js';
+import { decodeBlob } from '../platform/image-files.js';
+import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
+import { sampleGrid } from '../core/grid-fit.js';
+import { buildLevel } from '../core/pixel-art.js';
+import { colorDistance } from '../core/palette-reduce.js';
+import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll } from './import-bulk.js';
+
+const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
+
+/** Editor state: context, the current picture, its settings, cached step results and the view transform. */
+const E = {
+  open: false, ctx: 'single', // 'single' picture, 'bulk' view, or 'tune' one bulk picture on its own
+  ti: -1, own: false, // tune: which bulk picture, and whether its settings were changed here
+  name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
+  sampled: null, cut: null, col: null, level: null, error: '',
+  dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
+  view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null, busy: false,
+};
+
+const round2 = (v) => Math.round(v * 100) / 100;
+const hex = (c) => '#' + [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v.toString(16).padStart(2, '0')).join('');
+
+export const isImporterOpen = () => E.open;
+export const viewMode = () => E.mode;
+/** Settings the panel edits: shared ones in the bulk view, else the picture's. */
+const S = () => (E.ctx === 'bulk' ? B.shared : E.s);
+
+function setCtx(ctx) {
+  E.ctx = ctx;
+  const el = $('importer');
+  el.classList.toggle('bulk', ctx === 'bulk');
+  el.classList.toggle('tune', ctx === 'tune');
+}
+
+function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = null; }
+
+/** Leave the editor (from tuning one bulk picture: back to all of them). `all` closes even then. */
+export function closeImporter(all = false) {
+  if (!E.open) return;
+  if (E.ctx === 'tune' && !all) { backToBulk(); return; }
+  E.open = false;
+  freePicture();
+  clearBulk();
+  showScreen('menu');
+}
+
+/** Open the editor for pictures ([{name, blob}]): one picture on its own, several in the bulk view. */
+export async function openImporter(items) {
+  E.open = true;
+  setAdvanced(!!settings.importAdvanced);
+  setTab('grid');
+  setMode('beads');
+  freePicture();
+  if (items.length > 1) {
+    setCtx('bulk');
+    showScreen('importer');
+    $('impTitle').textContent = `${items.length} pictures`;
+    if (!(await loadBulk(items))) { closeImporter(true); return; }
+    $('impTitle').textContent = `${B.items.length} pictures`;
+    bulkUpdate();
+    syncControls();
+    return;
+  }
+  setCtx('single');
+  showScreen('importer');
+  resize();
+  try {
+    const { w, h, data } = await decodeBlob(items[0].blob);
+    const px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
+    const auto = autoSettings(w, h, px);
+    loadPicture({ name: items[0].name, w, h, px }, auto, structuredClone(auto.settings));
+  } catch (e) { toast(`${items[0].name}: ${e.message || e}`, 4500); closeImporter(true); }
+}
+
+function loadPicture({ name, w, h, px }, auto, s) {
+  E.name = name; E.w = w; E.h = h; E.px = px;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer.slice(0)), w, h), 0, 0);
+  E.src = cv;
+  E.auto = auto; E.s = s;
+  E.square = s.grid.px === s.grid.py;
+  $('impName').value = name;
+  resize();
+  fitView();
+  E.dirty = 0;
+  invalidate(0);
+}
+
+/** Bulk: open picture i on its own. Changes made here stay with that picture. */
+export function tunePicture(i) {
+  const it = B.items[i];
+  if (!it) return;
+  setCtx('tune');
+  E.ti = i; E.own = false;
+  $('impQueueText').textContent = it.warn || 'Changes here apply to this picture only';
+  $('impQueueText').classList.toggle('warn', !!it.warn);
+  $('impShared').disabled = !it.own;
+  loadPicture(it, it.auto, structuredClone(settingsFor(it)));
+}
+
+function backToBulk() {
+  const it = B.items[E.ti];
+  if (it) {
+    it.name = $('impName').value.trim().slice(0, 60) || it.name;
+    it.el.querySelector('.t-name').textContent = it.name;
+    if (E.own) it.own = structuredClone(E.s);
+  }
+  freePicture();
+  setCtx('bulk');
+  bulkUpdate();
+  syncControls();
+}
+
+// ---- Pipeline (cached per step) ----
+
+function invalidate(step) {
+  E.dirty = Math.min(E.dirty, step);
+  if (!E.raf) E.raf = requestAnimationFrame(() => {
+    E.raf = 0;
+    if (!E.open) return;
+    if (E.ctx === 'bulk') { bulkUpdate(); syncControls(); return; }
+    if (E.px) { run(); syncControls(); draw(); }
+  });
+}
+
+function run() {
+  if (E.dirty >= 3) return;
+  try {
+    E.error = '';
+    if (E.dirty <= 0) E.sampled = sampleGrid(E.w, E.h, E.px, E.s.grid);
+    if (E.dirty <= 1) { E.cut = applyBackground(E.sampled, E.s.bg); E.over = null; }
+    if (E.dirty <= 2) {
+      E.col = applyColors(E.cut.cells, E.s.colors);
+      E.level = buildLevel(E.cut.W, E.cut.H, E.col.cells);
+      E.beads = null;
+    }
+  } catch (e) { E.error = e.message || String(e); E.level = null; E.beads = null; }
+  E.dirty = 3;
+}
+
+// ---- Controls ----
+
+function setAdvanced(on) {
+  $('impPanel').classList.toggle('advanced', on);
+  if (settings.importAdvanced !== on) { settings.importAdvanced = on; saveSettings(); }
+  updatePicking();
+}
+
+function setTab(t) {
+  E.tab = t;
+  document.querySelectorAll('#impTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('.imp-tab').forEach((d) => d.classList.toggle('show', d.dataset.t === t));
+  updatePicking();
+}
+
+/** Taps on the picture pick background colors on the Background tab, or in simple mode once removal is on. */
+const picking = () => E.ctx !== 'bulk' && (settings.importAdvanced ? E.tab === 'bg' : !!(E.s && E.s.bg.mode !== 'off'));
+function updatePicking() { $('impStage').classList.toggle('picking', picking()); }
+
+function setMode(m) {
+  E.mode = m;
+  document.querySelectorAll('#impView button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  if (E.ctx === 'bulk') drawTile(); else draw();
+}
+
+function seg(id, attr, value) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === value));
+}
+
+const sameGrid = (a, b) => a.px === b.px && a.py === b.py && a.ox === b.ox && a.oy === b.oy;
+
+/**
+ * Palette strip above the settings: every color of the current picture, never scrolled. Swatches take the largest
+ * size (up to 26 px) at which all of them fit; past a few hundred colors they become small squares without gaps.
+ */
+function drawPalette() {
+  const L = E.ctx === 'bulk' ? null : E.level, box = $('impPal'), cv = $('impPalCanvas');
+  const n = L ? L.palette.length / 3 : 0, W = box.clientWidth, H = box.clientHeight;
+  box.dataset.count = n;
+  if (!W || !H) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!n) return;
+  let s = 26, g = 6, cols = 1, rows = 1;
+  for (; s > 0.5; s -= 0.5) {
+    g = s >= 12 ? 6 : s >= 6 ? 2 : s >= 3 ? 1 : 0;
+    cols = Math.max(1, Math.floor((W + g) / (s + g)));
+    rows = Math.ceil(n / cols);
+    if (rows * (s + g) - g <= H) break;
+  }
+  const y0 = (H - (rows * (s + g) - g)) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = (i % cols) * (s + g), y = y0 + Math.floor(i / cols) * (s + g);
+    ctx.fillStyle = `rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`;
+    ctx.beginPath();
+    if (s >= 6) ctx.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); else ctx.rect(x, y, s, s);
+    ctx.fill();
+    if (s >= 6) { ctx.strokeStyle = '#ffffff30'; ctx.lineWidth = s >= 12 ? 2 : 1; ctx.stroke(); }
+  }
+}
+
+export function refreshPanel() { if (E.open) syncControls(); }
+
+function syncControls() {
+  const bulk = E.ctx === 'bulk', cur = S();
+  if (!cur) return;
+  const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+  let info;
+  if (bulk) {
+    seg('impGridSeg', 'g', cur.grid);
+    info = cur.grid === 'pixels' ? 'Off: every pixel becomes a bead.' : 'Each picture gets its own detected grid.';
+  } else {
+    const g = E.s.grid, d = E.auto.detect;
+    set('impPx', round2(g.px)); set('impPy', round2(g.py)); set('impOx', round2(g.ox)); set('impOy', round2(g.oy));
+    $('impSquare').checked = E.square;
+    $('impPyRow').classList.toggle('hide', E.square);
+    $('impPxLabel').textContent = E.square ? 'Cell size (px)' : 'Cell width (px)';
+    if (E.sampled) { set('impCols', E.sampled.W); set('impRows', E.sampled.H); }
+    const isAuto = sameGrid(g, d.grid), isPixels = sameGrid(g, PIXELS);
+    seg('impGridSeg', 'g', isAuto && d.how !== 'pixels' ? 'auto' : isPixels ? 'pixels' : '');
+    if (!isAuto) info = isPixels ? 'Off: every pixel becomes a bead.' : 'Grid set by hand.';
+    else if (d.how === 'exact') info = `Found a clean ${g.px === g.py ? g.px + '×' : g.px + '×' + g.py} upscale.`;
+    else if (d.how === 'fit') info = `Found a ${round2(g.px)} × ${round2(g.py)} px grid in a blurry or compressed picture.`;
+    else info = 'No upscale found: every pixel becomes a bead.';
+  }
+  document.querySelectorAll('.imp-grid-info').forEach((el) => { el.textContent = info; });
+
+  $('impBgOn').checked = cur.bg.mode !== 'off';
+  seg('impBgMode', 'm', cur.bg.mode);
+  $('impBgTol').value = cur.bg.tol; $('impBgTolV').textContent = cur.bg.tol;
+  if (!bulk) {
+    const chips = $('impBgColors');
+    chips.innerHTML = '';
+    for (const c of E.s.bg.colors) {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.style.background = hex(c); b.title = 'Remove ' + hex(c);
+      b.innerHTML = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+      b.addEventListener('click', () => setBg({ colors: E.s.bg.colors.filter((x) => x !== c) }));
+      chips.appendChild(b);
+    }
+    if (!E.s.bg.colors.length) chips.innerHTML = '<span class="small">No colors picked yet</span>';
+  }
+  updatePicking();
+
+  // Max colors: 2 … min(colors, 128), and one notch past 128 for "All" on very colorful pictures
+  const src = bulk ? B.maxColors : E.col ? E.col.sourceColors : 0;
+  document.querySelectorAll('.imp-max').forEach((mx) => {
+    mx.max = src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src);
+    mx.disabled = src <= 2;
+    if (document.activeElement !== mx) mx.value = cur.colors.max || mx.max;
+  });
+  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = cur.colors.max || 'All'; });
+  document.querySelectorAll('.imp-merge').forEach((el) => { if (document.activeElement !== el) el.value = cur.colors.merge; });
+  document.querySelectorAll('.imp-merge-v').forEach((el) => { el.textContent = cur.colors.merge ? cur.colors.merge : 'Off'; });
+  $('impRare').value = cur.colors.rare || 0;
+  $('impRareV').textContent = cur.colors.rare ? `<${cur.colors.rare}%` : 'Off';
+  seg('impPick', 'p', cur.colors.pick);
+  drawPalette();
+
+  const add = $('impAdd');
+  if (bulk) {
+    const n = includedCount();
+    $('impStats').textContent = `${n} of ${B.items.length} selected`;
+    $('impStats').classList.remove('error');
+    add.textContent = n === 1 ? 'Add 1' : `Add ${n}`;
+    add.disabled = !n || B.adding;
+    return;
+  }
+  let beads = 0;
+  if (E.level) for (let i = 0; i < E.level.target.length; i++) if (E.level.target[i]) beads++;
+  $('impStats').textContent = E.error || (E.level ? `${E.level.w}×${E.level.h} · ${beads.toLocaleString()} beads · ` +
+    `${E.level.palette.length / 3} colors` : '');
+  $('impStats').classList.toggle('error', !!E.error);
+  add.textContent = E.ctx === 'tune' ? 'Done' : 'Add';
+  add.disabled = E.ctx === 'single' && (!E.level || E.busy);
+}
+
+function changed() { if (E.ctx === 'tune') { E.own = true; $('impShared').disabled = false; } }
+
+function setGrid(patch) {
+  const g = E.s.grid;
+  Object.assign(g, patch);
+  const maxP = Math.max(1, Math.min(E.w, E.h));
+  g.px = round2(Math.min(maxP, Math.max(1, g.px || 1))); g.py = round2(Math.min(maxP, Math.max(1, g.py || 1)));
+  g.ox = round2((((g.ox || 0) % g.px) + g.px) % g.px); g.oy = round2((((g.oy || 0) % g.py) + g.py) % g.py);
+  if (g.ox >= g.px) g.ox = 0;
+  if (g.oy >= g.py) g.oy = 0;
+  changed();
+  invalidate(0);
+}
+
+function setBg(patch) { Object.assign(S().bg, patch); changed(); invalidate(1); }
+function setColors(patch) { Object.assign(S().colors, patch); changed(); invalidate(2); }
+
+function numberField(id, apply) {
+  const el = $(id);
+  el.addEventListener('change', () => { const v = parseFloat(el.value); if (Number.isFinite(v)) apply(v); else syncControls(); });
+  el.closest('.stepper')?.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    apply(round2((parseFloat(el.value) || 0) + Number(b.dataset.d)));
+  }));
+}
+
+/** Toggle the color of the cell under a source-pixel position in the background list. */
+function pickAt(sx, sy) {
+  const sm = E.sampled;
+  if (!sm || sx < 0 || sy < 0 || sx >= E.w || sy >= E.h) return;
+  const find = (spans, v) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]) return i / 2; return spans.length / 2 - 1; };
+  const p = sm.cells[find(sm.ys, sy) * sm.W + find(sm.xs, sx)];
+  if ((p >>> 24) < 128) return;
+  const c = p & 0xffffff, bg = E.s.bg;
+  const hit = bg.colors.find((x) => colorDistance(x, c) <= Math.max(bg.tol, 1));
+  if (hit !== undefined) setBg({ colors: bg.colors.filter((x) => x !== hit) });
+  else setBg({ colors: [...bg.colors, c], mode: bg.mode === 'off' ? 'edges' : bg.mode });
+}
+
+/** The Add button: add this picture (single), add every selected one (bulk), or finish tuning one (tune). */
+async function add() {
+  if (E.ctx === 'bulk') { addAll(); return; }
+  if (E.ctx === 'tune') { backToBulk(); return; }
+  if (!E.level || E.busy) return;
+  const name = $('impName').value.trim().slice(0, 60) || E.name;
+  E.busy = true; $('impAdd').disabled = true;
+  try {
+    const meta = await addLevel(name, E.level);
+    closeImporter(true);
+    renderLibrary();
+    toast(`Added “${meta.name}” · ${meta.w}×${meta.h}, ${meta.colors} colors`, 3500);
+  } catch (e) { toast('Could not save: ' + (e.message || e), 4000); }
+  E.busy = false;
+}
+
+// ---- Preview ----
+
+/** Match the canvas buffer to its on-screen size (so it never stretches), keeping the view centered. */
+function resize() {
+  const cv = $('impCanvas'), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (E.size && (E.size.W !== W || E.size.H !== H)) { E.view.tx += (W - E.size.W) / 2; E.view.ty += (H - E.size.H) / 2; }
+  E.size = { W, H };
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+}
+
+function fitView() {
+  const cv = $('impCanvas'), W = cv.clientWidth, H = cv.clientHeight;
+  const s = Math.min((W - 24) / E.w, (H - 96) / E.h);
+  E.view = { s: Math.max(0.01, s), tx: (W - E.w * s) / 2, ty: (H - E.h * s) / 2 };
+}
+
+/** Where the cell grid starts if every cell were whole (edge cells can be cut off by the image border). */
+function gridOrigin(spans, p) {
+  return spans.length >= 4 && spans[0] === 0 && spans[1] - spans[0] < p - 1e-6 ? spans[1] - p : spans[0];
+}
+
+/** Draw a W×H RGBA picture of the cells into a canvas (cached until the step reruns). */
+function cellCanvas(W, H, fill) {
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
+  fill(new Uint32Array(img.data.buffer));
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
+/** Beads as circles, only the cells on screen (used once cells are big enough to see). */
+function drawBeads(ctx, L, bx, by, g) {
+  const cv = $('impCanvas'), { s, tx, ty } = E.view;
+  const c0 = Math.max(0, Math.floor((-tx / s - bx) / g.px)), c1 = Math.min(L.w - 1, Math.floor(((cv.clientWidth - tx) / s - bx) / g.px));
+  const r0 = Math.max(0, Math.floor((-ty / s - by) / g.py)), r1 = Math.min(L.h - 1, Math.floor(((cv.clientHeight - ty) / s - by) / g.py));
+  const rad = Math.min(g.px, g.py) * 0.42, css = [];
+  for (let i = 0; i < L.palette.length / 3; i++) css.push(`rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`);
+  for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
+    const t = L.target[y * L.w + x], cx = bx + (x + 0.5) * g.px, cy = by + (y + 0.5) * g.py;
+    if (!t) continue; // gaps stay empty
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = css[t - 1]; ctx.fill();
+  }
+}
+
+function draw() {
+  if (!E.open || !E.px) return;
+  const cv = $('impCanvas'), ctx = cv.getContext('2d'), dpr = cv.width / Math.max(1, cv.clientWidth);
+  const { s, tx, ty } = E.view, g = E.s.grid, sm = E.sampled;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+  ctx.imageSmoothingEnabled = false;
+  if (!sm) return;
+  const x0 = gridOrigin(sm.xs, g.px), y0 = gridOrigin(sm.ys, g.py);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, E.w, E.h); ctx.clip();
+  if (E.mode === 'source') {
+    ctx.drawImage(E.src, 0, 0);
+    if (E.cut && E.s.bg.mode !== 'off') {
+      // Shade removed cells
+      if (!E.over) {
+        const { W, H } = sm, cut = E.cut;
+        E.over = cellCanvas(W, H, (o) => {
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const cx = x - cut.x0, cy = y - cut.y0;
+            const kept = cx >= 0 && cy >= 0 && cx < cut.W && cy < cut.H && (cut.cells[cy * cut.W + cx] >>> 24) >= 128;
+            if (!kept && (sm.cells[y * W + x] >>> 24) >= 128) o[y * W + x] = 0xc8141016;
+          }
+        });
+      }
+      ctx.drawImage(E.over, x0, y0, sm.W * g.px, sm.H * g.py);
+    }
+  } else if (E.level) {
+    const L = E.level;
+    if (!E.beads) {
+      E.beads = cellCanvas(L.w, L.h, (o) => {
+        for (let i = 0; i < L.target.length; i++) {
+          const t = L.target[i];
+          if (t) o[i] = (0xff000000 | (L.palette[t * 3 - 1] << 16) | (L.palette[t * 3 - 2] << 8) | L.palette[t * 3 - 3]) >>> 0;
+        }
+      });
+    }
+    const bx = x0 + E.cut.x0 * g.px, by = y0 + E.cut.y0 * g.py;
+    if (s * Math.min(g.px, g.py) >= 6) drawBeads(ctx, L, bx, by, g);
+    else ctx.drawImage(E.beads, bx, by, L.w * g.px, L.h * g.py);
+  }
+  ctx.restore();
+  // Grid lines (in screen pixels so they stay 1px thin)
+  if (E.mode === 'source' && s * Math.min(g.px, g.py) >= 5) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath();
+    const W = cv.clientWidth, H = cv.clientHeight;
+    const top = Math.max(0, ty), bot = Math.min(H, ty + E.h * s), left = Math.max(0, tx), right = Math.min(W, tx + E.w * s);
+    for (let i = 0; i <= sm.xs.length; i += 2) {
+      const X = tx + (i < sm.xs.length ? sm.xs[i] : sm.xs[i - 1]) * s;
+      if (X >= left - 1 && X <= right + 1) { ctx.moveTo(Math.round(X) + 0.5, top); ctx.lineTo(Math.round(X) + 0.5, bot); }
+    }
+    for (let j = 0; j <= sm.ys.length; j += 2) {
+      const Y = ty + (j < sm.ys.length ? sm.ys[j] : sm.ys[j - 1]) * s;
+      if (Y >= top - 1 && Y <= bot + 1) { ctx.moveTo(left, Math.round(Y) + 0.5); ctx.lineTo(right, Math.round(Y) + 0.5); }
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#000000a0'; ctx.stroke();
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ffffffd0'; ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+// ---- Pan, zoom, tap ----
+
+function zoomAt(mx, my, f) {
+  const v = E.view, cv = $('impCanvas');
+  const fit = Math.min(cv.clientWidth / E.w, cv.clientHeight / E.h);
+  const k = Math.min(Math.max(v.s * f, fit * 0.5), 200) / v.s;
+  v.tx = mx - (mx - v.tx) * k; v.ty = my - (my - v.ty) * k; v.s *= k;
+  draw();
+}
+
+function initGestures() {
+  const cv = $('impCanvas'), pts = new Map();
+  let tap = null, pinch = null;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, pos(e));
+    if (pts.size === 1) tap = { ...pos(e), t: performance.now() };
+    else { tap = null; const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId), p = pos(e);
+    pts.set(e.pointerId, p);
+    if (pts.size === 1) {
+      if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 6) tap = null;
+      if (!tap) { E.view.tx += p.x - prev.x; E.view.ty += p.y - prev.y; draw(); }
+    } else if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      E.view.tx += (p.x - prev.x) / 2; E.view.ty += (p.y - prev.y) / 2;
+      if (pinch.d > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch.d);
+      pinch.d = d;
+    }
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    if (tap && pts.size === 0 && performance.now() - tap.t < 500 && picking()) {
+      pickAt((tap.x - E.view.tx) / E.view.s, (tap.y - E.view.ty) / E.view.s);
+    }
+    tap = null;
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015)); },
+    { passive: false });
+  cv.addEventListener('dblclick', () => { fitView(); draw(); });
+}
+
+export function initImportEditor() {
+  $('impCancel').addEventListener('click', () => closeImporter(true));
+  $('impBack').addEventListener('click', () => closeImporter());
+  $('impAdd').addEventListener('click', add);
+  $('impShared').addEventListener('click', () => {
+    const it = B.items[E.ti];
+    if (!it) return;
+    it.own = null;
+    tunePicture(E.ti);
+  });
+  $('impMore').addEventListener('click', () => setAdvanced(true));
+  $('impLess').addEventListener('click', () => setAdvanced(false));
+  $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setTab(t.dataset.t); });
+  $('impView').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setMode(t.dataset.v); });
+  $('impFit').addEventListener('click', () => { fitView(); draw(); });
+  // Grid
+  const auto = () => {
+    if (E.ctx === 'bulk') { B.shared.grid = 'auto'; invalidate(0); return; }
+    E.square = E.auto.detect.grid.px === E.auto.detect.grid.py; setGrid({ ...E.auto.detect.grid });
+  };
+  const pixels = () => {
+    if (E.ctx === 'bulk') { B.shared.grid = 'pixels'; invalidate(0); return; }
+    E.square = true; setGrid({ ...PIXELS });
+  };
+  $('impGridSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) (b.dataset.g === 'auto' ? auto : pixels)(); });
+  $('impGridAuto').addEventListener('click', auto);
+  $('impGridPixels').addEventListener('click', pixels);
+  numberField('impPx', (v) => setGrid(E.square ? { px: v, py: v } : { px: v }));
+  numberField('impPy', (v) => setGrid({ py: v }));
+  numberField('impOx', (v) => setGrid({ ox: v }));
+  numberField('impOy', (v) => setGrid({ oy: v }));
+  numberField('impCols', (v) => { const p = E.w / Math.max(1, Math.round(v)); setGrid(E.square ? { px: p, py: p, ox: 0, oy: 0 } : { px: p, ox: 0 }); });
+  numberField('impRows', (v) => { const p = E.h / Math.max(1, Math.round(v)); setGrid(E.square ? { px: p, py: p, ox: 0, oy: 0 } : { py: p, oy: 0 }); });
+  $('impSquare').addEventListener('change', (e) => { E.square = e.target.checked; if (E.square) setGrid({ py: E.s.grid.px }); else syncControls(); });
+  // Background
+  const bgMode = (m) => {
+    if (m !== 'off' && E.ctx !== 'bulk' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
+    setBg({ mode: m });
+  };
+  $('impBgOn').addEventListener('change', (e) => bgMode(e.target.checked ? 'edges' : 'off'));
+  $('impBgMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) bgMode(b.dataset.m); });
+  $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number(e.target.value) }));
+  // Colors
+  document.querySelectorAll('.imp-merge').forEach((el) => el.addEventListener('input', () => setColors({ merge: Number(el.value) })));
+  $('impRare').addEventListener('input', (e) => setColors({ rare: Number(e.target.value) }));
+  document.querySelectorAll('.imp-max').forEach((mx) => mx.addEventListener('input', () => {
+    const v = Number(mx.value);
+    setColors({ max: v >= Number(mx.max) ? 0 : v });
+  }));
+  $('impPick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setColors({ pick: b.dataset.p }); });
+  initGestures();
+  new ResizeObserver(() => { if (E.open && E.ctx !== 'bulk') { resize(); draw(); } }).observe($('impStage'));
+  new ResizeObserver(() => { if (E.open) drawPalette(); }).observe($('impPal'));
+}

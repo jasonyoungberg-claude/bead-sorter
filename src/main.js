@@ -8,6 +8,7 @@ import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js'
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
+import { initImportEditor, isImporterOpen, closeImporter } from './ui/import-editor.js';
 import { initGraphics } from './ui/graphics.js';
 import { initBeads } from './ui/beads.js';
 import { P } from './play/state.js';
@@ -18,6 +19,7 @@ import { initReset, isResetOpen, closeReset } from './play/reset.js';
 
 initLibrary();
 initImport();
+initImportEditor();
 initSettings();
 initGraphics();
 initBeads();
@@ -31,6 +33,7 @@ if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
     if (isBuildsOpen()) closeBuilds();
     else if (isSettingsOpen()) closeSettings();
+    else if (isImporterOpen()) closeImporter();
     else if (isResetOpen()) closeReset();
     else if (P.game) goMenu();
     else CapApp.exitApp();

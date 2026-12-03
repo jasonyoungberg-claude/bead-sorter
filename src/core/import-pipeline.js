@@ -1,0 +1,103 @@
+// Import pipeline: picture pixels → level, in three adjustable steps (grid, background, colors).
+// autoSettings() picks the defaults that batch imports use as-is and the import editor starts from.
+import { detectScale, buildLevel } from './pixel-art.js';
+import { fitGrid, sampleGrid } from './grid-fit.js';
+import { guessBackground, removeBackground } from './background.js';
+import { countColors, reduceColors, recolor } from './palette-reduce.js';
+
+/** Settings shape: {grid: {px, ox, py, oy}, bg: {mode, colors, tol}, colors: {merge, max, pick}} */
+export const PIXELS = { px: 1, ox: 0, py: 1, oy: 0 };
+
+function countColorsUpTo(px, limit) {
+  const set = new Set();
+  for (let i = 0; i < px.length; i++) {
+    const p = px[i];
+    if ((p >>> 24) < 128) continue;
+    set.add(p & 0xffffff);
+    if (set.size > limit) break;
+  }
+  return set.size;
+}
+
+/**
+ * Find the grid: an exact block grid first (clean upscales are never touched by noise handling), then, for images
+ * with many colors (JPEG, smooth resizes), a fitted grid. Clean art with few colors is kept 1:1.
+ * Returns {grid, how: 'exact'|'fit'|'pixels', confidence}.
+ */
+export function detectGrid(w, h, px) {
+  const sc = detectScale(w, h, px, 0);
+  if (sc.sx > 1 || sc.sy > 1) return { grid: { px: sc.sx, ox: sc.ox, py: sc.sy, oy: sc.oy }, how: 'exact', confidence: 1 };
+  if (w * h > 64 && countColorsUpTo(px, 64) > 64) {
+    const g = fitGrid(w, h, px);
+    if (g) return { grid: { px: g.px, ox: g.ox, py: g.py, oy: g.oy }, how: 'fit', confidence: g.confidence };
+  }
+  return { grid: { ...PIXELS }, how: 'pixels', confidence: 1 };
+}
+
+/**
+ * Default settings for a picture, plus what detection found ({detect, bgGuess}). `prefs` carries choices over from
+ * another picture (bulk imports): {bg: {mode, tol, colors}, colors}. The grid is always detected per picture, and so
+ * is the background color unless this picture's border gives no guess (then prefs.bg.colors are used).
+ */
+export function autoSettings(w, h, px, prefs = null) {
+  const detect = detectGrid(w, h, px);
+  const s = sampleGrid(w, h, px, detect.grid);
+  const bgGuess = guessBackground(s.W, s.H, s.cells);
+  const settings = {
+    grid: { ...detect.grid },
+    bg: { mode: 'off', colors: bgGuess, tol: 6 },
+    // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
+    // Clean art keeps every color.
+    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'mean' },
+  };
+  if (prefs && prefs.bg) {
+    settings.bg = { mode: prefs.bg.mode, tol: prefs.bg.tol, colors: bgGuess.length ? bgGuess : [...(prefs.bg.colors || [])] };
+  }
+  if (prefs && prefs.colors) settings.colors = { ...prefs.colors };
+  return { settings, detect, bgGuess };
+}
+
+/** Crop fully transparent rows and columns off the edges. */
+export function trimGaps(W, H, cells) {
+  let x0 = W, x1 = -1, y0 = H, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if ((cells[y * W + x] >>> 24) < 128) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return { W, H, cells, x0: 0, y0: 0 };
+  if (x0 === 0 && y0 === 0 && x1 === W - 1 && y1 === H - 1) return { W, H, cells, x0, y0 };
+  const nW = x1 - x0 + 1, nH = y1 - y0 + 1, out = new Uint32Array(nW * nH);
+  for (let y = 0; y < nH; y++) out.set(cells.subarray((y + y0) * W + x0, (y + y0) * W + x0 + nW), y * nW);
+  return { W: nW, H: nH, cells: out, x0, y0 };
+}
+
+/** Background step on a sampled grid, then crop the transparent margins (gaps at the edge are never holes). */
+export function applyBackground(sampled, bg) {
+  const { W, H } = sampled;
+  const cells = bg.mode === 'off' || !bg.colors.length ? sampled.cells : removeBackground(W, H, sampled.cells, bg);
+  return trimGaps(W, H, cells);
+}
+
+/** Colors step: returns {cells, sourceColors, colorMap}. */
+export function applyColors(cells, opts) {
+  const counts = countColors(cells);
+  const map = reduceColors(counts, opts);
+  return { cells: recolor(cells, map), sourceColors: counts.size, colorMap: map };
+}
+
+/** Run all three steps. Returns {level, sampled, cut, sourceColors}. Throws if nothing is left. */
+export function processImage(w, h, px, settings) {
+  const sampled = sampleGrid(w, h, px, settings.grid);
+  const cut = applyBackground(sampled, settings.bg);
+  const col = applyColors(cut.cells, settings.colors);
+  return { level: buildLevel(cut.W, cut.H, col.cells), sampled, cut, sourceColors: col.sourceColors };
+}
+
+/** Import without the editor: automatic settings (plus `prefs`, see autoSettings). Returns {level, scale, tolerant}. */
+export function imageToLevel(w, h, data, prefs = null) {
+  const px = new Uint32Array(data.buffer, data.byteOffset, w * h);
+  const auto = autoSettings(w, h, px, prefs);
+  const g = auto.settings.grid;
+  const level = processImage(w, h, px, auto.settings).level;
+  return { level, scale: { sx: g.px, ox: g.ox, sy: g.py, oy: g.oy }, tolerant: auto.detect.how === 'fit' };
+}
