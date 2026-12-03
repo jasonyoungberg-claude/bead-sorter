@@ -76,14 +76,37 @@ export function uniqueFolderName(metas, base) {
   }
 }
 
-/** Saves from before folders: starter pictures (by name) go to their folder, the rest to Uploads. Returns true if changed. */
-export function migrateFolders(metas, starterNames) {
-  const starters = new Set(starterNames);
-  let changed = false;
-  for (const m of metas) {
-    if (m.folder) continue;
-    m.folder = starters.has(m.name) ? STARTERS : UPLOADS;
-    changed = true;
+/** Id of a built-in starter picture ('starter-little-heart'). Starter levels come from the code, never the save. */
+export const starterId = (name) => 'starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Fields of a starter picture's meta that come from the save; everything else is rebuilt from the code. */
+export const STARTER_SAVED = ['progress', 'done', 'started', 'played'];
+
+/**
+ * Split the stored library into the player's own boards and saved progress for the built-in starters
+ * (`starters`: [{id, name}]). An entry is a starter's if it has a starter id or, in saves from before built-in
+ * starters, sits in the starter folder (or no folder) with a starter's name: the oldest such entry per name. Every
+ * other entry is the player's own and ends up in a folder that isn't the protected one; broken entries are dropped.
+ * Returns {own, progress: Map(starter id → stored entry), moved: [[old id, starter id]] for game states to carry over}.
+ */
+export function splitStarters(stored, starters) {
+  const ids = new Set(starters.map((s) => s.id)), byName = new Map(starters.map((s) => [s.name, s.id]));
+  const own = [], progress = new Map(), moved = [], legacy = [];
+  for (const m of Array.isArray(stored) ? stored : []) {
+    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id) continue;
+    if (ids.has(m.id)) { if (!progress.has(m.id)) progress.set(m.id, m); }
+    else if ((!m.folder || isProtectedFolder(m.folder)) && byName.has(m.name)) legacy.push(m);
+    else if (!m.id.startsWith('starter-')) own.push(m);
   }
-  return changed;
+  legacy.sort((a, b) => (a.created || 0) - (b.created || 0));
+  for (const m of legacy) {
+    const id = byName.get(m.name);
+    if (progress.has(id)) own.push(m);
+    else { progress.set(id, m); moved.push([m.id, id]); }
+  }
+  for (const m of own) {
+    if (typeof m.name !== 'string') m.name = 'Untitled';
+    if (!m.folder || isProtectedFolder(m.folder)) m.folder = UPLOADS;
+  }
+  return { own, progress, moved };
 }

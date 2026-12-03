@@ -59,7 +59,7 @@ src/
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
-    library.js         Level list (metas), addLevel, loadLibrary, board cards in the open folder.
+    library.js         Level list (metas), addLevel, loadLibrary/loadLevel (starters built from code), board cards.
     folders.js         Folder cards, the open folder's bar (Play random, rename, delete), the folder picker.
     import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
@@ -128,7 +128,9 @@ heading. Two rules always hold: an old or unreadable save must never crash the a
 or drop it and start a fresh board), and additive changes should give new fields a default for old saves (see how
 `Game` handles a missing `undo`/`moves`). The owner will tighten this before a public release.
 
-Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. PR
+Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. The
+starter pictures (`starter-<name>` ids) are never stored as levels: they're built from `core/samples.js` at every
+launch, and `meta` keeps only their progress. PR
 previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
 and the settings name so they never touch the real saves. On first launch a PR build copies the real saves one way
 (`store.init()`; a `_copy-pending` marker makes an interrupted copy rerun) and `store.resetCopy()` starts it over.

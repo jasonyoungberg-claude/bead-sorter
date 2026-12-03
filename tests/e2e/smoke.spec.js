@@ -18,7 +18,7 @@ async function openFolder(page, folder) {
 /** Wait until the saved library says the board has been played (its game state is written just before). */
 async function savedStarted(page, name) {
   await expect.poll(() => page.evaluate(async (name) =>
-    (await window.__bs.store.getJSON('meta')).find((m) => m.name === name).started, name)).toBe(true);
+    ((await window.__bs.store.getJSON('meta')) || []).find((m) => m.name === name)?.started, name)).toBe(true);
 }
 
 /** On the menu, open a board in a folder. */
@@ -585,16 +585,55 @@ test('folders: started boards sort first; protected starters; move, rename and p
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
 });
 
-test('folders: saves from before folders keep their pictures', async ({ page }) => {
+test('folders: saves from before built-in starters keep their pictures and progress', async ({ page }) => {
+  // Play a move on Cactus, then rewrite the save the way older versions stored it: starters as imports with random
+  // ids and no folder.
+  await openBoard(page, 'Cactus');
+  const bead = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
+  await page.click('#backBtn');
+  await savedStarted(page, 'Cactus');
   await page.evaluate(async () => {
     const { store, metas } = window.__bs;
-    const old = metas.map(({ folder, started, ...m }) => m);
-    old[0].name = 'My own art';
+    const old = metas.map(({ folder, started, builtin, ...m }) => ({ ...m, id: 'old-' + m.id, created: 1 }));
+    old.push({ ...old[0], id: 'mine', name: 'My own art', created: 9, progress: 0 });
+    await store.putBytes('S_old-starter-cactus', await store.getBytes('S_starter-cactus'));
+    await store.del('S_starter-cactus');
     await store.putJSON('meta', old);
   });
   await page.reload();
   await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
-  await expect(page.locator('#levels .fcard .name')).toHaveText(['Uploads', STARTERS]); // the renamed picture is the newest
-  const folders = await page.evaluate(() => window.__bs.metas.map((m) => m.folder));
-  expect(folders.filter((f) => f === 'Uploads')).toHaveLength(1);
+  await expect(page.locator('#levels .fcard .name')).toHaveText(['Uploads', STARTERS]); // the own picture is newest
+  await openFolder(page, STARTERS);
+  await expect(page.locator('#levels .card .name')).toHaveText(['Cactus', 'Little heart', 'Ringed planet', 'Sunset']);
+  expect(await page.evaluate(() => window.__bs.metas.filter((m) => m.id.startsWith('old-')).length)).toBe(0);
+  await openBoard(page, 'Cactus');
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1); // the game carried over
+});
+
+test('starter pictures come from the code: a broken save cannot replace them', async ({ page }) => {
+  const sunset = await page.evaluate(() => { const m = window.__bs.metas.find((m) => m.name === 'Sunset'); return [m.w, m.h]; });
+  await page.evaluate(async () => {
+    const { store } = window.__bs;
+    await store.putJSON('meta', [{ id: 'starter-sunset', name: 'Hacked', folder: 'Elsewhere', w: 1, h: 1, cells: 1, thumb: '' }]);
+    await store.putBytes('L_starter-sunset', new Uint8Array([1, 2, 3, 4]));
+    await store.putBytes('S_starter-sunset', new Uint8Array([9, 9, 9]));
+    await store.putBytes('S_starter-cactus', new Uint8Array(64)); // unreadable game state
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
+  await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
+  await openFolder(page, STARTERS);
+  await expect(page.locator('#levels .card .name')).toHaveText(SAMPLES);
+  await openBoard(page, 'Sunset');
+  expect(await page.evaluate(() => [window.__bs.P.game.w, window.__bs.P.game.h])).toEqual(sunset);
+  await page.click('#backBtn');
+  await openBoard(page, 'Cactus');
+  expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0); // a fresh board instead of the broken one
 });

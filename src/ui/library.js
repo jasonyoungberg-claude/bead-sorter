@@ -3,10 +3,12 @@
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast } from './dom.js';
 import { store } from '../platform/storage.js';
-import { pack } from '../core/pack.js';
+import { pack, unpack } from '../core/pack.js';
 import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
-import { UPLOADS, STARTERS, boardsIn, isStarted, isProtectedBoard, migrateFolders } from '../core/folders.js';
+import {
+  UPLOADS, STARTERS, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, splitStarters,
+} from '../core/folders.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 
 /**
@@ -14,7 +16,34 @@ import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './
  * `started`: at least one move was played (an untouched board reshuffles each time it opens).
  */
 export let metas = [];
-export const saveMetas = () => store.putJSON('meta', metas);
+/** Built-in starters are saved as their progress only: their level and thumbnail always come from the code. */
+export const saveMetas = () => store.putJSON('meta', metas.map((m) => (m.builtin ?
+  Object.fromEntries(['id', 'name', 'folder', 'builtin', ...STARTER_SAVED].filter((k) => k in m).map((k) => [k, m[k]])) : m)));
+
+/** The starter pictures, built from core/samples.js once: Map(id → {meta, level}). */
+let starters = null;
+function starterBoards() {
+  if (starters) return starters;
+  starters = new Map();
+  for (const { name, level } of sampleLevels()) {
+    const id = starterId(name);
+    let cells = 0;
+    for (let i = 0; i < level.target.length; i++) if (level.target[i]) cells++;
+    starters.set(id, { level, meta: { id, name, folder: STARTERS, builtin: true, w: level.w, h: level.h,
+      colors: level.palette.length / 3, cells, progress: 0, done: false, started: false, created: 0, thumb: '' } });
+  }
+  return starters;
+}
+
+/** A board's level {w, h, palette, target}: from the code for a starter picture, else from storage. */
+export async function loadLevel(meta) {
+  const s = meta.builtin && starterBoards().get(meta.id);
+  if (s) return s.level;
+  const lb = await store.getBytes('L_' + meta.id);
+  if (!lb) throw new Error('Level data missing');
+  const L = unpack(lb);
+  return { w: L.json.w, h: L.json.h, palette: L.arrays.palette, target: L.arrays.target };
+}
 
 function levelThumb(level) {
   const { w, h, palette, target } = level;
@@ -51,14 +80,29 @@ export async function addLevel(name, level, folder = UPLOADS) {
   return meta;
 }
 
-/** Load the library from storage; on first run, seed it with the starter pictures. */
+/**
+ * Load the library: the player's own boards from storage, plus the starter pictures built from the code with their
+ * saved progress. Older saves stored the starters like imports: their game states move to the starter ids.
+ */
 export async function loadLibrary() {
-  metas = (await store.getJSON('meta')) || null;
-  if (!metas) {
-    metas = [];
-    const samples = sampleLevels().reverse();
-    for (const s of samples) await addLevel(s.name, s.level, STARTERS);
-  } else if (migrateFolders(metas, sampleLevels().map((s) => s.name))) await saveMetas();
+  let stored = null;
+  try { stored = await store.getJSON('meta'); } catch (e) { console.warn('Unreadable library, starting fresh', e); }
+  const builtin = [...starterBoards().values()];
+  const { own, progress, moved } = splitStarters(stored, builtin.map((s) => s.meta));
+  for (const [from, to] of moved) {
+    try {
+      const st = await store.getBytes('S_' + from);
+      if (st && !(await store.getBytes('S_' + to))) await store.putBytes('S_' + to, st);
+      await store.del('L_' + from); await store.del('S_' + from);
+    } catch (e) { console.warn('Could not carry over', from, e); }
+  }
+  for (const { meta } of builtin) {
+    const saved = progress.get(meta.id);
+    if (saved) for (const k of STARTER_SAVED) if (saved[k] !== undefined) meta[k] = saved[k];
+    if (!meta.thumb) meta.thumb = levelThumb(starterBoards().get(meta.id).level);
+  }
+  metas = [...own, ...builtin.map((s) => s.meta)];
+  if (stored) await saveMetas();
 }
 
 /** Delete boards (metas) with their level and game state. Returns how many were deleted. */

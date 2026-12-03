@@ -1,13 +1,13 @@
 // Opening and leaving a level, saving game state ('S_<id>' in storage), and the win panel's buttons.
 import { $, toast, showScreen } from '../ui/dom.js';
-import { metas, saveMetas, renderLibrary } from '../ui/library.js';
+import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
 import { showFolder } from '../ui/folders.js';
 import { folderOf, nextBoard } from '../core/folders.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
 import { pack, unpack } from '../core/pack.js';
 import { scramble, LAYOUTS } from '../core/level.js';
-import { Game, decodeHistory } from '../core/game.js';
+import { Game, decodeHistory, stateFitsLevel } from '../core/game.js';
 import { P, ensureRenderer } from './state.js';
 import { layout, fitView } from './view.js';
 import { refreshTray } from './tray.js';
@@ -17,16 +17,17 @@ import { kick } from './loop.js';
 export async function openLevel(meta) {
   unlockAudio();
   try {
-    const lb = await store.getBytes('L_' + meta.id);
-    if (!lb) throw new Error('Level data missing');
-    const L = unpack(lb);
-    const level = { w: L.json.w, h: L.json.h, palette: L.arrays.palette, target: L.arrays.target };
+    const level = await loadLevel(meta);
     let st;
-    const sb = await store.getBytes('S_' + meta.id);
-    if (sb) {
-      const S = unpack(sb);
-      st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
-    }
+    try {
+      const sb = await store.getBytes('S_' + meta.id);
+      if (sb) {
+        const S = unpack(sb);
+        st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
+      }
+    } catch (e) { console.warn('Unreadable game state, shuffling a fresh board', e); st = null; }
+    // A broken or mismatched save starts over rather than breaking the board.
+    if (st && !stateFitsLevel(level, st)) { console.warn('Saved game does not fit the picture, shuffling a fresh board'); st = null; }
     // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
     if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);

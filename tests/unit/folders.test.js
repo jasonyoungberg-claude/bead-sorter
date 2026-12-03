@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
-  uniqueFolderName, cleanFolderName, migrateFolders, isProtectedFolder, isProtectedBoard,
+  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, splitStarters,
 } from '../../src/core/folders.js';
 
 let n = 0;
@@ -67,11 +67,25 @@ describe('folders', () => {
     expect(isProtectedBoard(board('Mine', { folder: undefined }))).toBe(false);
   });
 
-  it('moves boards from older saves into folders', () => {
-    const metas = [{ name: 'Cactus' }, { name: 'My art' }, { name: 'Kept', folder: 'Mine' }];
-    expect(migrateFolders(metas, ['Cactus', 'Sunset'])).toBe(true);
-    expect(metas.map((m) => m.folder)).toEqual([STARTERS, UPLOADS, 'Mine']);
-    expect(migrateFolders(metas, ['Cactus'])).toBe(false);
+  it('separates starter progress from the player\'s own boards', () => {
+    const starters = [{ id: starterId('Little heart'), name: 'Little heart' }, { id: starterId('Cactus'), name: 'Cactus' }];
+    expect(starters[0].id).toBe('starter-little-heart');
+    const stored = [
+      { id: 'u1', name: 'Mine', folder: 'Art', created: 9 },
+      { id: 'old2', name: 'Cactus', created: 5, progress: 0.4 }, // a second "Cactus" before folders: the player's own
+      { id: 'old1', name: 'Cactus', created: 1, progress: 0.7 }, // the seeded starter from an older save
+      { id: 'u2', name: 'Loose', created: 3 }, // before folders: goes to Uploads
+      { id: 'u3', name: 'Sneaky', folder: 'starter pictures', created: 4 }, // not a starter: out of the protected folder
+      { id: 'starter-little-heart', name: 'Broken name', progress: 0.2, done: false, started: true },
+      { id: 'starter-gone', name: 'Removed starter' },
+      null, 'junk', { name: 'no id' },
+    ];
+    const { own, progress, moved } = splitStarters(stored, starters);
+    expect(own.map((m) => `${m.id} ${m.folder}`)).toEqual(['u1 Art', 'u2 Uploads', 'u3 Uploads', 'old2 Uploads']);
+    expect(progress.get('starter-cactus').progress).toBe(0.7);
+    expect(progress.get('starter-little-heart').started).toBe(true);
+    expect(moved).toEqual([['old1', 'starter-cactus']]);
+    expect(splitStarters(null, starters)).toEqual({ own: [], progress: new Map(), moved: [] });
   });
 });
 

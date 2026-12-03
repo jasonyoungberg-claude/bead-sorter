@@ -34,7 +34,8 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - In a folder, pictures you've started come first (highest % first), then untouched ones, then finished ones; ties
   are alphabetical. A picture's menu can move it to another folder; the folder's menu renames or deletes it.
 - The Starter pictures folder is protected: it can't be renamed or deleted, nothing else goes in it, and its pictures
-  can only be started over (not renamed, moved or deleted).
+  can only be started over (not renamed, moved or deleted). They are built into the game, so a broken save can't
+  change or remove them; a saved game that doesn't fit its picture is replaced by a fresh shuffle.
 - Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
   opens the first unfinished picture in the folder's order.
 

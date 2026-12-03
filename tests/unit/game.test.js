@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Game, decodeHistory } from '../../src/core/game.js';
+import { Game, decodeHistory, stateFitsLevel } from '../../src/core/game.js';
 import { makeLevel, makeState } from './helpers.js';
 
 // 4x1 board: holes want [1,1,2,2]; beads start swapped as [2,2,1,1].
@@ -197,5 +197,23 @@ describe('flight order (costOrder) and selection depth', () => {
     const a = [...g.costOrder(12, () => true, 6)], b = [...g.costOrder(12, () => true, 6)];
     expect(a).toEqual([12, 7, 13, 17, 11, 8]);
     expect(b).toEqual(a);
+  });
+});
+
+describe('saved state check', () => {
+  const level = makeLevel(3, 1, [1, 2, 0], 2);
+  it('accepts a state that matches the picture', () => {
+    expect(stateFitsLevel(level, makeState([2, 1, 0], 2))).toBe(true);
+    const st = makeState([2, 0, 0], 2);
+    st.tray[1] = 1;
+    expect(stateFitsLevel(level, st)).toBe(true);
+  });
+  it('rejects states from another picture or a broken save', () => {
+    expect(stateFitsLevel(level, makeState([2, 1], 2))).toBe(false); // wrong size
+    expect(stateFitsLevel(level, makeState([2, 1, 0], 3))).toBe(false); // tray for another palette
+    expect(stateFitsLevel(level, makeState([2, 2, 0], 2))).toBe(false); // bead counts don't match the holes
+    expect(stateFitsLevel(level, makeState([2, 0, 1], 2))).toBe(false); // bead outside a hole
+    expect(stateFitsLevel(level, makeState([3, 1, 0], 2))).toBe(false); // unknown color
+    expect(stateFitsLevel(level, null)).toBe(false);
   });
 });
