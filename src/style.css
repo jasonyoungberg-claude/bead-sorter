@@ -86,6 +86,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .win-stats { color: var(--muted); margin: 4px 0 14px; }
 .win-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.9); } }
+.reroll-menu { position: absolute; right: 8px; top: calc(60px + var(--st)); width: min(300px, calc(100vw - 16px)); display: none;
+  flex-direction: column; gap: 8px; padding: 12px; background: #1c1f27f2; border: 1px solid var(--line); border-radius: 16px;
+  backdrop-filter: blur(8px); box-shadow: 0 8px 24px #0006; z-index: 10; }
+.reroll-menu.show { display: flex; }
+.reroll-head { font-weight: 700; font-size: 14px; }
+.reroll-list { display: flex; flex-direction: column; gap: 6px; }
+.reroll-list .btn { height: auto; min-height: 40px; padding: 7px 12px; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; }
+.reroll-list .btn small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.reroll-list .btn.current { border-color: var(--accent); }
+.reroll-menu .small { margin: 0; font-size: 12px; }
 
 /* Modal + toast */
 .modal { position: fixed; inset: 0; background: #0009; display: none; align-items: center; justify-content: center; z-index: 20; }

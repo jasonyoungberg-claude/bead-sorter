@@ -26,29 +26,47 @@ export async function openLevel(meta) {
       const S = unpack(sb);
       st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo), redo: decodeHistory(S.arrays.redo) };
     } else {
-      const seed = (Math.random() * 2 ** 31) | 0;
-      st = { ...scramble(level, seed, settings.layout), seed, moves: 0 };
+      st = newGame(level, settings.layout);
     }
-    const renderer = ensureRenderer();
-    renderer.setLevel(level, st.beads);
-    const game = new Game(level, st);
-    Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
-      pending: new Uint32Array(game.n + 1), findCursor: 0, winShown: game.won, vel: null, viewAnim: null });
-    const n = game.n;
-    P.palF = new Float32Array(n * 3 + 3);
-    for (let i = 0; i < n * 3; i++) P.palF[i + 3] = level.palette[i] / 255;
-    $('levelName').textContent = meta.name;
-    $('winPanel').classList.remove('show');
-    showScreen('play');
-    refreshTray();
-    layout();
-    fitView(false);
-    updateHud();
-    kick();
+    startGame(meta, level, st, true);
   } catch (e) {
     console.error(e);
     toast(e.message || String(e), 4000);
   }
+}
+
+/** A fresh, scrambled game state for `level`. */
+function newGame(level, layoutName) {
+  const seed = (Math.random() * 2 ** 31) | 0;
+  return { ...scramble(level, seed, layoutName), seed, layout: layoutName, moves: 0 };
+}
+
+/** Show a game state on the play screen; `fit` resets the view to the whole board. */
+function startGame(meta, level, st, fit) {
+  const renderer = ensureRenderer();
+  renderer.setLevel(level, st.beads);
+  const game = new Game(level, st);
+  Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
+    pending: new Uint32Array(game.n + 1), findCursor: 0, winShown: game.won, vel: null, viewAnim: null });
+  P.layout = st.layout || '';
+  const n = game.n;
+  P.palF = new Float32Array(n * 3 + 3);
+  for (let i = 0; i < n * 3; i++) P.palF[i + 3] = level.palette[i] / 255;
+  $('levelName').textContent = meta.name;
+  $('winPanel').classList.remove('show');
+  showScreen('play');
+  refreshTray();
+  layout();
+  if (fit) fitView(false);
+  updateHud();
+  kick();
+}
+
+/** Start the open picture over with a new random starting layout (the reroll menu). Keeps the view. */
+export function rerollLevel(layoutName) {
+  if (!P.game) return;
+  startGame(P.meta, P.level, newGame(P.level, layoutName), false);
+  saveNow();
 }
 
 export function goMenu() {
@@ -66,7 +84,7 @@ export function saveNow() {
   const g = P.game;
   if (!g) return;
   const h = g.serializeHistory();
-  const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed },
+  const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap, moves: g.moves, seed: P.seed, layout: P.layout },
     { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
   const m = P.meta;
   m.progress = g.correctTotal / g.N; m.done = g.won; m.played = Date.now();

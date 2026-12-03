@@ -12,6 +12,7 @@ import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
 import { initInput } from './play/input.js';
+import { initReroll, isRerollOpen, closeReroll } from './play/reroll.js';
 
 initLibrary();
 initImport();
@@ -19,12 +20,14 @@ initSettings();
 initSession();
 initView();
 initInput();
+initReroll();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
     if (isBuildsOpen()) closeBuilds();
     else if (isSettingsOpen()) closeSettings();
+    else if (isRerollOpen()) closeReroll();
     else if (P.game) goMenu();
     else CapApp.exitApp();
   });

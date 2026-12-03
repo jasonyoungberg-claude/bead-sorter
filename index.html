@@ -66,7 +66,16 @@
         <button class="btn icon ghost" id="redoBtn" title="Redo">
           <svg viewBox="0 0 24 24" data-lucide="redo-2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></svg>
         </button>
+        <button class="btn icon ghost" id="rerollBtn" title="Reroll the starting layout">
+          <svg viewBox="0 0 24 24" data-lucide="dices"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
+        </button>
       </header>
+      <!-- Reroll menu (play/reroll.js): one button per layout in #optLayout -->
+      <div id="rerollMenu" class="reroll-menu">
+        <div class="reroll-head">Reroll starting layout</div>
+        <div id="rerollList" class="reroll-list"></div>
+        <p class="small">Tap a layout to reshuffle this picture, again for another roll. Starts the picture over.</p>
+      </div>
       <div id="trayLabel" class="tray-label"></div>
       <div id="selBadge" class="sel-badge"></div>
       <div id="winPanel" class="win">
@@ -89,7 +98,8 @@
         <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
         <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
         <label class="row"><span>Bead layout for new games</span>
-          <select id="optLayout"><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
+          <select id="optLayout"><option value="groups">Color groups</option><option value="patches">Patches</option>
+            <option value="swap">Swapped colors</option><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
         </label>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
         <div class="row builds-row" id="prSavesRow"><span>PR saves<small class="small">A copy of your real saves, made the

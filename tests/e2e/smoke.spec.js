@@ -118,6 +118,37 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('reroll menu reshuffles the open picture with the picked layout', async ({ page }) => {
+  await page.locator('#levels .card', { hasText: 'Sunset' }).click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
+  const before = await beads();
+
+  await page.click('#rerollBtn');
+  await expect(page.locator('#rerollMenu')).toHaveClass(/show/);
+  await expect(page.locator('#rerollList .btn')).toHaveCount(5);
+  await page.locator('#rerollList .btn[data-layout="swap"]').click();
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('swap');
+  await expect(page.locator('#rerollList .btn.current')).toHaveAttribute('data-layout', 'swap');
+  const after = await beads();
+  expect(after).not.toBe(before);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+  expect(saved.layout).toBe('swap');
+
+  // A press on the board closes the menu without picking anything up.
+  await page.mouse.click(200, 300);
+  await expect(page.locator('#rerollMenu')).not.toHaveClass(/show/);
+  expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
+
+  // The rerolled board is what gets saved.
+  await page.click('#backBtn');
+  await page.reload();
+  await page.locator('#levels .card', { hasText: 'Sunset' }).click();
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  expect(await beads()).toBe(after);
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('swap');
+});
+
 test('import a pasted upscaled image', async ({ page }) => {
   // 4x4 two-color checker upscaled 3x → expect a 4x4 level.
   const name = await page.evaluate(async () => {
