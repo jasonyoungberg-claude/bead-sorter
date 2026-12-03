@@ -63,10 +63,39 @@ vec3 withSymbol(vec3 col, vec2 p, int id, vec3 c, float aa, float amt){
 // Brightness change of a facet tilted along t (0 = flat, facing the viewer) under the shared light.
 float facet(vec2 t){ vec3 L = normalize(LIGHT); return dot(normalize(vec3(t, 1.0)), L) - L.z; }
 vec3 lightUp(vec3 c, float s){ return c * (1.0 + 1.2 * s) + vec3(0.18 * max(s, 0.0)); }
-// A filled bead: flat top in exactly its color, with bevelled edges lit from the top left.
+// Light on a flat facet tilted along t: brightness change in x, a white glint in y.
+vec2 facetLight(vec2 t){
+  vec3 n = normalize(vec3(t, 1.0)), h = normalize(normalize(LIGHT) + vec3(0.0, 0.0, 1.0));
+  return vec2(facet(t), pow(max(dot(n, h), 0.0), 24.0));
+}
+// The octagon bead's cut-gem top, like a brilliant's crown: a flat table (exactly the bead's color, where the
+// symbol sits), a star facet on each table side pointing out to the girdle, and a kite facet at each corner.
+// Returns the facets' light (x brightness, y glint) and in z how much of the point is facet rather than table.
+vec3 gemTop(vec2 f, float R, float aa){
+  const float Q = 0.7853981634, TAN = 0.4142135624, T_STAR = 0.42, T_KITE = 0.8, TABLE = 0.52;
+  float k = floor(atan(f.y, f.x) / Q + 0.5);           // nearest side
+  vec2 n = vec2(cos(k * Q), sin(k * Q));
+  float h = dot(f, n), w = dot(f, vec2(-n.y, n.x));    // across toward the side, and along it
+  float rt = TABLE * R, t0 = rt * TAN;
+  // Star triangle: table side (rt, ±t0) to the girdle midpoint (R, 0); outside it is the corner's kite.
+  float dStar = (t0 * (h - R) + (R - rt) * abs(w)) / length(vec2(t0, R - rt));
+  float sw = w < 0.0 ? -1.0 : 1.0;
+  vec2 corner = vec2(cos((k + 0.5 * sw) * Q), sin((k + 0.5 * sw) * Q));
+  vec2 l = mix(facetLight(n * T_STAR), facetLight(corner * T_KITE), smoothstep(-aa, aa, dStar));
+  float crown = smoothstep(-aa, aa, h - rt);
+  // A faint line where facets meet, as on a cut stone.
+  float edge = max(smoothstep(aa * 1.3, 0.0, abs(h - rt)), smoothstep(aa * 1.3, 0.0, abs(dStar)) * crown);
+  return vec3(l.x * crown - 0.05 * edge, l.y * crown, crown);
+}
+// A filled bead: flat top in exactly its color, with bevelled edges lit from the top left (the octagon is a cut gem).
 vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
   float d = sdBead(f, r);
   float cov = smoothstep(aa, -aa, d);
+  if (uShape == 2) {
+    vec3 g = gemTop(f, r * 0.96, aa);
+    vec3 col = lightUp(bc, g.x) + vec3(0.35 * g.y) * g.z + vec3(0.09 + 0.3 * max(g.x, 0.0)) * g.z * darkness(bc) * DARK_EDGE;
+    return vec4(col, cov);
+  }
   float bev = smoothstep(-0.085, -0.06, d);
   float s = facet(sdGrad(f, r, d) * 0.75 * bev);
   vec3 col = lightUp(bc, s) + vec3(0.09 + 0.3 * max(s, 0.0)) * bev * darkness(bc) * DARK_EDGE;
