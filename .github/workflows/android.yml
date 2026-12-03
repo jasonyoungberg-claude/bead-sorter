@@ -12,7 +12,6 @@ on:
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
-      - 'src/platform/updater.js'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 permissions:

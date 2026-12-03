@@ -6,11 +6,11 @@ import { $, toast } from './dom.js';
 import { closeSettings, forgetSettings } from './settings.js';
 import { BUILD, STORAGE_SUFFIX } from '../platform/build-info.js';
 import { store } from '../platform/storage.js';
-import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToInstalled,
-  confirmBuild } from '../platform/builds.js';
+import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToMain,
+  confirmBuild, savedMain, installedBuild } from '../platform/builds.js';
 
 const prNumber = Number((/^pr-(\d+)$/.exec(BUILD.channel) || [])[1]) || 0;
-let running = false; // true while this is a downloaded PR build, false for the build inside the APK
+let running = false; // true while this is a downloaded PR build (not main, not the APK's own build)
 let busy = false;
 
 export const isBuildsOpen = () => $('builds').classList.contains('show');
@@ -45,19 +45,20 @@ async function run(label, fn) {
   } finally { busy = false; }
 }
 
-const toInstalled = () => run('the installed version', switchToInstalled);
+const toMain = () => run('the main version', switchToMain);
 const toPreview = (n) => run(`PR #${n}`, () =>
   switchToPreview(n, (done, total) => toast(`Downloading PR #${n}… ${done}/${total}`, 60000)));
 
 async function render() {
   const list = $('buildList');
   list.replaceChildren(el('p', 'small', 'Loading…'));
-  let info = null, previews = null;
-  try { info = await App.getInfo(); } catch {}
+  let previews = null;
   try { previews = await listPreviews(); } catch {}
+  // Main: the newest main update downloaded for this APK, or the APK's own build (BUILD when main is running).
+  const main = running ? await savedMain() : BUILD;
+  const mainDetail = main ? `${main.version} · build ${main.build}` : `build ${await installedBuild()}`;
 
-  const rows = [item('Installed version', info ? `${info.version} · build ${info.build}` : '',
-    running ? '' : 'Running', running ? toInstalled : null)];
+  const rows = [item('Main version', mainDetail, running ? '' : 'Running', running ? toMain : null)];
   for (const p of previews || []) {
     const detail = [p.branch, String(p.sha || '').slice(0, 7), p.updated].filter(Boolean).join(' · ');
     const title = `PR #${p.number}${p.title ? ' ' + p.title : ''}`;
@@ -112,7 +113,7 @@ function initPrSaves() {
 /** Call after the library has loaded: confirms this build boots, then shows the switcher where it is supported. */
 export async function initBuilds() {
   initPrSaves();
-  running = !!(await runningDownload());
+  running = !!(await runningDownload()) && BUILD.channel !== 'main';
   await confirmBuild();
   if (!buildSwitchSupported()) return;
   $('buildsRow').classList.add('show');

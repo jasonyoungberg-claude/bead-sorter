@@ -66,18 +66,20 @@ that touch Android or dependency files; `ci.yml` runs the tests and build on eve
 
 ## Android releases
 Every push to `main` builds a release APK signed with the project's permanent key and publishes it to
-https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk. The installed app checks
-`apk/version.json` when it starts or resumes and shows an **Update** button when a newer build is out. Android asks
-once to allow installs from Bead Sorter ("Install unknown apps"), then asks to confirm each update.
+https://jasonyoungberg-claude.github.io/bead-sorter/apk/bead-sorter.apk, and the web build to the site root.
+The installed app checks the site's `build.json` when it starts or resumes and shows an **Update** button when a newer
+build is out. Tapping it downloads the new web files into the app and restarts it, with no install and no extra
+permission. Only a version that changes the native app (files in `android/`, `capacitor.config.json` or the
+Capacitor packages) needs a new APK; then the button says **Download** and opens the APK in the browser to install.
 
 ### Testing pull requests in the app
 Settings → **Pull request builds** lists the open pull requests. Tap one to download its web build and run it inside
-the installed app; tap **Installed version** to go back. A bar on the menu shows which PR is running. The first time
+the installed app; tap **Main version** to go back. A bar on the menu shows which PR is running. The first time
 a PR build runs, it copies your real saves and settings; from then on it keeps its own, so nothing you do in a PR build
 touches the real ones. Settings → PR saves → **Copy again** throws the PR's saves away and copies the real ones again. Only PRs that don't change anything native (files in `android/`, `capacitor.config.json` or the
 Capacitor packages) can be run this way; the others are marked "Needs a new APK" and need their test APK instead.
-If a PR build won't start, close and reopen the app to get the previous build back. Installing an app update always
-returns to the installed version.
+If a PR build (or an update) won't start, close and reopen the app to get the previous build back. Installing a new
+APK always returns to the build inside it.
 
 Signing needs three secrets in a GitHub environment named `release` (Settings → Environments), limited to the `main`
 branch: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded), `ANDROID_KEYSTORE_PASSWORD` and
