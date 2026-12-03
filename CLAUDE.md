@@ -158,10 +158,10 @@ at the next `store.init()`). Developer mode lives in sessionStorage (`bs-dev`), 
   fingerprint (`scripts/native-fingerprint.mjs`: tracked `android/` files, `capacitor.config.json`, `@capacitor/*`
   versions) matches the installed APK can be downloaded and run in place, using Capacitor's `WebView.setServerBasePath`.
   PR builds are never persisted, so the app always starts on main and a broken PR build is undone by restarting it;
-  a main update persists once it calls `confirmBuild()` at boot. Downloaded PR builds are cached under `pr-cache/builds/` (the newest
-  download of each PR, the 10 most recently used) and reused until the PR's build changes, also offline; main updates
-  live in `builds/` and record that they booted in their own `saved.json` as well as in localStorage. Keep `initBuilds()` in the boot sequence and
-  `build.json` in `dist/`.
+  a main update persists once it calls `confirmBuild()` at boot. Downloaded PR builds are cached under
+  `pr-cache/builds/` (the newest download of each PR, the 10 most recently used) and reused until the PR's build
+  changes, also offline; main updates live in `builds/` and record that they booted in their own `saved.json` as well
+  as in localStorage. Keep `initBuilds()` in the boot sequence and `build.json` in `dist/`.
 - **APK** (`android.yml`): built only on pushes to `main` and on PRs touching the paths in its `paths:` filter.
   Keep that filter narrow; APK builds are slow and the owner wants to avoid needless rebuilds. On `main` the APK is
   signed with the release key (secrets in the `release` environment, readable only from `main`) and published to `/apk/` with `version.json`. Installed apps
