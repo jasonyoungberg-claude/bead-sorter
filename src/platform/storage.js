@@ -1,6 +1,7 @@
 // Persistence: IndexedDB on the web (persistent storage requested), app-private files on Android.
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { STORAGE_SUFFIX } from './build-info.js';
 
 const native = Capacitor.isNativePlatform();
 
@@ -21,7 +22,7 @@ let dbp = null;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
     if (typeof indexedDB === 'undefined') return rej(new Error('no idb'));
-    const r = indexedDB.open('bead-sorter', 1);
+    const r = indexedDB.open('bead-sorter' + STORAGE_SUFFIX, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);

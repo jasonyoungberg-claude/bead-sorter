@@ -2,20 +2,24 @@
 import { $ } from './dom.js';
 import { setSoundEnabled } from '../platform/audio.js';
 import { setHapticsEnabled } from '../platform/haptics.js';
+import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
+
+const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
 export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy' },
-  (() => { try { return JSON.parse(localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
+  (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })());
 
 export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
   $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
 }
-function saveSettings() { try { localStorage.setItem('bs-settings', JSON.stringify(settings)); } catch {} applySettings(); }
+function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
 export function isSettingsOpen() { return $('settings').classList.contains('show'); }
 export function closeSettings() { $('settings').classList.remove('show'); }
 
 export function initSettings() {
+  $('versionInfo').textContent = versionLabel();
   $('settingsBtn').addEventListener('click', () => $('settings').classList.add('show'));
   $('settingsClose').addEventListener('click', closeSettings);
   $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
