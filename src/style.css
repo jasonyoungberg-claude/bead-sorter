@@ -279,3 +279,4 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #impFolderName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 #importer.tune #impFolder { display: none; }
 #importer.bulk .imp-folder { max-width: 52vw; }
+#menu.protected-folder .folder-more { display: none; }

@@ -481,10 +481,13 @@ test('folders: bulk import into a new folder, win, next board, play random', asy
   await expect(page.locator('#importer')).toHaveClass(/bulk/);
   await expect(page.locator('#impFolderName')).toHaveText(/^Imported /);
 
-  // Choose the folder: the picker lists existing folders and takes a new name.
+  // Choose the folder: the picker takes a new name. The protected starter folder is neither listed nor allowed.
   await page.click('#impFolder');
   await expect(page.locator('#folderPick')).toHaveClass(/show/);
-  await expect(page.locator('#folderPickList .folder-opt')).toHaveText([/Starter pictures/]);
+  await expect(page.locator('#folderPickList .folder-opt')).toHaveCount(0);
+  await page.fill('#folderPickName', 'starter pictures');
+  await page.click('#folderPickNew');
+  await expect(page.locator('#folderPick')).toHaveClass(/show/);
   await page.fill('#folderPickName', 'Tiny');
   await page.click('#folderPickNew');
   await expect(page.locator('#impFolderName')).toHaveText('Tiny');
@@ -522,7 +525,7 @@ test('folders: bulk import into a new folder, win, next board, play random', asy
   await expect(page.locator('#play')).toHaveClass(/active/);
 });
 
-test('folders: started boards sort first; move, rename and pick a folder for one picture', async ({ page }) => {
+test('folders: started boards sort first; protected starters; move, rename and pick a folder', async ({ page }) => {
   // A move on Sunset puts it ahead of the untouched pictures.
   await openBoard(page, 'Sunset');
   const bead = await page.evaluate(() => {
@@ -536,13 +539,24 @@ test('folders: started boards sort first; move, rename and pick a folder for one
   await page.click('#backBtn');
   await expect(page.locator('#levels .card .name')).toHaveText(['Sunset', 'Cactus', 'Little heart', 'Ringed planet']);
 
-  // Move Cactus to a new folder.
+  // The starter folder is protected: no folder menu, and its pictures can only be started over.
+  await expect(page.locator('#folderMore')).toBeHidden();
   const cactus = page.locator('#levels .card', { hasText: 'Cactus' });
   await cactus.locator('.more').click();
-  await cactus.locator('[data-a=move]').click();
+  await expect(cactus.locator('.menu button')).toHaveText(['Start over']);
+  await page.click('#folderBack');
+
+  // Single imports go to Uploads; move one to a new folder.
+  const leaf = await pictures(page, [{ name: 'Fern', rows: ['gy', 'yg'] }]);
+  await page.evaluate((files) => window.__bs.importFiles(files), leaf);
+  await page.click('#impAdd');
+  await expect(page.locator('#folderName')).toHaveText('Uploads');
+  const fern = page.locator('#levels .card', { hasText: 'Fern' });
+  await fern.locator('.more').click();
+  await fern.locator('[data-a=move]').click();
   await page.fill('#folderPickName', 'Favorites');
   await page.click('#folderPickNew');
-  await expect(page.locator('#levels .card')).toHaveCount(3);
+  await expect(page.locator('#menu')).not.toHaveClass(/in-folder/); // Uploads is empty now
 
   // Rename it.
   await openFolder(page, 'Favorites');
@@ -560,7 +574,7 @@ test('folders: started boards sort first; move, rename and pick a folder for one
   await expect(page.locator('#impFolderName')).toHaveText('Plants');
   await page.click('#impAdd');
   await expect(page.locator('#folderName')).toHaveText('Plants');
-  await expect(page.locator('#levels .card .name')).toHaveText(['Cactus', 'Leaf']);
+  await expect(page.locator('#levels .card .name')).toHaveText(['Fern', 'Leaf']);
 
   // Delete the folder with everything in it.
   await page.click('#folderMore');
@@ -568,7 +582,7 @@ test('folders: started boards sort first; move, rename and pick a folder for one
   await page.click('#folderMenu [data-a=delete]');
   await expect(page.locator('#menu')).not.toHaveClass(/in-folder/);
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]);
-  expect(await page.evaluate(() => window.__bs.metas.length)).toBe(3);
+  expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
 });
 
 test('folders: saves from before folders keep their pictures', async ({ page }) => {

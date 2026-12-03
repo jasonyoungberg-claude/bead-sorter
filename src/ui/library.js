@@ -6,7 +6,7 @@ import { store } from '../platform/storage.js';
 import { pack } from '../core/pack.js';
 import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
-import { UPLOADS, STARTERS, boardsIn, isStarted, migrateFolders } from '../core/folders.js';
+import { UPLOADS, STARTERS, boardsIn, isStarted, isProtectedBoard, migrateFolders } from '../core/folders.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 
 /**
@@ -89,7 +89,7 @@ export function renderLibrary() {
       <div class="thumb"><img alt="" /></div>
       ${m.done ? '<div class="done">Done</div>' : ''}
       <button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-      <div class="menu"><button data-a="restart">Start over</button><button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button></div>
+      <div class="menu"><button data-a="restart">Start over</button>${isProtectedBoard(m) ? '' : '<button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button>'}</div>
       <div class="info"><div class="name"></div>
         <div class="meta">${m.w}×${m.h} · ${fmtNum(m.cells)} beads · ${m.colors} colors</div>
         <div class="bar"><div style="width:${m.done || isStarted(m) ? Math.round((m.progress || 0) * 100) : 0}%"></div></div></div>`;
@@ -104,6 +104,7 @@ export function renderLibrary() {
     menu.addEventListener('click', async (e) => {
       e.stopPropagation();
       const a = e.target.dataset.a;
+      if (a !== 'restart' && isProtectedBoard(m)) return; // starter pictures stay as they are
       if (a === 'delete') {
         if (e.target.dataset.armed) {
           await deleteLevels([m]); renderLibrary();

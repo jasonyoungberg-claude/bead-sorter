@@ -4,7 +4,7 @@ import { $, toast } from './dom.js';
 import { metas, saveMetas, renderLibrary, deleteLevels } from './library.js';
 import { openLevel } from '../play/session.js';
 import {
-  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName,
+  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, STARTERS,
 } from '../core/folders.js';
 
 const ICON_SHUFFLE = '<svg viewBox="0 0 24 24" data-lucide="shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/>' +
@@ -51,6 +51,7 @@ export function renderFolderBar() {
   $('menu').classList.toggle('in-folder', folder !== null);
   if (folder === null) return;
   $('folderName').textContent = folder;
+  $('menu').classList.toggle('protected-folder', isProtectedFolder(folder)); // no rename or delete
   const boards = boardsIn(metas, folder), done = boards.filter((m) => m.done).length;
   $('folderCount').textContent = `${boards.length} ${boards.length === 1 ? 'picture' : 'pictures'} · ${done} done`;
   const del = $('folderMenu').querySelector('[data-a=delete]');
@@ -89,6 +90,7 @@ export function pickFolder({ title = 'Move to folder', current = null, suggest =
     const list = $('folderPickList');
     list.innerHTML = '';
     for (const f of folderList(metas)) {
+      if (isProtectedFolder(f.name)) continue; // nothing else goes in there
       const b = document.createElement('button');
       b.className = 'folder-opt' + (f.name === current ? ' on' : '');
       b.innerHTML = `${ICON_FOLDER}<span class="fo-name"></span><span class="fo-count">${f.total}</span>`;
@@ -110,6 +112,7 @@ function donePick(name) {
 function pickNew() {
   const name = cleanFolderName($('folderPickName').value);
   if (!name) { toast('Type a name for the new folder'); $('folderPickName').focus(); return; }
+  if (isProtectedFolder(name)) { toast(`${STARTERS} is kept for the starter pictures`); $('folderPickName').focus(); return; }
   donePick(name);
 }
 export const isPickerOpen = () => !!F.pick;
@@ -117,6 +120,7 @@ export const closePicker = () => donePick(null);
 
 /** Move a board to another folder (from its card menu). */
 export async function moveBoard(m) {
+  if (isProtectedFolder(folderOf(m))) return;
   const to = await pickFolder({ title: `Move “${m.name}” to`, current: folderOf(m) });
   if (!to || to === folderOf(m)) return;
   m.folder = to;
@@ -127,11 +131,12 @@ export async function moveBoard(m) {
 
 async function folderAction(a, btn) {
   const folder = currentFolder();
-  if (folder === null) return;
+  if (folder === null || isProtectedFolder(folder)) return;
   if (a === 'rename') {
     $('folderMenu').classList.remove('open');
     const v = cleanFolderName(prompt('Folder name', folder));
     if (!v || v === folder) return;
+    if (isProtectedFolder(v)) { toast(`${STARTERS} is kept for the starter pictures`); return; }
     for (const m of metas) if (folderOf(m) === folder) m.folder = v;
     await saveMetas();
     showFolder(v);

@@ -33,6 +33,8 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
   adding one picture puts it in Uploads. Either way you can pick another folder before adding.
 - In a folder, pictures you've started come first (highest % first), then untouched ones, then finished ones; ties
   are alphabetical. A picture's menu can move it to another folder; the folder's menu renames or deletes it.
+- The Starter pictures folder is protected: it can't be renamed or deleted, nothing else goes in it, and its pictures
+  can only be started over (not renamed, moved or deleted).
 - Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
   opens the first unfinished picture in the folder's order.
 

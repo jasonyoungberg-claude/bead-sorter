@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
-  uniqueFolderName, cleanFolderName, migrateFolders,
+  uniqueFolderName, cleanFolderName, migrateFolders, isProtectedFolder, isProtectedBoard,
 } from '../../src/core/folders.js';
 
 let n = 0;
@@ -56,6 +56,15 @@ describe('folders', () => {
     expect(uniqueFolderName(metas, '   ')).toBe('New folder');
     expect(uniqueFolderName([board('a', { folder: 'x'.repeat(40) })], 'x'.repeat(50))).toBe('x'.repeat(38) + ' 2');
     expect(cleanFolderName('  two   words ')).toBe('two words');
+    expect(uniqueFolderName([], 'starter Pictures')).toBe('starter Pictures 2'); // kept for the starters
+  });
+
+  it('protects the starter pictures folder', () => {
+    expect(isProtectedFolder(STARTERS)).toBe(true);
+    expect(isProtectedFolder('starter pictures')).toBe(true);
+    expect(isProtectedFolder(UPLOADS)).toBe(false);
+    expect(isProtectedBoard(board('Cactus', { folder: STARTERS }))).toBe(true);
+    expect(isProtectedBoard(board('Mine', { folder: undefined }))).toBe(false);
   });
 
   it('moves boards from older saves into folders', () => {

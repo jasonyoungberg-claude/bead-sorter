@@ -7,6 +7,11 @@ export const MAX_FOLDER_NAME = 40;
 
 export const folderOf = (m) => m.folder || UPLOADS;
 
+/** The starter pictures folder is protected: it can't be renamed, deleted or receive other pictures, and its
+ * pictures can't be renamed, moved or deleted. No other folder may take its name. */
+export const isProtectedFolder = (name) => String(name || '').toLowerCase() === STARTERS.toLowerCase();
+export const isProtectedBoard = (m) => isProtectedFolder(folderOf(m));
+
 /** Played at least one move. Older saves have no `started`: any progress counts. */
 export const isStarted = (m) => (m.started === undefined ? (m.progress || 0) > 0 : !!m.started);
 
@@ -63,7 +68,7 @@ export const cleanFolderName = (s) => String(s || '').trim().replace(/\s+/g, ' '
 /** `base`, or `base 2`, `base 3`… so that no existing folder has that name. */
 export function uniqueFolderName(metas, base) {
   base = cleanFolderName(base) || 'New folder';
-  const taken = new Set(metas.map((m) => folderOf(m).toLowerCase()));
+  const taken = new Set(metas.map((m) => folderOf(m).toLowerCase()).concat(STARTERS.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
   for (let k = 2; ; k++) {
     const suffix = ' ' + k, name = base.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix;
