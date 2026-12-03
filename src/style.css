@@ -145,7 +145,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   border-radius: 12px; padding: 0 12px; font: inherit; font-weight: 600; user-select: text; -webkit-user-select: text; }
 /* Contexts: one picture; .bulk = all pictures side by side with shared settings; .tune = one of them on its own */
 #impBack, .imp-title, .imp-grid, #importer.bulk #impName, #importer.bulk #impCanvas, #importer.bulk .imp-fit,
-#importer.bulk .imp-manual, #importer.bulk .imp-single, #importer.bulk .imp-palette, #importer.tune #impCancel { display: none; }
+#importer.bulk .imp-manual, #importer.bulk .imp-single, #importer.bulk .imp-pal, #importer.tune #impCancel { display: none; }
 #importer.tune #impBack { display: inline-flex; }
 .imp-title { flex: 1; min-width: 0; font-weight: 650; padding-left: 4px; }
 #importer.bulk .imp-title { display: block; }
@@ -157,7 +157,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-queue .warn { color: #ffb35c; }
 .imp-queue .btn { height: 34px; }
 .imp-grid { position: absolute; inset: 0; overflow-y: auto; padding: 58px 10px 50px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 10px; align-content: start; touch-action: pan-y; }
+  grid-auto-rows: max-content; gap: 10px; align-content: start; touch-action: pan-y; }
 #importer.bulk .imp-grid { display: grid; }
 .imp-tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
   cursor: pointer; font: inherit; color: var(--text); text-align: left; padding: 0; }
@@ -170,7 +170,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-tile .t-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
 .imp-tile .t-warn { color: #ffb35c; }
 .imp-tile .t-own { color: var(--accent); }
-.imp-tile input { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+.imp-tile input { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
 .imp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .imp-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden;
   background: repeating-conic-gradient(#1a1d24 0 25%, #20242d 0 50%) 0 0/16px 16px; }
@@ -181,13 +181,18 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-stats { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: #14161cd8; padding: 4px 12px;
   border-radius: 10px; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .imp-stats.error { color: #ff9a7a; white-space: normal; text-align: center; max-width: 90%; }
-/* Fixed size: changing a setting never moves the picture or the controls */
-.imp-panel { flex: none; height: min(330px, 46vh); overflow-y: auto; padding: 8px 14px calc(var(--sb) + 14px);
-  background: var(--panel); border-top: 1px solid var(--line); }
+/* Fixed size: changing a setting never moves the picture or the controls. The palette sits above the settings and
+   never scrolls: its swatches shrink to fit every color. */
+.imp-side { flex: none; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
+.imp-pal { position: relative; flex: none; height: 52px; margin: 10px 14px 6px; }
+.imp-pal canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.imp-panel { flex: none; height: min(310px, 42vh); overflow-y: auto; padding: 4px 14px calc(var(--sb) + 14px); }
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   .imp-body { flex-direction: row; }
-  .imp-panel { width: 370px; height: auto; border-top: 0; border-left: 1px solid var(--line); }
+  .imp-side { width: 370px; border-top: 0; border-left: 1px solid var(--line); }
+  .imp-panel { flex: 1; min-height: 0; height: auto; }
 }
+.imp-manual.hide { display: none; }
 .imp-adv, #impPanel.advanced .imp-simple { display: none; }
 #impPanel.advanced .imp-adv { display: block; }
 .imp-adv-head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }

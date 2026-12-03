@@ -274,9 +274,9 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await page.click('#impMore');
   await expect(page.locator('#impPx')).toHaveValue(/^7\.[23]/);
   await page.locator('#impSquare').uncheck();
-  await expect(page.locator('#impPy')).toBeEnabled();
+  await expect(page.locator('#impPyRow')).toBeVisible();
   await page.locator('#impSquare').check();
-  await expect(page.locator('#impPy')).toBeDisabled();
+  await expect(page.locator('#impPyRow')).toBeHidden(); // square cells: one size, no height row
   expect(await page.locator('#impPanel').boundingBox()).toEqual(panel);
 
   // Background: the light border is pre-picked; "Outside" removes it and trims the margin.
@@ -289,6 +289,7 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await page.click('#impTabs button[data-t=colors]');
   await page.locator('.imp-adv .imp-max').fill('2');
   await expect(page.locator('#impStats')).toHaveText(/· 2 colors/);
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
   await page.click('#impView button[data-v=beads]');
 
   // Grid: "Every pixel" turns the fit off, Auto brings it back.
@@ -341,7 +342,7 @@ test('import editor: bulk import shows every picture with shared settings', asyn
   await expect(page.locator('#impAdd')).toHaveText('Done');
   await expect(page.locator('#impStats')).toHaveText(/^4×3 · /);
   await page.locator('.imp-simple .imp-merge').fill('5');
-  await expect(page.locator('.imp-simple .imp-palette .chip')).toHaveCount(2);
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
   await page.fill('#impName', 'Second');
   await page.click('#impAdd');
   await expect(page.locator('#importer')).toHaveClass(/bulk/);
@@ -356,6 +357,26 @@ test('import editor: bulk import shows every picture with shared settings', asyn
   await expect(page.locator('#levels .card')).toHaveCount(SAMPLES.length + 3);
   const names = await page.evaluate(() => window.__bs.metas.slice(0, 3).map((m) => `${m.name} ${m.w}x${m.h} ${m.colors}`));
   expect(names).toEqual(['pic3 4x3 2', 'Second 4x3 2', 'pic1 4x3 2']);
+});
+
+test('import editor: a large bulk import keeps its tiles full size', async ({ page }) => {
+  await page.evaluate(async () => {
+    const files = [];
+    for (let i = 0; i < 40; i++) {
+      const cv = document.createElement('canvas');
+      cv.width = 6; cv.height = 6;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 6, 6); ctx.fillStyle = `hsl(${i * 9},70%,50%)`; ctx.fillRect(1, 1, 4, 4);
+      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `p${i}.png`, { type: 'image/png' }));
+    }
+    await window.__bs.importFiles(files);
+  });
+  await expect(page.locator('.imp-tile')).toHaveCount(40);
+  await expect(page.locator('#impAdd')).toHaveText('Add 40');
+  const tile = page.locator('.imp-tile').last();
+  await tile.scrollIntoViewIfNeeded();
+  const box = await tile.boundingBox();
+  expect(box.height).toBeGreaterThan(box.width); // square picture plus its caption, not squashed
 });
 
 test('import editor: cancel adds nothing', async ({ page }) => {

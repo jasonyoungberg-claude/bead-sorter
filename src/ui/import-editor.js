@@ -176,20 +176,37 @@ function seg(id, attr, value) {
 
 const sameGrid = (a, b) => a.px === b.px && a.py === b.py && a.ox === b.ox && a.oy === b.oy;
 
-/** Show the palette of the current picture as chips. */
-function paletteChips(L) {
-  document.querySelectorAll('.imp-palette').forEach((pal) => {
-    pal.innerHTML = '';
-    if (!L) return;
-    const n = L.palette.length / 3;
-    for (let i = 0; i < Math.min(n, 96); i++) {
-      const c = document.createElement('span');
-      c.className = 'chip';
-      c.style.background = `rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`;
-      pal.appendChild(c);
-    }
-    if (n > 96) pal.insertAdjacentHTML('beforeend', `<span class="small">+${n - 96} more</span>`);
-  });
+/**
+ * Palette strip above the settings: every color of the current picture, never scrolled. Swatches take the largest
+ * size (up to 26 px) at which all of them fit; past a few hundred colors they become small squares without gaps.
+ */
+function drawPalette() {
+  const L = E.ctx === 'bulk' ? null : E.level, box = $('impPal'), cv = $('impPalCanvas');
+  const n = L ? L.palette.length / 3 : 0, W = box.clientWidth, H = box.clientHeight;
+  box.dataset.count = n;
+  if (!W || !H) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!n) return;
+  let s = 26, g = 6, cols = 1, rows = 1;
+  for (; s > 0.5; s -= 0.5) {
+    g = s >= 12 ? 6 : s >= 6 ? 2 : s >= 3 ? 1 : 0;
+    cols = Math.max(1, Math.floor((W + g) / (s + g)));
+    rows = Math.ceil(n / cols);
+    if (rows * (s + g) - g <= H) break;
+  }
+  const y0 = (H - (rows * (s + g) - g)) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = (i % cols) * (s + g), y = y0 + Math.floor(i / cols) * (s + g);
+    ctx.fillStyle = `rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`;
+    ctx.beginPath();
+    if (s >= 6) ctx.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); else ctx.rect(x, y, s, s);
+    ctx.fill();
+    if (s >= 6) { ctx.strokeStyle = '#ffffff30'; ctx.lineWidth = s >= 12 ? 2 : 1; ctx.stroke(); }
+  }
 }
 
 export function refreshPanel() { if (E.open) syncControls(); }
@@ -206,8 +223,8 @@ function syncControls() {
     const g = E.s.grid, d = E.auto.detect;
     set('impPx', round2(g.px)); set('impPy', round2(g.py)); set('impOx', round2(g.ox)); set('impOy', round2(g.oy));
     $('impSquare').checked = E.square;
-    $('impPy').disabled = E.square;
-    $('impPy').closest('.stepper').querySelectorAll('button').forEach((b) => { b.disabled = E.square; });
+    $('impPyRow').classList.toggle('hide', E.square);
+    $('impPxLabel').textContent = E.square ? 'Cell size (px)' : 'Cell width (px)';
     if (E.sampled) { set('impCols', E.sampled.W); set('impRows', E.sampled.H); }
     const isAuto = sameGrid(g, d.grid), isPixels = sameGrid(g, PIXELS);
     seg('impGridSeg', 'g', isAuto && d.how !== 'pixels' ? 'auto' : isPixels ? 'pixels' : '');
@@ -248,7 +265,7 @@ function syncControls() {
   $('impRare').value = cur.colors.rare || 0;
   $('impRareV').textContent = cur.colors.rare ? `<${cur.colors.rare}%` : 'Off';
   seg('impPick', 'p', cur.colors.pick);
-  paletteChips(bulk ? null : E.level);
+  drawPalette();
 
   const add = $('impAdd');
   if (bulk) {
@@ -534,4 +551,5 @@ export function initImportEditor() {
   $('impPick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setColors({ pick: b.dataset.p }); });
   initGestures();
   new ResizeObserver(() => { if (E.open && E.ctx !== 'bulk') { resize(); draw(); } }).observe($('impStage'));
+  new ResizeObserver(() => { if (E.open) drawPalette(); }).observe($('impPal'));
 }
