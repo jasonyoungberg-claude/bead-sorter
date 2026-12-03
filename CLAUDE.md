@@ -47,7 +47,7 @@ src/
     builds.js          Downloaded web builds (main updates and PR builds) run in place of the APK's own (no new APK).
   render/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
-    bead-styles.js     GLSL for the selectable bead/cell looks (settings.beadStyle) and the per-color symbol table.
+    bead-styles.js     GLSL for the selectable filled-bead looks (settings.beadStyle).
   ui/                  Menu screen and app-wide UI.
     dom.js             $(id), toast(), showScreen().
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.

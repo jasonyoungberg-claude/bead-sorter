@@ -6,7 +6,7 @@ import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
-export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy', beadStyle: 'pegboard' },
+export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy', beadStyle: 'dome' },
   // PR builds start from the real game's settings until they save their own.
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
 

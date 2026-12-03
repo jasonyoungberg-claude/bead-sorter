@@ -52,7 +52,7 @@ function frame(ts) {
       const p = slotPos(k);
       if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
       const sel = selTray && selTray.color === c && o < selTray.count ? 1 : 0;
-      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.glyphs[c]);
+      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel);
     }
   }
   for (; k < tr.shown; k++) {
@@ -73,7 +73,7 @@ function frame(ts) {
     const dist = Math.hypot(dp.x - sp.x, dp.y - sp.y);
     const lift = Math.sin(Math.PI * q) * Math.min(70, dist * 0.22);
     const rr = Math.max(2.5, sr + (dr - sr) * e) * (1 + 0.28 * Math.sin(Math.PI * q));
-    r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.glyphs[f.c]);
+    r.sprite(sp.x + (dp.x - sp.x) * e, sp.y + (dp.y - sp.y) * e - lift, rr, pal.subarray(f.c * 3, f.c * 3 + 3), 0, 0);
   }
   P.flights = keep;
   // sparkles

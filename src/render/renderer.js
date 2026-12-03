@@ -1,6 +1,6 @@
 // WebGL2 renderer. The board is one full-screen fragment shader that reads per-cell data from
 // integer textures, so cost depends on screen pixels, not board size. Tray and flying beads are instanced sprites.
-import { STYLE_COMMON, BOARD_STYLED, styleIndex, assignGlyphs } from './bead-styles.js';
+import { STYLE_COMMON, BOARD_STYLED, styleIndex } from './bead-styles.js';
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);
@@ -53,7 +53,6 @@ out vec4 o;
 ${COMMON}
 ${STYLE_COMMON}
 vec3 pal(uint i){ int k = int(i) - 1; return texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).rgb; }
-int palGlyph(uint i){ int k = int(i) - 1; return int(texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).a * 255.0 + 0.5); }
 ${BOARD_STYLED}
 void main(){
   vec2 css = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
@@ -149,18 +148,15 @@ void main(){
   vec2 f = vF * 0.5;
   float aa = vAA;
   int kind = int(vK.x + 0.5);
-  float sel = mod(vK.y, 2.0), alpha = vK.z;
-  int glyph = int(vK.y * 0.5);
+  float sel = vK.y, alpha = vK.z;
   float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
   vec4 res = vec4(0.0);
   if (kind == 0 && uStyle != 0) {
     vec2 off = sel > 0.5 ? vec2(0.0, -0.06) : vec2(0.0);
-    float shd = smoothstep(0.48, 0.26, length(f - vec2(0.03, 0.08)));
-    float ro = uStyle == 1 || uStyle == 4 ? 0.4 : 0.37;
-    vec4 bb = uStyle == 4 ? domeBead(f - off, ro, 0.0, vCol, aa) : domeBead(f - off, ro, ro * 0.33, vCol, aa);
+    float shd = smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07), BEAD_R));
+    vec4 bb = beadShape(f - off, BEAD_R, vCol, aa);
     vec3 col = bb.rgb; float a = bb.a;
-    if (uStyle == 4) { float d = sdGlyph((f - off) / 0.2, glyph) * 0.2; col = mix(col, inkFor(vCol), 0.85 * smoothstep(aa, -aa, d)); }
-    if (sel > 0.5) { float ring = smoothstep(aa * 1.6 + 0.014, 0.0, abs(length(f - off) - ro - 0.04)); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
+    if (sel > 0.5) { float ring = smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
     res = vec4(col * a, a + 0.38 * shd * (1.0 - a));
   } else if (kind == 0) {
     vec2 off = sel > 0.5 ? vec2(0.0, -0.06) : vec2(0.0);
@@ -258,7 +254,6 @@ export class Renderer {
     this.instCount = 0;
     this.tex = {};
     this.style = 'classic'; // bead look, a name from BEAD_STYLES (bead-styles.js)
-    this.glyphs = new Uint8Array(1);
     this.dirty = { cells: null, flags: null, anim: null };
   }
 
@@ -271,12 +266,11 @@ export class Renderer {
   }
   beginSprites() { this.instCount = 0; }
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle
-  // glyph: the color's symbol (symbols style), from this.glyphs[color].
-  sprite(x, y, r, rgb, kind, sel = 0, alpha = 1, glyph = 0) {
+  sprite(x, y, r, rgb, kind, sel = 0, alpha = 1) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]; d[o + 4] = rgb[1]; d[o + 5] = rgb[2];
-    d[o + 6] = kind; d[o + 7] = sel + 2 * glyph; d[o + 8] = alpha;
+    d[o + 6] = kind; d[o + 7] = sel; d[o + 8] = alpha;
   }
 
   makeTex(internal, format, type, w, h, data) {
@@ -307,12 +301,11 @@ export class Renderer {
     this.flags = new Uint8Array(w * h);
     this.anim = new Float32Array(w * h);
     const n = palette.length / 3;
-    this.glyphs = assignGlyphs(palette);
     const pw = 1024, ph = Math.max(1, Math.ceil(n / pw));
     const pd = new Uint8Array(pw * ph * 4);
     for (let i = 0; i < n; i++) {
       // palette stored as sRGB bytes; shader works in that space which is fine for a stylised look
-      pd[i * 4] = palette[i * 3]; pd[i * 4 + 1] = palette[i * 3 + 1]; pd[i * 4 + 2] = palette[i * 3 + 2]; pd[i * 4 + 3] = this.glyphs[i + 1];
+      pd[i * 4] = palette[i * 3]; pd[i * 4 + 1] = palette[i * 3 + 1]; pd[i * 4 + 2] = palette[i * 3 + 2]; pd[i * 4 + 3] = 255;
     }
     this.tex.cells = this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells);
     this.tex.flags = this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags);
