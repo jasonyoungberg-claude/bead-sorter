@@ -164,9 +164,13 @@ void main(){
     vec3 col = hc;
     if (kind == 2) {
       col *= 0.6;
-      float body = sdRBox(f - vec2(0.0, 0.07), vec2(0.13, 0.10), 0.03);
-      float shackle = max(abs(length(f - vec2(0.0, -0.02)) - 0.085) - 0.022, f.y - (-0.0));
-      float lk = min(body, shackle);
+      // Lucide "lock" (24-unit icon, 2-unit round stroke) drawn as a distance field, 0.44 wide in slot units.
+      const float LS = 0.44 / 24.0;
+      vec2 q = f / LS + 12.0;
+      float body = abs(sdRBox(q - vec2(12.0, 16.5), vec2(9.0, 5.5), 2.0));
+      vec2 qs = vec2(abs(q.x - 12.0) - 5.0, q.y - clamp(q.y, 7.0, 11.0));
+      float shackle = min(length(qs), q.y < 7.0 ? abs(length(q - vec2(12.0, 7.0)) - 5.0) : 1e3);
+      float lk = (min(body, shackle) - 1.0) * LS;
       col = mix(col, vec3(0.55, 0.58, 0.68), smoothstep(aa, -aa, lk));
     } else if (sel > 0.5) {
       float ring = smoothstep(0.05 + aa, 0.0, abs(length(f) - 0.30));

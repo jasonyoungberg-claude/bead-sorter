@@ -69,7 +69,7 @@ export function renderLibrary() {
     card.innerHTML = `
       <div class="thumb"><img alt="" /></div>
       ${m.done ? '<div class="done">Done</div>' : ''}
-      <button class="more" aria-label="Options"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+      <button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
       <div class="menu"><button data-a="restart">Start over</button><button data-a="rename">Rename</button><button data-a="delete" class="danger">Delete</button></div>
       <div class="info"><div class="name"></div>
         <div class="meta">${m.w}×${m.h} · ${fmtNum(m.cells)} beads · ${m.colors} colors</div>

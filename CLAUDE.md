@@ -65,6 +65,7 @@ src/
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
+public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
@@ -97,6 +98,12 @@ scripts/
   and keep work proportional to what changed.
 - `window.__bs` is a debug handle that the e2e tests depend on. Keep `P`, `store`, `importFiles`, `openLevel`
   and `metas` on it.
+- Icons come from [Lucide](https://lucide.dev/icons/) and nowhere else: don't hand-draw icons or mix in another set.
+  Find the icon on lucide.dev, copy its inner elements (no `width`/`height`/`stroke` attributes; `style.css` already
+  sets Lucide's 2px round stroke) into `<svg viewBox="0 0 24 24" data-lucide="<name>">`, inline in the HTML or the
+  JS template. The `data-lucide` name says which icon it is, so it can be checked or updated later. Don't add the
+  `lucide` npm package for this. The license ships in `public/licenses/lucide.txt`. Icons drawn on the canvas (the
+  tray padlock in `renderer.js`) trace the Lucide shape as a distance field; name the icon in a comment there.
 
 ### Save compatibility
 
