@@ -2,9 +2,12 @@
 import { P, renderer, now } from './state.js';
 import { clampView, boardToScreen } from './view.js';
 import { slotOf, slotPos } from './tray.js';
+import { fpsCap, pixelRatio } from '../ui/graphics.js';
+import { frameLimiter } from '../core/graphics.js';
 
 let lastFrame = 0;
 let arrivalsUntil = 0; // board "pop" animations finish ~0.35s after their arrival time
+const limiter = frameLimiter(); // frame-rate cap from the graphics settings
 
 export function kick() { P.dirtyFrame = true; if (!P.raf && P.game) P.raf = requestAnimationFrame(frame); }
 const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
@@ -20,6 +23,7 @@ function frame(ts) {
   P.raf = 0;
   const g = P.game;
   if (!g) return;
+  if (!limiter(ts, fpsCap())) { P.raf = requestAnimationFrame(frame); return; }
   const t = now();
   const dt = Math.min(0.05, lastFrame ? (ts - lastFrame) / 1000 : 0.016);
   lastFrame = ts;
@@ -84,7 +88,7 @@ function frame(ts) {
     r.sprite(s.x, s.y, s.r * (1 - a * 0.5), s.rgb, 3, 0, 1 - a);
   }
   P.sparkles = sk;
-  r.draw({ view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash });
+  r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash });
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = P.flights.length || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) || boardSel;

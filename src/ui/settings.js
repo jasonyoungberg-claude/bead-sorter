@@ -14,7 +14,7 @@ export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
   $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
 }
-function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
+export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
 /** PR builds: forget this build's own settings (store.resetCopy() does the same for saves). */
 export function forgetSettings() { if (STORAGE_SUFFIX) try { localStorage.removeItem(KEY); } catch {} }

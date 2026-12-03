@@ -91,6 +91,16 @@
         <label class="row"><span>Bead layout for new games</span>
           <select id="optLayout"><option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select>
         </label>
+        <div class="row gfx-row"><span>Graphics<small class="small" id="gfxSummary"></small></span>
+          <div class="seg" id="gfxPreset"><button data-preset="low">Low</button><button data-preset="medium">Medium</button><button
+            data-preset="high">High</button></div></div>
+        <button class="gfx-adv-btn" id="gfxAdvBtn">Advanced
+          <svg viewBox="0 0 24 24" data-lucide="chevron-down"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="gfx-adv" id="gfxAdv">
+          <label class="row"><span>Frame rate</span><select id="optFps"></select></label>
+          <label class="row"><span>Resolution<small class="small" id="resInfo"></small></span>
+            <input type="range" id="optRes" min="25" max="100" step="5" /></label>
+        </div>
         <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
         <div class="row builds-row" id="prSavesRow"><span>PR saves<small class="small">A copy of your real saves, made the
           first time this PR build ran. Changes here never touch the real ones.</small></span>
