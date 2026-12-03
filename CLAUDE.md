@@ -33,7 +33,8 @@ src/
   style.css            All styles.
   core/                Pure logic. No DOM, no Capacitor, no globals. Unit-tested in Node.
     game.js            Rules: selection flood fill, moves, tray capacity/unlocks, undo/redo, history encoding.
-    level.js           Seeded RNG, scramble (starting layout), tray size plan.
+    level.js           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
+    placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Upscale detection (detectScale), palette/level building, imageToLevel.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
@@ -67,6 +68,7 @@ src/
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
+    reset.js           Start-over button and its confirmation: reshuffle the open picture.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).

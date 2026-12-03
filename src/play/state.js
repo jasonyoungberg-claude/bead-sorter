@@ -26,6 +26,7 @@ export const P = {
   t0: performance.now(),
   vel: null, viewAnim: null, // pan inertia and animated view moves
   findCursor: 0, seed: 0, dirtyFrame: true, raf: 0, winShown: false,
+  layout: '',        // starting layout of the open game (core/level.js LAYOUTS), '' for saves made before it was kept
 };
 
 /** Seconds since startup; the clock for all animations. */

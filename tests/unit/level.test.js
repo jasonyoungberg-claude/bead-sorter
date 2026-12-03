@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scramble, trayPlan, rng } from '../../src/core/level.js';
+import { scramble, trayPlan, rng, LAYOUTS } from '../../src/core/level.js';
 import { sampleLevels } from '../../src/core/samples.js';
 import { Game } from '../../src/core/game.js';
 
@@ -30,7 +30,7 @@ describe('trayPlan', () => {
 
 describe('scramble', () => {
   for (const { name, level } of sampleLevels()) {
-    for (const layout of ['clumpy', 'scattered']) {
+    for (const layout of LAYOUTS) {
       it(`${name} (${layout}): same beads, mostly out of place, deterministic`, () => {
         const n = level.palette.length / 3;
         const st = scramble(level, 1234, layout);
@@ -58,4 +58,12 @@ describe('scramble', () => {
       });
     }
   }
+});
+
+describe('scramble layouts', () => {
+  it('falls back to the default layout for an unknown name (old settings)', () => {
+    const { level } = sampleLevels()[0];
+    expect([...scramble(level, 5, 'nonsense').beads]).toEqual([...scramble(level, 5, LAYOUTS[0]).beads]);
+    expect([...scramble(level, 5).beads]).toEqual([...scramble(level, 5, LAYOUTS[0]).beads]);
+  });
 });
