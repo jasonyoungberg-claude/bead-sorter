@@ -1,5 +1,5 @@
 // A few original starter pictures so the game is playable before importing anything.
-import { buildLevel } from './importer.js';
+import { buildLevel } from './pixel-art.js';
 
 const hex = (h) => {
   const n = parseInt(h.slice(1), 16);

@@ -1,65 +1,8 @@
-// Image import: files, zips, clipboard. Upscale detection that never downscales real pixel art.
-import { unzipSync } from 'fflate';
+// Pure pixel-art analysis: upscale detection and level building from raw pixels.
+// No DOM access, so everything here runs (and is tested) in Node.
+// Pixels are Uint32 values in ABGR order (little-endian view of canvas RGBA bytes).
 
-const IMG_EXT = /\.(png|gif|bmp|webp|jpe?g|avif|ico)$/i;
-const MIME = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', jpg: 'image/jpeg',
-  jpeg: 'image/jpeg', avif: 'image/avif', ico: 'image/x-icon' };
 export const MAX_COLORS = 65535;
-
-function baseName(p) { return (p.split('/').pop() || '').replace(/\.[^.]+$/, '') || 'Untitled'; }
-
-/** Turn a FileList / array of Files (images or zips) into [{name, blob}] */
-export async function expandFiles(files) {
-  const out = [];
-  for (const f of files) {
-    const name = f.name || 'Pasted image';
-    if (/\.zip$/i.test(name) || /zip/.test(f.type || '')) {
-      let entries;
-      try {
-        const buf = new Uint8Array(await f.arrayBuffer());
-        entries = unzipSync(buf, { filter: (e) => IMG_EXT.test(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name) });
-      } catch (e) {
-        out.push({ name: baseName(name), error: 'Could not read zip file' });
-        continue;
-      }
-      const paths = Object.keys(entries).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      for (const p of paths) {
-        const ext = p.split('.').pop().toLowerCase();
-        out.push({ name: baseName(p), blob: new Blob([entries[p]], { type: MIME[ext] || '' }) });
-      }
-    } else if ((f.type || '').startsWith('image/') || IMG_EXT.test(name)) {
-      out.push({ name: baseName(name), blob: f });
-    }
-  }
-  return out;
-}
-
-async function loadViaImg(blob) {
-  const url = URL.createObjectURL(blob);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
-  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
-}
-
-/** Decode a blob to raw RGBA */
-export async function decodeBlob(blob) {
-  let src;
-  try { src = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
-  catch { src = await loadViaImg(blob); }
-  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
-  if (!w || !h) throw new Error('Empty image');
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(src, 0, 0);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  if (src.close) src.close();
-  return { w, h, data };
-}
 
 const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
 

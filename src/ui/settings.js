@@ -1,0 +1,25 @@
+// Player settings (sound, haptics, bead layout) persisted in localStorage, plus the settings modal.
+import { $ } from './dom.js';
+import { setSoundEnabled } from '../platform/audio.js';
+import { setHapticsEnabled } from '../platform/haptics.js';
+
+export const settings = Object.assign({ sound: true, haptics: true, layout: 'clumpy' },
+  (() => { try { return JSON.parse(localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
+
+export function applySettings() {
+  setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
+  $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics; $('optLayout').value = settings.layout;
+}
+function saveSettings() { try { localStorage.setItem('bs-settings', JSON.stringify(settings)); } catch {} applySettings(); }
+
+export function isSettingsOpen() { return $('settings').classList.contains('show'); }
+export function closeSettings() { $('settings').classList.remove('show'); }
+
+export function initSettings() {
+  $('settingsBtn').addEventListener('click', () => $('settings').classList.add('show'));
+  $('settingsClose').addEventListener('click', closeSettings);
+  $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
+  $('optSound').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); });
+  $('optHaptics').addEventListener('change', (e) => { settings.haptics = e.target.checked; saveSettings(); });
+  $('optLayout').addEventListener('change', (e) => { settings.layout = e.target.value; saveSettings(); });
+}
