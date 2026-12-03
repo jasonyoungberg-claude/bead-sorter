@@ -327,8 +327,8 @@ export class Renderer {
     this.dirty[kind] = null;
   }
 
-  resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  /** dpr: device pixels per CSS pixel to render at (play/ passes the graphics setting). */
+  resize(dpr = Math.min(window.devicePixelRatio || 1, 2.5)) {
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
     const W = Math.max(1, Math.round(cw * dpr)), H = Math.max(1, Math.round(ch * dpr));
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
@@ -338,7 +338,7 @@ export class Renderer {
 
   draw(s) {
     const gl = this.gl;
-    this.resize();
+    this.resize(s.dpr);
     const dpr = this.dpr, H = this.canvas.height;
     gl.viewport(0, 0, this.canvas.width, H);
     gl.disable(gl.SCISSOR_TEST);
