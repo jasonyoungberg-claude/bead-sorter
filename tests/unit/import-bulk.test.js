@@ -24,7 +24,7 @@ describe('bulk settings', () => {
   it('warns about pictures unlike the rest', () => {
     const autos = [auto('exact'), auto('exact'), auto('fit'), auto('exact', []), auto('exact', [0x000000])];
     const off = { grid: 'auto', bg: { mode: 'off', tol: 6 }, colors: {} };
-    expect(bulkWarnings(autos, off)).toEqual(['', '', 'Looks blurry or compressed, unlike most', '', '']);
+    expect(bulkWarnings(autos, off)).toEqual(['', '', 'Blurry or compressed, unlike most', '', '']);
     const on = { ...off, bg: { mode: 'edges', tol: 6 } };
     const w = bulkWarnings(autos, on);
     expect(w[3]).toBe('No plain background found');

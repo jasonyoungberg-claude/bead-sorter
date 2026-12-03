@@ -31,7 +31,7 @@ export function applyShared(auto, shared) {
   };
 }
 
-const KIND = { exact: 'Looks like a clean upscale', fit: 'Looks blurry or compressed', pixels: 'Not upscaled' };
+const KIND = { exact: 'Clean upscale', fit: 'Blurry or compressed', pixels: 'Not upscaled' };
 
 /**
  * Why each picture may need its own settings ('' when it fits in): a different kind of picture than most (clean
