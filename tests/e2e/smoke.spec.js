@@ -245,12 +245,21 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   const placed = await page.evaluate((h) => { const g = window.__bs.P.game; return [g.beads[h] !== 0, g.beads[h] !== g.target[h]]; }, hole);
   expect(placed).toEqual([true, true]);
 
-  // A Debug board asks inline: the reset button turns into a cancel / confirm pair.
-  await page.click('#resetBtn');
+  // A Debug board asks inline: Reset progress in the ⋯ menu turns into Cancel / Reset progress rows that fit the menu.
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
-  await expect(page.locator('#resetBtn')).toBeHidden();
-  await page.click('.inline-confirm .ic-ok');
-  await expect(page.locator('#resetBtn')).toBeVisible();
+  await expect(page.locator('#playMenu [data-a=reset]')).toBeHidden();
+  const menuBox = await page.locator('#playMenu').boundingBox();
+  for (const b of await page.locator('#playMenu .inline-confirm .btn').all()) {
+    const r = await b.boundingBox();
+    expect(r.x).toBeGreaterThanOrEqual(menuBox.x);
+    expect(r.x + r.width).toBeLessThanOrEqual(menuBox.x + menuBox.width + 0.5);
+    expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  }
+  await page.click('#playMenu .inline-confirm .ic-ok');
+  await expect(page.locator('#playMenu')).toBeHidden();
+  await expect(page.locator('#playMenu [data-a=reset]')).toBeAttached();
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
   await expect(page.locator('#undoText')).toHaveText('Progress reset');
 
@@ -374,8 +383,16 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   const first = await beads();
   expect(await page.evaluate(() => window.__bs.P.layout)).toBe('groups');
 
+  // The ⋯ menu opens Settings over the game.
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=settings]');
+  await expect(page.locator('#settings')).toHaveClass(/show/);
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  await page.click('#settingsClose');
+
   // Untouched: no question, just a new shuffle.
-  await page.click('#resetBtn');
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
   const second = await beads();
   expect(second).not.toBe(first);
@@ -397,7 +414,9 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await page.mouse.click(200, trayY);
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
   const played = await beads();
-  await page.click('#resetBtn');
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
+  await expect(page.locator('#playMenu')).toBeHidden(); // the popover asks by the ⋯ button instead
   await expect(page.locator('#popover')).toHaveClass(/show/);
   await expect(page.locator('#popoverOk')).toHaveText('Reset progress');
   await page.click('#popoverCancel');
@@ -405,7 +424,8 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   expect(await beads()).toBe(played);
 
   // Reset progress, then Undo (bottom left, above the tray) brings the game back.
-  await page.click('#resetBtn');
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
   await page.click('#popoverOk');
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
   await expect(page.locator('#undoBar')).toBeVisible();
@@ -424,7 +444,8 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await page.reload();
   await open();
   expect(await beads()).toBe(played);
-  await page.click('#resetBtn');
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
   await page.click('#popoverOk');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
   expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);

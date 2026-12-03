@@ -3,8 +3,7 @@ import { $, toast, showScreen } from '../ui/dom.js';
 import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
 import { showFolder } from '../ui/folders.js';
 import { folderOf, nextBoard, DEBUG } from '../core/folders.js';
-import { confirmTier } from '../core/confirm-tier.js';
-import { confirmTier as ask } from '../ui/confirm.js';
+import { confirmTier as ask, tierFor } from '../ui/confirm.js';
 import { offerUndo, placeUndo } from '../ui/undo.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
@@ -81,17 +80,20 @@ export function resetLevel(fit = false) {
 }
 
 /**
- * Reset progress on the open picture (the reset button, Play again after a win): asks first once a move was made
- * (inline for Debug boards, else a popover by `btn`), then offers Undo, which brings the game back as it was.
+ * Reset progress on the open picture (the play menu, Play again after a win): asks first once a move was made
+ * (inline for Debug boards and in PR builds, else a popover by `anchor || btn`), then offers Undo, which brings the
+ * game back as it was. Resolves false if cancelled.
  */
-export async function askResetLevel(btn, { fit = false } = {}) {
+/** How askResetLevel asks on the open picture: inline (1) for Debug boards and in PR builds, else a popover (2). */
+export const resetTier = () => tierFor({ light: !!(P.meta && P.meta.builtin && P.meta.folder === DEBUG) });
+
+export async function askResetLevel(btn, { fit = false, anchor } = {}) {
   const g = P.game, m = P.meta;
-  if (!g) return;
-  if (!g.moves) { resetLevel(fit); return; } // nothing to lose yet
-  const light = !!m.builtin && m.folder === DEBUG;
-  if (!await ask(confirmTier({ light }), btn, { ok: 'Reset progress',
-    text: `Reset progress on “${m.name}”? It goes back to a fresh shuffle.` })) return;
-  if (P.game !== g) return;
+  if (!g) return false;
+  if (!g.moves) { resetLevel(fit); return true; } // nothing to lose yet
+  if (!await ask(resetTier(), btn, { anchor, ok: 'Reset progress',
+    text: `Reset progress on “${m.name}”? It goes back to a fresh shuffle.` })) return false;
+  if (P.game !== g) return false;
   const snap = { id: m.id, bytes: stateBytes(), fields: { progress: m.progress, done: m.done, started: m.started, played: m.played } };
   resetLevel(fit);
   offerUndo('Progress reset', async () => {
@@ -102,6 +104,7 @@ export async function askResetLevel(btn, { fit = false } = {}) {
     await saveMetas();
     if (P.game && P.meta && P.meta.id === snap.id) { P.game = null; await openLevel(meta); } else renderLibrary();
   });
+  return true;
 }
 
 export function goMenu() {

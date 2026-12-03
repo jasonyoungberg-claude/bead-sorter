@@ -3,6 +3,7 @@
 // Folder names and board order are core/folders.js; the board cards themselves are ui/library.js.
 import { $, toast } from './dom.js';
 import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './library.js';
+import { tierFor } from './confirm.js';
 import { openLevel } from '../play/session.js';
 import {
   folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG,
@@ -147,8 +148,9 @@ async function folderAction(folder, a, btn, menu) {
   if (a === 'play') { close(); playRandom(folder); return; }
   if (isProtectedFolder(folder) && (a === 'rename' || a === 'delete')) return;
   const boards = boardsIn(metas, folder), anchor = menu.previousElementSibling, what = `“${folder}”`;
-  const light = a === 'reset' && folder === DEBUG; // Debug boards ask inline, in the menu
-  if (!light) close();
+  const light = a === 'reset' && folder === DEBUG; // Debug boards (and everything in a PR build) ask inline, in the menu
+  const inline = (a === 'reset' || a === 'delete') && tierFor({ count: boards.length, light }) === 1;
+  if (!inline) close();
   if (a === 'rename') {
     const v = cleanFolderName(prompt('Folder name', folder));
     if (!v || v === folder) return;
@@ -159,7 +161,7 @@ async function folderAction(folder, a, btn, menu) {
   } else if (a === 'reset') {
     if (await resetBoards(boards, btn, { what, anchor, light })) close();
   } else if (a === 'delete') {
-    await deleteBoards(boards, btn, { what, anchor });
+    if (await deleteBoards(boards, btn, { what, anchor })) close();
   }
 }
 

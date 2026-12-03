@@ -1,0 +1,26 @@
+// The ⋯ menu on the play screen: Reset progress on the open picture (session.js askResetLevel asks and offers Undo)
+// and Settings, so they don't need a trip back to the levels.
+import { $ } from '../ui/dom.js';
+import { askResetLevel, resetTier } from './session.js';
+import { P } from './state.js';
+
+const menu = () => $('playMenu');
+export const closePlayMenu = () => menu().classList.remove('open');
+
+export function initPlayMenu() {
+  $('playMore').addEventListener('click', (e) => { e.stopPropagation(); menu().classList.toggle('open'); });
+  menu().addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const btn = e.target.closest('button[data-a]');
+    if (!btn) return;
+    if (btn.dataset.a === 'settings') {
+      closePlayMenu();
+      $('settingsBtn').click(); // the menu's own Settings button: settings.js and graphics.js both listen to it
+    } else if (btn.dataset.a === 'reset') {
+      // Asks inline in the menu (Debug boards, PR builds) or in a popover by the ⋯ button, which the menu then leaves.
+      if (!(P.game && P.game.moves && resetTier() === 1)) closePlayMenu();
+      if (await askResetLevel(btn, { anchor: $('playMore') })) closePlayMenu();
+    }
+  });
+  document.addEventListener('click', closePlayMenu); // a tap anywhere else closes it
+}

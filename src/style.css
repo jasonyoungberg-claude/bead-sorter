@@ -318,8 +318,6 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .inline-confirm.icons { gap: 2px; }
 .inline-confirm .btn { height: 34px; padding: 0 10px; }
 .inline-confirm.icons .btn { width: 34px; padding: 0; }
-.menu .inline-confirm { display: flex; padding: 4px; }
-.menu .inline-confirm .btn { flex: 1; justify-content: center; }
 .saves-stack .inline-confirm { display: flex; }
 .saves-stack .inline-confirm .btn { flex: 1; justify-content: center; }
 .popover { position: fixed; z-index: 40; display: none; width: min(300px, calc(100vw - 16px)); padding: 12px;
@@ -336,3 +334,19 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #undoText { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .undo-bar .btn { height: 34px; flex: none; color: var(--accent2); }
 .undo-bar .btn svg { width: 18px; height: 18px; }
+
+/* Inline confirm inside a ⋯ menu: Cancel and the confirm stack as menu rows, so long labels fit any menu width. */
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm { display: flex; flex-direction: column; gap: 2px; padding: 0; }
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm .btn { width: 100%; height: auto; padding: 8px 10px;
+  justify-content: flex-start; text-align: left; border: 0; border-radius: 8px; background: none; white-space: nowrap; }
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm .ic-ok { background: #5a2430; color: #fff; }
+
+/* The play screen's ⋯ menu (play/menu.js) */
+.play-more { position: relative; }
+#playMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }
+#playMenu.open { display: block; }
+#playMenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+#playMenu button:hover { background: #ffffff10; }
+.topbar:has(#playMenu.open) { z-index: 30; }

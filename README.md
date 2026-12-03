@@ -24,8 +24,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
-- The start-over button in the top bar reshuffles the picture (it asks first once you have made a move). A picture
-  you haven't touched yet gets a fresh shuffle every time you open it.
+- The ⋯ menu in the top bar has **Reset progress**, which reshuffles the picture (it asks first once you have made a
+  move), and **Settings**, so you don't have to go back to the levels. A picture you haven't touched yet gets a fresh
+  shuffle every time you open it.
 - Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
 ## Folders
@@ -91,10 +92,12 @@ Settings → **Saves** manages everything the game keeps: pictures, progress and
 
 ## Confirmations and Undo
 Anything that resets progress or deletes asks first, in one of three ways depending on how much it touches:
-1. **Inline**: the button turns into a Cancel / confirm pair. Used for PR save data (everything on the Saves screen
-   in a PR build, Copy from main, Delete all PR saves) and for the Debug boards, so testing never nags.
+1. **Inline**: the button turns into a Cancel / confirm pair (in a ⋯ menu, two rows). Used for PR save data, so
+   testing never nags: **everything in a PR build** asks this way, as do Copy from main, Delete all PR saves and the
+   Debug boards' Reset progress.
 2. **Popover**: a small box next to the button, for anything that changes one picture's save: a picture's Reset
-   progress or Delete, the play screen's reset button, Play again on the win panel, a folder with one picture.
+   progress or Delete, Reset progress in the play screen's ⋯ menu, Play again on the win panel, a folder with one
+   picture.
 3. **Popup**: a full confirmation dialog, for anything that changes several saves: a folder's Reset progress or
    Delete, and on the real game's Saves screen Import, Reset all progress and Delete everything.
 

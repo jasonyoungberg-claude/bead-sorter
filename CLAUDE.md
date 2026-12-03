@@ -77,7 +77,8 @@ src/
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
     saves.js           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
-    confirm.js         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup.
+    confirm.js         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
+                       tierFor() picks one (always inline in PR builds).
     undo.js            Undo button (bottom left, above the tray) after a destructive action; survives a reload.
   play/                Play screen.
     state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
@@ -92,7 +93,7 @@ src/
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
-    reset.js           Reset progress button: reshuffle the open picture (asks via session.askResetLevel).
+    menu.js            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/

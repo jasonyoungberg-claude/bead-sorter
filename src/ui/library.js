@@ -12,8 +12,7 @@ import {
 import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 import { showTestBoards } from './dev.js';
-import { confirmTier } from '../core/confirm-tier.js';
-import { confirmTier as ask } from './confirm.js';
+import { confirmTier as ask, tierFor } from './confirm.js';
 import { offerUndo } from './undo.js';
 
 /**
@@ -198,7 +197,7 @@ export async function restoreBoards(snap) {
 /** Ask (tier by core/confirm-tier.js), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
 export async function resetBoards(list, btn, { what, anchor, light = false } = {}) {
   const n = list.length;
-  const ok = await ask(confirmTier({ count: n, light }), btn, { anchor, ok: 'Reset progress', title: 'Reset progress?',
+  const ok = await ask(tierFor({ count: n, light }), btn, { anchor, ok: 'Reset progress', title: 'Reset progress?',
     text: n === 1 ? `Reset progress on “${list[0].name}”? It goes back to a fresh shuffle.`
       : `Reset progress on ${n} pictures${what ? ` in ${what}` : ''}? Each goes back to a fresh shuffle.` });
   if (!ok) return false;
@@ -209,7 +208,7 @@ export async function resetBoards(list, btn, { what, anchor, light = false } = {
 }
 export async function deleteBoards(list, btn, { what, anchor } = {}) {
   const n = list.length;
-  const ok = await ask(confirmTier({ count: n }), btn, { anchor, ok: 'Delete', title: what ? `Delete ${what}?` : 'Delete?',
+  const ok = await ask(tierFor({ count: n }), btn, { anchor, ok: 'Delete', title: what ? `Delete ${what}?` : 'Delete?',
     text: n === 1 && !what ? `Delete “${list[0].name}” and its progress?`
       : `Delete ${what || 'these pictures'}? ${n === 1 ? 'Its picture' : `All ${n} pictures`} and their progress are deleted.` });
   if (!ok) return false;
@@ -275,11 +274,13 @@ export function renderLibrary() {
       const btn = e.target.closest('button'), a = btn && btn.dataset.a;
       if (!a || (a !== 'restart' && isProtectedBoard(m))) return; // built-in boards stay as they are
       if (a === 'delete' || a === 'restart') {
-        // Debug boards ask inline, in the menu; anything else asks next to the card's menu button.
-        const light = m.builtin && m.folder === DEBUG, anchor = card.querySelector('.more');
-        if (!light) menu.classList.remove('open');
-        if (a === 'delete') await deleteBoards([m], btn, { anchor });
-        else await resetBoards([m], btn, { anchor, light });
+        // Debug boards (and everything in a PR build) ask inline, in the menu; anything else asks next to the card's
+        // menu button.
+        const light = a === 'restart' && m.builtin && m.folder === DEBUG, anchor = card.querySelector('.more');
+        const inline = tierFor({ light }) === 1;
+        if (!inline) menu.classList.remove('open');
+        const done = a === 'delete' ? await deleteBoards([m], btn, { anchor }) : await resetBoards([m], btn, { anchor, light });
+        if (done) menu.classList.remove('open');
       } else if (a === 'rename') {
         const v = prompt('Name', m.name);
         if (v && v.trim()) { m.name = v.trim().slice(0, 60); await saveMetas(); renderLibrary(); }

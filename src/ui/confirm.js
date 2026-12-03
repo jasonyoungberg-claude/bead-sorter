@@ -2,8 +2,11 @@
 //   1 inline:  the button turns into a Cancel / confirm pair. PR save data and Debug boards, so it never nags.
 //   2 popover: a small box next to the button. Anything that changes one save (one picture).
 //   3 popup:   a full confirmation dialog. Anything that changes several saves.
-// Each returns a promise of true (confirmed) or false. Undo afterwards is ui/undo.js.
+// In a PR build everything is tier 1 (tierFor). Each returns a promise of true (confirmed) or false. Undo afterwards is
+// ui/undo.js.
 import { $ } from './dom.js';
+import { confirmTier as tierOf } from '../core/confirm-tier.js';
+import { STORAGE_SUFFIX } from '../platform/build-info.js';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" data-lucide="check"><path d="M20 6 9 17l-5-5"/></svg>';
 const ICON_X = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
@@ -12,6 +15,11 @@ const INLINE_MS = 5000; // an inline pair goes back to the button if left alone
 let inline = null; // {btn, pair, resolve, timer}: the open inline pair
 let pop = null; // resolves the open popover
 let answer = null; // resolves the open popup
+
+export const IN_PR = !!STORAGE_SUFFIX;
+
+/** The tier for an action that changes `count` saves (`light`: PR save data or Debug boards); always 1 in a PR build. */
+export const tierFor = ({ count = 1, light = false } = {}) => tierOf({ count, light, pr: IN_PR });
 
 /** Close whatever confirmation is open, as cancelled. */
 export function cancelConfirmations() { endInline(false); closePopover(false); closeConfirm(false); }

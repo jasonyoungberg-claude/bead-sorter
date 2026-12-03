@@ -1,7 +1,8 @@
 // Save management (Settings → Saves): export and import (base64 text or a gzipped binary file of the same data),
 // reset all progress, delete everything; in a PR build, copy the real saves in; in developer mode, delete all PR saves.
 // The real game's saves ask in a confirmation popup (tier 3); PR save data asks inline (tier 1, ui/confirm.js). Every
-// action except deleting all PR saves offers Undo afterwards (ui/undo.js).
+// action except deleting all PR saves offers Undo afterwards (ui/undo.js). Settings also opens over the play screen,
+// so each action first saves and closes the open game.
 import { $, toast } from './dom.js';
 import { settings, closeSettings, forgetSettings, replaceSettings } from './settings.js';
 import { savedMetas, resetAllProgress } from './library.js';
@@ -13,6 +14,8 @@ import { encodeSave, decodeSave } from '../core/save-file.js';
 import { confirmTier } from './confirm.js';
 import { offerUndo, withUndoAfterReload } from './undo.js';
 import { snapshotBoards, restoreBoards } from './library.js';
+import { goMenu } from '../play/session.js';
+import { P } from '../play/state.js';
 
 const inPr = !!STORAGE_SUFFIX;
 let busy = false;
@@ -28,9 +31,13 @@ function guarded(btn, { title, text, ok, light = inPr, check = () => true }, fn)
   btn.addEventListener('click', async () => {
     if (busy || !check()) return;
     if (!await confirmTier(light ? 1 : 3, btn, { title, ok, text: typeof text === 'function' ? text() : text })) return;
+    leaveGame();
     await run(fn);
   });
 }
+
+/** Settings opens over the play screen too: save and close the open game before its saves change under it. */
+function leaveGame() { if (P.game) goMenu(); }
 
 async function run(fn) {
   busy = true;
@@ -115,6 +122,7 @@ function initImport() {
     await run(async () => {
       const save = readSave(new Uint8Array(await f.arrayBuffer()));
       if (await confirmTier(inPr ? 1 : 3, $('saveFile').closest('label'), { ...IMPORT_ASK, text: importText(save) })) {
+        leaveGame();
         await replaceWith(save);
       }
     });

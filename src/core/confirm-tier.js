@@ -2,9 +2,10 @@
 
 /**
  * `count`: how many saves (pictures, or whole save sets) the action changes. `light`: it only touches PR save data or
- * Debug boards, which never need more than the inline confirm.
+ * Debug boards, which never need more than the inline confirm. `pr`: running as a PR build, where every save is
+ * throwaway test data and resets are frequent, so everything asks inline.
  */
-export function confirmTier({ count = 1, light = false } = {}) {
-  if (light) return 1;
+export function confirmTier({ count = 1, light = false, pr = false } = {}) {
+  if (light || pr) return 1;
   return count > 1 ? 3 : 2;
 }

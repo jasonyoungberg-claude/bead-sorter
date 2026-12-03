@@ -8,4 +8,9 @@ describe('confirmation tiers', () => {
     expect(confirmTier()).toBe(2);
     expect(confirmTier({ count: 2 })).toBe(3);
   });
+
+  it('asks inline for everything in a PR build', () => {
+    expect(confirmTier({ count: 1, pr: true })).toBe(1);
+    expect(confirmTier({ count: 9, pr: true })).toBe(1);
+  });
 });
