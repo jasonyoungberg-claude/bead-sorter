@@ -1,6 +1,6 @@
 // WebGL2 renderer. The board is one full-screen fragment shader that reads per-cell data from
 // integer textures, so cost depends on screen pixels, not board size. Tray and flying beads are instanced sprites.
-import { STYLE_COMMON, BOARD_STYLED, styleIndex } from './bead-styles.js';
+import { STYLE_COMMON, BOARD_STYLED, styleIndex, DARK_MODES } from './bead-styles.js';
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);
@@ -154,7 +154,7 @@ void main(){
   if (kind == 0 && uStyle != 0) {
     vec2 off = sel > 0.5 ? vec2(0.0, -0.06) : vec2(0.0);
     float shd = smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07), BEAD_R));
-    vec4 bb = beadShape(f - off, BEAD_R, vCol, aa);
+    vec4 bb = beadShape(f - off, BEAD_R, shown(vCol), aa);
     vec3 col = bb.rgb; float a = bb.a;
     if (sel > 0.5) { float ring = smoothstep(aa * 1.6 + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
     res = vec4(col * a, a + 0.38 * shd * (1.0 - a));
@@ -254,6 +254,7 @@ export class Renderer {
     this.instCount = 0;
     this.tex = {};
     this.style = 'classic'; // bead look, a name from BEAD_STYLES (bead-styles.js)
+    this.dark = 'edges'; // dark-color treatment, a name from DARK_MODES
     this.dirty = { cells: null, flags: null, anim: null };
   }
 
@@ -381,6 +382,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
       gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
       gl.uniform1i(u.uStyle, styleIndex(this.style));
+      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark)));
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // tray panel
@@ -400,6 +402,7 @@ export class Renderer {
       gl.uniform2f(u.uRes, this.cssW, this.cssH);
       gl.uniform1f(u.uTime, s.time);
       gl.uniform1i(u.uStyle, styleIndex(this.style));
+      gl.uniform1i(u.uDark, Math.max(0, DARK_MODES.indexOf(this.dark)));
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
       gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(0, this.instCount * FLOATS), gl.STREAM_DRAW);

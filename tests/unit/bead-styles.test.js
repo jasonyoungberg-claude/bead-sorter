@@ -6,7 +6,7 @@ describe('styleIndex', () => {
   it('maps names to shader indices, unknown or old names to classic', () => {
     expect(BEAD_STYLES[0]).toBe('classic');
     expect(styleIndex('classic')).toBe(0);
-    expect(styleIndex('hex')).toBe(BEAD_STYLES.indexOf('hex'));
+    expect(styleIndex('octagon')).toBe(BEAD_STYLES.indexOf('octagon'));
     expect(styleIndex('pegboard')).toBe(0);
   });
 });
