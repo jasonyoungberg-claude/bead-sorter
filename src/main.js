@@ -14,6 +14,7 @@ import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
 import { initInput } from './play/input.js';
+import { initReset, isResetOpen, closeReset } from './play/reset.js';
 
 initLibrary();
 initImport();
@@ -23,6 +24,7 @@ initGraphics();
 initSession();
 initView();
 initInput();
+initReset();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
@@ -30,6 +32,7 @@ if (Capacitor.isNativePlatform()) {
     if (isBuildsOpen()) closeBuilds();
     else if (isSettingsOpen()) closeSettings();
     else if (isImporterOpen()) closeImporter();
+    else if (isResetOpen()) closeReset();
     else if (P.game) goMenu();
     else CapApp.exitApp();
   });

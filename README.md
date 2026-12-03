@@ -24,6 +24,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
+- The start-over button in the top bar reshuffles the picture (it asks first once you have made a move). A picture
+  you haven't touched yet gets a fresh shuffle every time you open it.
+- Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
