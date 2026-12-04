@@ -1,0 +1,19 @@
+[
+ {
+  "number": 20,
+  "title": "Reopen the saved update when the app starts on the APK's own build",
+  "branch": "claude/project-thread-3xtnox",
+  "sha": "ffed90eb651b4f930fe246f011b825bc3040dcfd",
+  "updated": "2026-12-04 00:30 UTC",
+  "build": {
+   "version": "1.0.0",
+   "build": 96,
+   "commit": "ffed90e",
+   "channel": "pr-20",
+   "updateUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json",
+   "siteUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/",
+   "native": "0e203648112a"
+  },
+  "apk": false
+ }
+]
