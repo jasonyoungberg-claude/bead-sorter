@@ -18,6 +18,9 @@ const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the
 // localStorage: {path, dir, build, commit, version, native} of the last booted main update. The update's own folder
 // also records that (saved.json), which savedMain() falls back on; this key stays for PR builds made before that.
 const MAIN_KEY = 'bs-main-build';
+const TRY_KEY = 'bs-main-try'; // localStorage: folder of the saved main update the APK's build last reopened
+const RESTORED_KEY = 'bs-main-restored'; // sessionStorage: this session reopened the saved update at startup
+const ERROR_KEY = 'bs-build-error'; // localStorage: why the last confirmBuild() failed, for the PR builds dialog
 
 export const buildSwitchSupported = () => Capacitor.isNativePlatform() && !!BUILD.siteUrl && !!BUILD.native;
 
@@ -201,6 +204,7 @@ export async function confirmBuild() {
     if (running && BUILD.channel === 'main') {
       const { build, commit, version, native } = BUILD, dir = dirOf(running);
       localStorage.setItem(MAIN_KEY, JSON.stringify({ path: running, dir, build, commit, version, native }));
+      localStorage.removeItem(TRY_KEY);
       await writeInfo(dir, BUILD, { confirmed: true });
     }
     const main = await savedMain();
@@ -212,5 +216,40 @@ export async function confirmBuild() {
     const prs = await listFolders(PR_ROOT);
     const keep = prKeep(prs, { native: BUILD.native, running });
     for (const e of prs) if (!keep.has(e.dir)) await removeFolder(e.dir);
-  } catch { /* storage unavailable: try again next launch */ }
+    localStorage.removeItem(ERROR_KEY);
+  } catch (e) { // try again next launch; the PR builds dialog shows why
+    try { localStorage.setItem(ERROR_KEY, String((e && e.message) || e)); } catch {}
+  }
+}
+
+/**
+ * Call first thing at boot. When the build inside the APK starts although a newer main update has booted before
+ * (Capacitor normally reopens the update itself, but has been seen not to), reload into that update and resolve true:
+ * the caller stops booting. If the update was reopened this way and never confirmed, it is not tried again and gets
+ * deleted, so a broken update can't trap the app.
+ */
+export async function resumeSavedMain() {
+  if (!buildSwitchSupported() || BUILD.channel !== 'main') return false;
+  try {
+    if (await runningDownload()) return false;
+    const m = await savedMain();
+    if (!m || !(m.build > BUILD.build)) return false;
+    if (localStorage.getItem(TRY_KEY) === m.dir) { // reopened last time and didn't boot: forget it
+      localStorage.removeItem(TRY_KEY);
+      localStorage.removeItem(MAIN_KEY);
+      await writeInfo(m.dir, m, { confirmed: false });
+      return false;
+    }
+    localStorage.setItem(TRY_KEY, m.dir);
+    sessionStorage.setItem(RESTORED_KEY, String(m.build));
+    await WebView.setServerBasePath({ path: m.path });
+    return true;
+  } catch { return false; }
+}
+
+/** For the PR builds dialog: did this session reopen the saved update at startup, and the last confirmBuild error. */
+export function startupReport() {
+  let restored = null, error = null;
+  try { restored = sessionStorage.getItem(RESTORED_KEY); error = localStorage.getItem(ERROR_KEY); } catch {}
+  return { restored: restored ? Number(restored) : 0, error: error || '' };
 }

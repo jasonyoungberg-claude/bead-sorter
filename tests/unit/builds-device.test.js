@@ -61,6 +61,9 @@ globalThis.fetch = async (url) => {
 const ls = new Map();
 globalThis.localStorage = { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)),
   removeItem: (k) => ls.delete(k) };
+const ss = new Map();
+globalThis.sessionStorage = { getItem: (k) => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, String(v)),
+  removeItem: (k) => ss.delete(k) };
 
 /** Restart the app: Capacitor serves the persisted path (if it still exists), and that build boots. */
 async function relaunch(build) {
@@ -73,7 +76,7 @@ const prFolders = () => [...new Set([...files.keys()].filter((k) => k.startsWith
 
 describe('build switcher on a device', () => {
   beforeEach(() => {
-    files.clear(); ls.clear(); site.clear(); Object.assign(web, { base: null, persisted: null });
+    files.clear(); ls.clear(); ss.clear(); site.clear(); Object.assign(web, { base: null, persisted: null });
     online = true; fetches = 0;
     BUILD.siteUrl = 'https://example.com/bs/';
     publish('', { channel: 'main', build: 60, commit: 'm60', version: '1.0.0' });
@@ -105,6 +108,32 @@ describe('build switcher on a device', () => {
     await relaunch({ channel: 'main', build: 60, commit: 'm60' });
     expect(web.base).toBe(mainPath);
     expect(JSON.parse(ls.get('bs-main-build')).path).toBe(mainPath);
+  });
+
+  it("reopens the saved update when Android starts the APK's own build, but not a broken one", async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    await B.installMain(await B.latestMain());
+    const mainPath = web.base;
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    await B.confirmBuild();
+
+    web.base = null; // Android starts the APK's own build anyway
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    expect(await B.resumeSavedMain()).toBe(true);
+    expect(web.base).toBe(mainPath);
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    expect(await B.resumeSavedMain()).toBe(false); // the update itself boots normally
+    await B.confirmBuild();
+    expect(B.startupReport()).toEqual({ restored: 60, error: '' });
+
+    web.base = null; // again, and this time the update never confirms
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    expect(await B.resumeSavedMain()).toBe(true);
+    web.base = null;
+    expect(await B.resumeSavedMain()).toBe(false); // not tried a second time
+    await B.confirmBuild();
+    expect(await B.savedMain()).toBe(null);
+    expect([...files.keys()].some((k) => k.startsWith('builds/'))).toBe(false);
   });
 
   it('caches PR builds until the PR changes, and opens them offline', async () => {

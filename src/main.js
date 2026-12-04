@@ -9,6 +9,7 @@ import { initFolders, isFolderOpen, closeFolder, isPickerOpen, closePicker } fro
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
+import { resumeSavedMain } from './platform/builds.js';
 import { initImportEditor, isImporterOpen, closeImporter } from './ui/import-editor.js';
 import { initGraphics } from './ui/graphics.js';
 import { initBeads } from './ui/beads.js';
@@ -56,6 +57,7 @@ if (Capacitor.isNativePlatform()) {
 }
 
 (async function boot() {
+  if (await resumeSavedMain()) return; // Android: reloading into the downloaded main update
   applySettings();
   await store.init();
   await loadLibrary();
