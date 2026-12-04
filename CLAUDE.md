@@ -46,10 +46,12 @@ src/
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
+    confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
   platform/            Browser/device services. No game rules.
-    storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del).
+    storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
+                       dumpAll/restoreAll for Undo).
     image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
     audio.js           Synthesized Web Audio effects (sfx.*).
     haptics.js         Haptic effects (haptic.*) as data for the native BeadHaptics bridge; APK only, never navigator.vibrate.
@@ -74,8 +76,11 @@ src/
     update.js          "Update available" bar on the menu (Android only).
     builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
-                       perf overlay, test boards, PR builds.
-    saves.js           Saves menu: export/import (text, file), reset progress/everything, copy from main, delete PR saves.
+                       perf overlay, PR builds; the Debug folder shows while it's on.
+    saves.js           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
+    confirm.js         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
+                       tierFor() picks one (always inline in PR builds).
+    undo.js            Undo button (bottom left, above the tray) after a destructive action; survives a reload.
   play/                Play screen.
     state.js           Shared state object P, the canvas, the renderer, now(). Document new P fields here.
     session.js         openLevel, goMenu, saveNow/scheduleSave, win-panel buttons.
@@ -89,7 +94,7 @@ src/
     hud.js             Top bar and tray label.
     input.js           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.js            requestAnimationFrame loop (kick, setArrival).
-    reset.js           Start-over button and its confirmation: reshuffle the open picture.
+    menu.js            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons).
 tests/
@@ -139,10 +144,11 @@ heading. Two rules always hold: an old or unreadable save must never crash the a
 or drop it and start a fresh board), and additive changes should give new fields a default for old saves (see how
 `Game` handles a missing `undo`/`moves`). The owner will tighten this before a public release.
 
-Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state) and `bs-settings` in localStorage. The
+Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state), `_undo` (a copy of every save for a
+minute after Import / Delete everything / Copy from main) and `bs-settings` in localStorage. The
 built-in boards (`builtin` in the meta) are never stored as levels: the starter pictures (`starter-<name>` ids, folder
 Built-in) are built from `core/samples.js` at every launch, and the test boards (`debug-<key>`, folder Debug) from
-`core/test-boards.js` while the developer menu shows them. `meta` keeps only their progress. PR
+`core/test-boards.js` while developer mode is on. `meta` keeps only their progress. PR
 previews (and PR builds run inside the Android app) add a `-pr-<n>` suffix to the database, the Android save folder
 and the settings name so they never touch the real saves. PR saves start empty; `store.copyFromMain()` (Saves →
 Copy from main) copies the real saves in one way (on Android a `_copy-pending` marker makes an interrupted copy rerun

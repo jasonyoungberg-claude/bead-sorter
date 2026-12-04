@@ -311,3 +311,42 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #confirm { z-index: 25; }
 #buildsRow[hidden], #devHide[hidden] { display: none; }
 .saves-stack .btn { flex: none; min-height: 40px; }
+
+/* Confirmations (ui/confirm.js) and Undo (ui/undo.js) */
+.btn.danger:not(.primary) { border-color: #ff8a8a55; }
+.inline-confirm { display: inline-flex; gap: 6px; align-items: center; }
+.inline-confirm.icons { gap: 2px; }
+.inline-confirm .btn { height: 34px; padding: 0 10px; }
+.inline-confirm.icons .btn { width: 34px; padding: 0; }
+.saves-stack .inline-confirm { display: flex; }
+.saves-stack .inline-confirm .btn { flex: 1; justify-content: center; }
+.popover { position: fixed; z-index: 40; display: none; width: min(300px, calc(100vw - 16px)); padding: 12px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px #000a; }
+.popover.show { display: block; animation: pop .15s ease both; }
+.popover p { margin: 0 0 10px; font-size: 14px; }
+.popover-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.popover-actions .btn { height: 36px; }
+.undo-bar { position: fixed; left: 12px; bottom: calc(var(--sb) + 16px); z-index: 35; display: none; align-items: center;
+  gap: 12px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 14px; background: #2a2e3bf2; border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 8px 24px #0008; font-weight: 600; font-size: 14px; }
+.undo-bar.show { display: flex; animation: fade-in .25s ease both; }
+@keyframes fade-in { from { opacity: 0; } }
+#undoText { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.undo-bar .btn { height: 34px; flex: none; color: var(--accent2); }
+.undo-bar .btn svg { width: 18px; height: 18px; }
+
+/* Inline confirm inside a ⋯ menu: Cancel and the confirm stack as menu rows, so long labels fit any menu width. */
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm { display: flex; flex-direction: column; gap: 2px; padding: 0; }
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm .btn { width: 100%; height: auto; padding: 8px 10px;
+  justify-content: flex-start; text-align: left; border: 0; border-radius: 8px; background: none; white-space: nowrap; }
+:is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm .ic-ok { background: #5a2430; color: #fff; }
+
+/* The play screen's ⋯ menu (play/menu.js) */
+.play-more { position: relative; }
+#playMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }
+#playMenu.open { display: block; }
+#playMenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+#playMenu button:hover { background: #ffffff10; }
+.topbar:has(#playMenu.open) { z-index: 30; }

@@ -16,9 +16,11 @@ import { P } from './play/state.js';
 import { initSession, openLevel, goMenu, saveNow } from './play/session.js';
 import { initView } from './play/view.js';
 import { initInput } from './play/input.js';
-import { initReset, isResetOpen, closeReset } from './play/reset.js';
+import { initPlayMenu } from './play/menu.js';
 import { initDev, isDevOpen, closeDev } from './ui/dev.js';
-import { initSaves, isSavesOpen, closeSaves, isConfirmOpen, closeConfirm } from './ui/saves.js';
+import { initSaves, isSavesOpen, closeSaves } from './ui/saves.js';
+import { initConfirm, isConfirmOpen, closeConfirm, isPopoverOpen, closePopover } from './ui/confirm.js';
+import { initUndo } from './ui/undo.js';
 
 initLibrary();
 initFolders();
@@ -30,21 +32,22 @@ initBeads();
 initSession();
 initView();
 initInput();
-initReset();
+initPlayMenu();
 initDev();
 initSaves();
+initConfirm();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
     if (isConfirmOpen()) closeConfirm(false);
+    else if (isPopoverOpen()) closePopover(false);
     else if (isPickerOpen()) closePicker();
     else if (isBuildsOpen()) closeBuilds();
     else if (isSavesOpen()) closeSaves();
     else if (isDevOpen()) closeDev();
     else if (isSettingsOpen()) closeSettings();
     else if (isImporterOpen()) closeImporter();
-    else if (isResetOpen()) closeReset();
     else if (P.game) goMenu();
     else if (isFolderOpen()) closeFolder();
     else CapApp.exitApp();
@@ -57,6 +60,7 @@ if (Capacitor.isNativePlatform()) {
   await store.init();
   await loadLibrary();
   renderLibrary();
+  initUndo(); // offers Undo when the page reloaded after deleting everything, importing or copying saves
   initUpdate();
   initBuilds();
   window.__bs = { P, store, importFiles, openLevel, get metas() { return metas; } }; // debug handle, used by e2e tests

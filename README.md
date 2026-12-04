@@ -24,8 +24,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
-- The start-over button in the top bar reshuffles the picture (it asks first once you have made a move). A picture
-  you haven't touched yet gets a fresh shuffle every time you open it.
+- The ⋯ menu in the top bar has **Reset progress** (it asks first and offers Undo) and **Settings**, so you don't
+  have to go back to the levels. Before your first move it says **Reshuffle** instead and just deals a new shuffle,
+  with no question and no Undo. A picture you haven't touched yet gets a fresh shuffle every time you open it.
 - Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
 ## Folders
@@ -34,9 +35,10 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - In a folder, pictures you've started come first (highest % first), then untouched ones, then finished ones; ties
   are alphabetical. A picture's menu can move it to another folder.
 - Every folder has a ⋯ menu (on its card, and next to Play random inside it): Play random, Rename, Reset progress
-  and Delete. Reset progress and Delete ask for a second tap.
+  and Delete (see [Confirmations and Undo](#confirmations-and-undo)).
 - Built-in (the starter pictures) and Debug (the developer test boards) are protected: they can't be renamed or
-  deleted, nothing else goes in them, and their pictures can only be started over (not renamed, moved or deleted).
+  deleted, nothing else goes in them, and their pictures can only have their progress reset (not be renamed, moved
+  or deleted).
   They are built into the game, so a broken save can't change or remove them; a saved game that doesn't fit its
   picture is replaced by a fresh shuffle.
 - Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
@@ -83,24 +85,39 @@ Settings → **Saves** manages everything the game keeps: pictures, progress and
   *Download file* saves the same data as a binary `.beadsave` file (Documents/Bead Sorter/ in the Android app).
   Both are gzipped.
 - **Import**: paste the text into the box and tap *Import text*, or *Upload file*. Either replaces all saves.
-- **Reset all progress** reshuffles every picture and keeps the pictures; **Reset everything** deletes all pictures,
-  progress and settings and starts over with the starter pictures.
+- **Reset all progress** reshuffles every picture and keeps the pictures; **Delete everything** deletes all pictures
+  you added, all progress and settings and starts over with the built-in pictures.
 - In a PR build: **Copy from main** replaces the PR's saves with a copy of the real ones.
 - In developer mode: **Delete all PR saves** removes the saves of every PR build.
 
-Importing and resetting the real game's saves ask in a popup first; in a PR build they ask with "Tap again to confirm"
-on the button itself.
+## Confirmations and Undo
+Anything that resets progress or deletes asks first, in one of three ways depending on how much it touches:
+1. **Inline**: the button turns into a Cancel / confirm pair (in a ⋯ menu, two rows). Used for PR save data, so
+   testing never nags: **everything in a PR build** asks this way, as do Copy from main, Delete all PR saves and the
+   Debug boards' Reset progress.
+2. **Popover**: a small box next to the button, for anything that changes one picture's save: a picture's Reset
+   progress or Delete, Reset progress in the play screen's ⋯ menu, Play again on the win panel, a folder with one
+   picture.
+3. **Popup**: a full confirmation dialog, for anything that changes several saves: a folder's Reset progress or
+   Delete, and on the real game's Saves screen Import, Reset all progress and Delete everything.
+
+The wording is always **Reset progress** (the picture stays, reshuffled) or **Delete** (it's gone). Reset progress
+only shows where there is progress: not on untouched pictures, folders with nothing started, or Saves when nothing
+has been played. Afterwards an
+**Undo** button shows in the bottom left for 8 seconds (above the tray on the play screen). Undo puts back the
+pictures, progress and settings as they were. Actions that reload the app (Import, Delete everything, Copy from main)
+keep a copy of every save for a minute, so Undo still shows after the reload. Delete all PR saves has no Undo.
 
 ## Developer menu
 In Settings, tap the version line 5 times to show a **Developer** row. Developer mode lasts until the app (or the
-browser tab) closes, and PR builds are always in it. The menu has four switches, kept for the session:
+browser tab) closes, and PR builds are always in it. While it's on, the library shows a protected **Debug** folder
+with boards that test the game rather than look nice: 2 beads, a checkerboard, close shades, 256 colors, islands and
+gaps, rings, wide and tall strips, 512×512 and 2048×2048 (their progress is kept when developer mode ends). The menu
+has three switches, kept for the session:
 - **Infinite tray**: the tray takes any number of beads. It grows (with smaller slots) up to its usual height; beads
   past that aren't drawn but still count.
 - **Performance overlay**: frame rate, average and worst frame time (JavaScript only), the longest gap between frames,
   canvas and board size, and how long the last tap and the last level load took.
-- **Test boards**: a protected "Debug" folder with boards that test the game rather than
-  look nice: 2 beads, a checkerboard, close shades, 256 colors, islands and gaps, rings, wide and tall strips,
-  512×512 and 2048×2048. Turning it off hides them (progress is kept).
 - **Wrong-color moves**: beads can go into any empty hole; a drop fills the tapped hole and the touching empty holes
   of that hole's color. Beads in the wrong hole can be picked up again.
 

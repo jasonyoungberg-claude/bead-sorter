@@ -21,6 +21,9 @@ export const isStarted = (m) => (m.started === undefined ? (m.progress || 0) > 0
 /** 0 = in progress, 1 = untouched, 2 = completed. */
 export const boardGroup = (m) => (m.done ? 2 : isStarted(m) ? 0 : 1);
 
+/** Started or completed: there is progress to reset (menus hide Reset progress on untouched boards). */
+export const hasProgress = (m) => boardGroup(m) !== 1;
+
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /** In progress (highest % first), then untouched, then completed; ties alphabetical. */
