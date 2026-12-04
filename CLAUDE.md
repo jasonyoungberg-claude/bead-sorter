@@ -45,7 +45,7 @@ src/
     samples.js         Built-in starter pictures.
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
-    test-boards.js     Synthetic test boards for the developer menu (edge cases, many colors, up to 2048×2048).
+    test-boards.js     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
@@ -193,3 +193,8 @@ separate account. Don't merge a PR unless the owner asks.
 - New rules or import logic come with unit tests in `tests/unit/`. New UI flows should extend
   `tests/e2e/smoke.spec.js` when they can break silently.
 - Refactors must not change behavior: run `npm run check` before and after.
+- Boards you build to test, demo or screenshot something (edge cases, look-alike colors, sizes, a layout that once
+  broke) belong in `core/test-boards.js`, so they show up in the Debug folder (developer mode) for the owner and
+  later agents. Add one entry with a `key`, a `name` and a comment saying what it tests, even when the board only
+  served a screenshot. `tests/unit/test-boards.test.js` checks every board is valid and playable; add a check when
+  the board exists for a specific behavior.

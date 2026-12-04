@@ -1,6 +1,7 @@
 // End-to-end smoke test: boots the built app in Chromium and plays a few moves through the real UI.
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
+import { TEST_BOARDS } from '../../src/core/test-boards.js';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
 const STARTERS = 'Built-in';
@@ -209,7 +210,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   // Test boards get their own protected Debug folder, built from the code.
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS, 'Debug'], { timeout: 20000 });
   await openFolder(page, 'Debug');
-  await expect(page.locator('#levels .card')).toHaveCount(10);
+  await expect(page.locator('#levels .card')).toHaveCount(TEST_BOARDS.length);
   const checker = page.locator('#levels .card', { hasText: 'Checkerboard' });
   // Untouched protected boards have nothing to reset: no ⋯ menu on the card or the folder.
   await expect(checker.locator('.more')).toHaveCount(0);
