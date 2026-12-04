@@ -8,7 +8,8 @@ import { $, toast } from './dom.js';
 import { closeSettings } from './settings.js';
 import { BUILD } from '../platform/build-info.js';
 import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToMain,
-  confirmBuild, savedMain, installedBuild, cachedPreviews, forgetClosedPreviews } from '../platform/builds.js';
+  confirmBuild, savedMain, installedBuild, cachedPreviews, forgetClosedPreviews, startupReport,
+} from '../platform/builds.js';
 
 const prNumber = Number((/^pr-(\d+)$/.exec(BUILD.channel) || [])[1]) || 0;
 let running = false; // true while this is a downloaded PR build (not main, not the APK's own build)
@@ -91,7 +92,22 @@ async function render() {
       : "Couldn't load the pull requests. Check the connection and try again."));
   }
   else if (!previews.length) rows.push(el('p', 'small', 'No open pull requests.'));
+  rows.push(el('p', 'small', await statusText()));
   list.replaceChildren(...rows);
+}
+
+/** Which build the app is running and how it got there, to tell what happened at startup. */
+async function statusText() {
+  const { restored, error } = startupReport();
+  const download = !!(await runningDownload());
+  let text = running ? `Running PR #${prNumber} (build ${BUILD.build}).`
+    : download ? `Running the downloaded main update (build ${BUILD.build}).`
+      : `Running the APK's own build (${BUILD.build}).`;
+  if (restored && download && !running) {
+    text += " Android opened the APK's own build at startup, so the app switched to the update.";
+  }
+  if (error) text += ` Last startup error: ${error}`;
+  return text;
 }
 
 /** Web: every row opens that version's page. */
