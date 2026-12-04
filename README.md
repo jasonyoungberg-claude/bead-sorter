@@ -24,9 +24,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
-- The ⋯ menu in the top bar has **Reset progress**, which reshuffles the picture (it asks first once you have made a
-  move), and **Settings**, so you don't have to go back to the levels. A picture you haven't touched yet gets a fresh
-  shuffle every time you open it.
+- The ⋯ menu in the top bar has **Reset progress** (it asks first and offers Undo) and **Settings**, so you don't
+  have to go back to the levels. Before your first move it says **Reshuffle** instead and just deals a new shuffle,
+  with no question and no Undo. A picture you haven't touched yet gets a fresh shuffle every time you open it.
 - Starting layout: each connected group of same-color holes starts filled mostly with one other color.
 
 ## Folders
@@ -101,7 +101,9 @@ Anything that resets progress or deletes asks first, in one of three ways depend
 3. **Popup**: a full confirmation dialog, for anything that changes several saves: a folder's Reset progress or
    Delete, and on the real game's Saves screen Import, Reset all progress and Delete everything.
 
-The wording is always **Reset progress** (the picture stays, reshuffled) or **Delete** (it's gone). Afterwards an
+The wording is always **Reset progress** (the picture stays, reshuffled) or **Delete** (it's gone). Reset progress
+only shows where there is progress: not on untouched pictures, folders with nothing started, or Saves when nothing
+has been played. Afterwards an
 **Undo** button shows in the bottom left for 8 seconds (above the tray on the play screen). Undo puts back the
 pictures, progress and settings as they were. Actions that reload the app (Import, Delete everything, Copy from main)
 keep a copy of every save for a minute, so Undo still shows after the reload. Delete all PR saves has no Undo.

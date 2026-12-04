@@ -6,7 +6,7 @@ import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './li
 import { tierFor } from './confirm.js';
 import { openLevel } from '../play/session.js';
 import {
-  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG,
+  folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG, hasProgress,
 } from '../core/folders.js';
 
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1' +
@@ -53,6 +53,7 @@ export function renderFolderBar() {
   const boards = boardsIn(metas, folder), done = boards.filter((m) => m.done).length;
   $('folderCount').textContent = `${boards.length} ${boards.length === 1 ? 'picture' : 'pictures'} · ${done} done`;
   $('folderMenu').classList.remove('open');
+  $('folderMore').style.display = folderMenuHtml(folder, false) ? '' : 'none'; // a built-in folder with nothing to reset
 }
 
 /** All folders as cards: up to four pictures, counts, and a menu (Play random, Rename, Reset progress, Delete). */
@@ -134,12 +135,13 @@ export async function moveBoard(m) {
 
 const ICON_MORE = '<svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>' +
   '<circle cx="5" cy="12" r="1"/></svg>';
-/** A folder's menu buttons: Play random (`play`), Rename, Reset progress, Delete; protected folders keep only
- * Play random and Reset progress. */
+/** A folder's menu buttons: Play random (`play`), Rename, Reset progress (once a picture has progress), Delete;
+ * protected folders keep only Play random and Reset progress. */
 function folderMenuHtml(folder, play) {
-  const own = !isProtectedFolder(folder);
+  const own = !isProtectedFolder(folder), reset = boardsIn(metas, folder).some(hasProgress);
   return (play ? '<button data-a="play">Play random</button>' : '') + (own ? '<button data-a="rename">Rename</button>' : '') +
-    '<button data-a="reset">Reset progress</button>' + (own ? '<button data-a="delete" class="danger">Delete</button>' : '');
+    (reset ? '<button data-a="reset">Reset progress</button>' : '') +
+    (own ? '<button data-a="delete" class="danger">Delete</button>' : '');
 }
 
 /** Run a folder menu action. Reset progress and Delete ask first (ui/confirm.js tiers) and offer Undo. */

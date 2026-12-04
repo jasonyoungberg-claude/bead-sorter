@@ -5,7 +5,7 @@
 // so each action first saves and closes the open game.
 import { $, toast } from './dom.js';
 import { settings, closeSettings, forgetSettings, replaceSettings } from './settings.js';
-import { savedMetas, resetAllProgress } from './library.js';
+import { savedMetas, resetAllProgress, anyProgress } from './library.js';
 import { devActive } from './dev.js';
 import { store } from '../platform/storage.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
@@ -169,6 +169,7 @@ function openSaves() {
   closeSettings();
   $('saveFromMain').hidden = !inPr;
   $('saveDeletePr').hidden = !devActive();
+  $('saveResetProgress').hidden = !anyProgress(); // nothing to reset yet
   $('saves').classList.add('show');
 }
 

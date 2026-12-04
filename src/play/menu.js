@@ -1,5 +1,5 @@
-// The ⋯ menu on the play screen: Reset progress on the open picture (session.js askResetLevel asks and offers Undo)
-// and Settings, so they don't need a trip back to the levels.
+// The ⋯ menu on the play screen: Reset progress on the open picture (session.js askResetLevel asks and offers Undo),
+// or Reshuffle before the first move (no question, no Undo), and Settings, so they don't need a trip to the levels.
 import { $ } from '../ui/dom.js';
 import { askResetLevel, resetTier } from './session.js';
 import { P } from './state.js';
@@ -8,7 +8,11 @@ const menu = () => $('playMenu');
 export const closePlayMenu = () => menu().classList.remove('open');
 
 export function initPlayMenu() {
-  $('playMore').addEventListener('click', (e) => { e.stopPropagation(); menu().classList.toggle('open'); });
+  $('playMore').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu().querySelector('[data-a=reset]').textContent = P.game && P.game.moves ? 'Reset progress' : 'Reshuffle';
+    menu().classList.toggle('open');
+  });
   menu().addEventListener('click', async (e) => {
     e.stopPropagation();
     const btn = e.target.closest('button[data-a]');

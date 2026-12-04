@@ -211,11 +211,9 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await openFolder(page, 'Debug');
   await expect(page.locator('#levels .card')).toHaveCount(10);
   const checker = page.locator('#levels .card', { hasText: 'Checkerboard' });
-  await checker.locator('.more').click();
-  await expect(checker.locator('.menu button')).toHaveText(['Reset progress']);
-  await page.click('#folderMore');
-  await expect(page.locator('#folderMenu button')).toHaveText(['Reset progress']);
-  await page.click('#folderMore');
+  // Untouched protected boards have nothing to reset: no ⋯ menu on the card or the folder.
+  await expect(checker.locator('.more')).toHaveCount(0);
+  await expect(page.locator('#folderMore')).toBeHidden();
   await checker.click();
   await expect(page.locator('#play')).toHaveClass(/active/);
   await expect(page.locator('#perf')).toBeVisible();
@@ -390,10 +388,12 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await expect(page.locator('#play')).toHaveClass(/active/);
   await page.click('#settingsClose');
 
-  // Untouched: no question, just a new shuffle.
+  // Untouched: Reshuffle, with no question and no Undo.
   await page.click('#playMore');
+  await expect(page.locator('#playMenu [data-a=reset]')).toHaveText('Reshuffle');
   await page.click('#playMenu [data-a=reset]');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
+  await expect(page.locator('#undoBar')).toBeHidden();
   const second = await beads();
   expect(second).not.toBe(first);
 
@@ -415,6 +415,7 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(1);
   const played = await beads();
   await page.click('#playMore');
+  await expect(page.locator('#playMenu [data-a=reset]')).toHaveText('Reset progress');
   await page.click('#playMenu [data-a=reset]');
   await expect(page.locator('#playMenu')).toBeHidden(); // the popover asks by the ⋯ button instead
   await expect(page.locator('#popover')).toHaveClass(/show/);
@@ -734,7 +735,7 @@ test('folders: bulk import into a new folder, win, next board, play random', asy
   await expect(page.locator('#levels .fcard').first().locator('.meta')).toHaveText('2 pictures · 2 done');
   const starters = page.locator('#levels .fcard', { hasText: STARTERS });
   await starters.locator('.more').click();
-  await expect(starters.locator('.menu button')).toHaveText(['Play random', 'Reset progress']); // protected
+  await expect(starters.locator('.menu button')).toHaveText(['Play random']); // protected, nothing started
   await starters.locator('[data-a=play]').click();
   await expect(page.locator('#play')).toHaveClass(/active/);
   expect(SAMPLES).toContain(await page.locator('#levelName').textContent());
@@ -761,9 +762,11 @@ test('folders: started boards sort first; protected starters; move, rename and p
   // The Built-in folder is protected: no rename or delete, and its pictures can only be started over.
   await page.click('#folderMore');
   await expect(page.locator('#folderMenu button')).toHaveText(['Reset progress']);
-  const cactus = page.locator('#levels .card', { hasText: 'Cactus' });
-  await cactus.locator('.more').click();
-  await expect(cactus.locator('.menu button')).toHaveText(['Reset progress']);
+  const sunset = page.locator('#levels .card', { hasText: 'Sunset' });
+  await sunset.locator('.more').click();
+  await expect(sunset.locator('.menu button')).toHaveText(['Reset progress']);
+  // Untouched ones have nothing to reset, so no menu at all.
+  await expect(page.locator('#levels .card', { hasText: 'Cactus' }).locator('.more')).toHaveCount(0);
   await page.click('#folderBack');
 
   // Single imports go to Uploads; move one to a new folder.
@@ -871,7 +874,7 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
   page.once('dialog', (d) => d.accept('Pets'));
   await (await menu()).locator('[data-a=rename]').click();
   await expect(card().locator('.name')).toHaveText('Pets');
-  await expect((await menu()).locator('button')).toHaveText(['Play random', 'Rename', 'Reset progress', 'Delete']);
+  await expect((await menu()).locator('button')).toHaveText(['Play random', 'Rename', 'Delete']); // nothing to reset yet
 
   // Play random, then a move so there is progress.
   await card().locator('[data-a=play]').click();

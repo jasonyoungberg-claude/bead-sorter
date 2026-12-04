@@ -8,6 +8,7 @@ import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
 import {
   UPLOADS, STARTERS, DEBUG, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, debugId, splitBuiltins,
+  hasProgress,
 } from '../core/folders.js';
 import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
@@ -30,6 +31,8 @@ const savedFields = (m) => Object.fromEntries(['id', 'name', 'folder', 'builtin'
 export const savedMetas = () => metas.map((m) => (m.builtin ? savedFields(m) : m))
   .concat(hiddenSaved.filter((h) => !metas.some((m) => m.id === h.id)));
 export const saveMetas = () => store.putJSON('meta', savedMetas());
+/** Any picture (shown or not) with progress to reset: Saves hides Reset all progress otherwise. */
+export const anyProgress = () => savedMetas().some(hasProgress);
 
 const countCells = (level) => { let n = 0; for (let i = 0; i < level.target.length; i++) if (level.target[i]) n++; return n; };
 const builtinMeta = (id, name, folder, level) => ({ id, name, folder, builtin: true, w: level.w, h: level.h,
@@ -256,15 +259,15 @@ export function renderLibrary() {
     card.innerHTML = `
       <div class="thumb"><img alt="" /></div>
       ${m.done ? '<div class="done">Done</div>' : ''}
-      <button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-      <div class="menu"><button data-a="restart">Reset progress</button>${isProtectedBoard(m) ? '' : '<button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button>'}</div>
+      ${hasProgress(m) || !isProtectedBoard(m) ? '<button class="more" aria-label="Options"><svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>' : ''}
+      <div class="menu">${hasProgress(m) ? '<button data-a="restart">Reset progress</button>' : ''}${isProtectedBoard(m) ? '' : '<button data-a="rename">Rename</button><button data-a="move">Move to folder…</button><button data-a="delete" class="danger">Delete</button>'}</div>
       <div class="info"><div class="name"></div>
         <div class="meta">${m.w}×${m.h} · ${fmtNum(m.cells)} beads · ${m.colors} colors</div>
         <div class="bar"><div style="width:${m.done || isStarted(m) ? Math.round((m.progress || 0) * 100) : 0}%"></div></div></div>`;
     card.querySelector('img').src = m.thumb;
     card.querySelector('.name').textContent = m.name;
     const menu = card.querySelector('.menu');
-    card.querySelector('.more').addEventListener('click', (e) => {
+    card.querySelector('.more')?.addEventListener('click', (e) => {
       e.stopPropagation();
       document.querySelectorAll('.card .menu.open').forEach((x) => x !== menu && x.classList.remove('open'));
       menu.classList.toggle('open');

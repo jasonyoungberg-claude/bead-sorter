@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
-  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG,
+  uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG, hasProgress,
 } from '../../src/core/folders.js';
 
 let n = 0;
@@ -30,6 +30,14 @@ describe('board order', () => {
     expect(boardGroup({ progress: 0.3 })).toBe(0);
     expect(boardGroup({ progress: 0 })).toBe(1);
     expect(boardGroup({ progress: 1, done: true })).toBe(2);
+  });
+
+  it('has progress to reset once started or completed, not when only opened', () => {
+    expect(hasProgress(board('a', { started: true, progress: 0.1 }))).toBe(true);
+    expect(hasProgress(board('b', { done: true, progress: 1 }))).toBe(true);
+    expect(hasProgress(board('c'))).toBe(false);
+    expect(hasProgress(board('d', { progress: 0.05, started: false }))).toBe(false);
+    expect(hasProgress({ progress: 0.3 })).toBe(true); // older saves
   });
 });
 
