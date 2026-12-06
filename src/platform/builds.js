@@ -11,7 +11,7 @@ import { Capacitor, WebView } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { BUILD } from './build-info.js';
-import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, folderExists, cachedPr, prKeep,
+import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, pathExists, cachedPr, prKeep,
   bestMain } from './build-cache.js';
 
 const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the APK
@@ -27,16 +27,53 @@ export const buildSwitchSupported = () => Capacitor.isNativePlatform() && !!BUIL
 /** Can this app run that build without a new APK? `build` is a build.json (or its entry in pr/index.json). */
 export const isCompatible = (build) => !!build && !!build.native && build.native === BUILD.native;
 
-const noCache = (url) => fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
-async function getJSON(url) {
-  const res = await noCache(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+const LIST_TIMEOUT = 8000, FILE_TIMEOUT = 30000; // ms; offline, Android's WebView can wait a long time before failing
+
+/** Thrown when the person cancels a download (`signal` aborted); callers can tell it from a failure by its name. */
+export class Cancelled extends Error {
+  constructor() { super('Cancelled'); this.name = 'Cancelled'; }
+}
+
+/**
+ * fetch() without caches that gives up after `ms` ("No connection") or when `signal` aborts (Cancelled), and reads the
+ * body with `read` within the same time.
+ */
+async function fetchFresh(url, { signal, ms = LIST_TIMEOUT, read = (res) => res.arrayBuffer() } = {}) {
+  if (signal && signal.aborted) throw new Cancelled();
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms);
+  const stop = () => ctl.abort();
+  if (signal) signal.addEventListener('abort', stop);
+  try {
+    const fresh = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const res = await fetch(fresh, { cache: 'no-store', signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await read(res);
+  } catch (e) {
+    if (signal && signal.aborted) throw new Cancelled();
+    if (timedOut) throw new Error('No connection (timed out)');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', stop);
+  }
+}
+const getJSON = (url, signal) => fetchFresh(url, { signal, read: (res) => res.json() });
+
+/** A downloaded build's folder can be served only while its index.html is there: Capacitor answers a missing one
+ * with "Webpage not available (ERR_CONNECTION_REFUSED)". */
+const hasIndex = (dir) => pathExists(`${dir}/index.html`);
+
+/** Reload into a downloaded build's folder, after checking that its files are still there. */
+async function serveFolder(dir) {
+  if (!await hasIndex(dir)) throw new Error("That build's files are missing; download it again");
+  await WebView.setServerBasePath({ path: await absPath(dir) });
 }
 
 /** Open PR previews, newest first: [{number, title, branch, sha, updated, build, apk}]. Throws when offline. */
-export async function listPreviews() {
-  const list = await getJSON(new URL('pr/index.json', BUILD.siteUrl).href);
+export async function listPreviews(signal) {
+  const list = await getJSON(new URL('pr/index.json', BUILD.siteUrl).href, signal);
   return Array.isArray(list) ? list : [];
 }
 
@@ -72,7 +109,7 @@ export function missingAssets(indexHtml, files) {
  * Download the build described by `build` (its build.json) from `base` into <root>/<name>-…, finishing with its
  * saved.json (`build` plus `extra`); returns the folder's absolute path.
  */
-async function download(base, build, root, name, extra, onProgress) {
+async function download(base, build, root, name, extra, onProgress, signal) {
   if (!isCompatible(build)) throw new Error('This build needs a new APK');
   const files = build.files || [];
   if (!files.includes('index.html')) throw new Error('The build has no index.html');
@@ -80,15 +117,17 @@ async function download(base, build, root, name, extra, onProgress) {
   try {
     let indexHtml = '';
     for (let i = 0; i < files.length; i++) {
-      const res = await noCache(base + files[i]);
-      if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
+      let bytes;
+      try { bytes = new Uint8Array(await fetchFresh(base + files[i], { signal, ms: FILE_TIMEOUT })); } catch (e) {
+        throw e instanceof Cancelled ? e : new Error(`Download failed: ${e.message || e}`);
+      }
       if (files[i] === 'index.html') indexHtml = new TextDecoder().decode(bytes);
       await Filesystem.writeFile({ path: `${dir}/${files[i]}`, data: toB64(bytes), directory: Directory.Data,
         recursive: true });
       onProgress(i + 1, files.length);
     }
     if (missingAssets(indexHtml, files).length) throw new Error('The build is still publishing; try again in a minute');
+    if (signal && signal.aborted) throw new Cancelled();
     await writeInfo(dir, build, extra); // last: a folder without it is an unfinished download
   } catch (e) {
     await removeFolder(dir);
@@ -121,38 +160,45 @@ export async function forgetClosedPreviews(open) {
 /**
  * Reload the app into PR #n's web build: the cached one if it is still the PR's latest build (or the PR's build
  * can't be checked because the device is offline), otherwise a fresh download. `about` ({title, branch}) is kept
- * with the cached build for the offline list. onProgress(done, total) reports files downloaded. Resolves with
- * {cached, offline} just before the reload; rejects with a readable message.
+ * with the cached build for the offline list. onProgress(done, total) reports files downloaded; aborting `signal`
+ * cancels (rejects with Cancelled, nothing changes). Resolves with {cached, offline} just before the reload; rejects
+ * with a readable message.
  */
-export async function switchToPreview(n, onProgress = () => {}, about = {}) {
+export async function switchToPreview(n, { onProgress = () => {}, about = {}, signal } = {}) {
   const base = new URL(`pr/${n}/`, BUILD.siteUrl).href;
-  const cached = cachedPr(await listFolders(PR_ROOT), n, BUILD.native);
+  let cached = cachedPr(await listFolders(PR_ROOT), n, BUILD.native);
+  if (cached && !await hasIndex(cached.dir)) cached = null;
   let build = null;
-  try { build = await getJSON(base + 'build.json'); } catch (e) {
-    if (!cached) throw e;
+  try { build = await getJSON(base + 'build.json', signal); } catch (e) {
+    if (!cached || e instanceof Cancelled) throw e;
   }
   if (build && !isCompatible(build)) throw new Error(`PR #${n} needs a new APK`);
   const was = cached ? cached.info : {};
   const extra = { pr: n, title: about.title || was.title || '', branch: about.branch || was.branch || '',
     used: Date.now() };
   if (cached && (!build || build.commit === cached.info.commit)) {
+    if (signal && signal.aborted) throw new Cancelled();
     await writeInfo(cached.dir, cached.info, extra).catch(() => {}); // most recently used: cached the longest
-    await WebView.setServerBasePath({ path: await absPath(cached.dir) });
+    await serveFolder(cached.dir);
     return { cached: true, offline: !build };
   }
   extra.saved = Date.now(); // the newest download of a PR is the one it keeps
-  await WebView.setServerBasePath({ path: await download(base, build, PR_ROOT, `pr-${n}`, extra, onProgress) });
+  const path = await download(base, build, PR_ROOT, `pr-${n}`, extra, onProgress, signal);
+  if (signal && signal.aborted) throw new Cancelled();
+  await WebView.setServerBasePath({ path });
   return { cached: false, offline: false };
 }
 
 // ---------- main: updates without reinstalling ----------
 
 /** Main's current build.json on Pages (with its file list). Throws when offline. */
-export const latestMain = () => getJSON(new URL('build.json', BUILD.siteUrl).href);
+export const latestMain = (signal) => getJSON(new URL('build.json', BUILD.siteUrl).href, signal);
 
-/** Download a newer main web build (a build.json from latestMain()) and reload into it. Same contract as above. */
-export async function installMain(build, onProgress = () => {}) {
-  const path = await download(new URL('./', BUILD.siteUrl).href, build, MAIN_ROOT, 'main', {}, onProgress);
+/** Download a newer main web build (a build.json from latestMain()) and reload into it. Same options and contract
+ * as switchToPreview(). */
+export async function installMain(build, { onProgress = () => {}, signal } = {}) {
+  const path = await download(new URL('./', BUILD.siteUrl).href, build, MAIN_ROOT, 'main', {}, onProgress, signal);
+  if (signal && signal.aborted) throw new Cancelled();
   await WebView.setServerBasePath({ path });
 }
 
@@ -173,10 +219,10 @@ export async function savedMain() {
   try { m = JSON.parse(localStorage.getItem(MAIN_KEY)); } catch {}
   if (m && m.path && m.native === BUILD.native && m.build > installed) {
     const dir = m.dir || dirOf(m.path);
-    if (await folderExists(dir)) return { ...m, dir };
+    if (await hasIndex(dir)) return { ...m, dir };
   }
   const best = bestMain(await listFolders(MAIN_ROOT), BUILD.native, installed);
-  if (!best) return null;
+  if (!best || !await hasIndex(best.dir)) return null;
   const { build, commit, version, native } = best.info;
   return { path: await absPath(best.dir), dir: best.dir, build, commit, version, native };
 }
@@ -186,6 +232,18 @@ export async function switchToMain() {
   const m = await savedMain();
   if (m) await WebView.setServerBasePath({ path: m.path });
   else await WebView.setServerAssetPath({ path: BUNDLED });
+}
+
+/**
+ * Reload the page (after importing saves, copying them from main, …). In the Android app, if the downloaded build
+ * that is running has lost its files, a reload would end on "Webpage not available", so it goes back to main instead.
+ */
+export async function reloadApp() {
+  try {
+    const running = await runningDownload();
+    if (running && !await hasIndex(dirOf(running))) { await switchToMain(); return; }
+  } catch { /* reload as usual */ }
+  location.reload();
 }
 
 /**

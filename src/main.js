@@ -10,6 +10,7 @@ import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
 import { resumeSavedMain } from './platform/builds.js';
+import { initBusy, isBusy, cancelBusy } from './ui/busy.js';
 import { initImportEditor, isImporterOpen, closeImporter } from './ui/import-editor.js';
 import { initGraphics } from './ui/graphics.js';
 import { initBeads } from './ui/beads.js';
@@ -37,11 +38,13 @@ initPlayMenu();
 initDev();
 initSaves();
 initConfirm();
+initBusy();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
-    if (isConfirmOpen()) closeConfirm(false);
+    if (isBusy()) cancelBusy();
+    else if (isConfirmOpen()) closeConfirm(false);
     else if (isPopoverOpen()) closePopover(false);
     else if (isPickerOpen()) closePicker();
     else if (isBuildsOpen()) closeBuilds();

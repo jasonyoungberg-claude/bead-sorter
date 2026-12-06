@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
 import { closeSettings } from './settings.js';
+import { withBusy } from './busy.js';
 import { BUILD } from '../platform/build-info.js';
 import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToMain,
   confirmBuild, savedMain, installedBuild, cachedPreviews, forgetClosedPreviews, startupReport,
@@ -13,7 +14,6 @@ import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, swit
 
 const prNumber = Number((/^pr-(\d+)$/.exec(BUILD.channel) || [])[1]) || 0;
 let running = false; // true while this is a downloaded PR build (not main, not the APK's own build)
-let busy = false;
 
 export const isBuildsOpen = () => $('builds').classList.contains('show');
 export const closeBuilds = () => $('builds').classList.remove('show');
@@ -43,29 +43,46 @@ function item(title, detail, tag, onClick) {
   return b;
 }
 
+/** Switch builds behind the download lock (Cancel stops it); the lock stays up until the app reloads. */
 async function run(label, fn) {
-  if (busy) return;
-  busy = true;
   try {
-    const r = await fn();
-    toast(r && r.offline ? `Offline: starting the saved ${label}…` : `Starting ${label}…`, 3000);
+    await withBusy(`Starting ${label}`, fn, () => true);
   } catch (e) {
-    toast(`Couldn't switch: ${e.message || e}`, 4500);
-  } finally { busy = false; }
+    if (e && e.name === 'Cancelled') toast('Cancelled', 1800);
+    else toast(`Couldn't switch: ${(e && e.message) || e}`, 4500);
+  }
 }
 
-const toMain = () => run('the main version', switchToMain);
-const toPreview = (p) => run(`PR #${p.number}`, () => switchToPreview(p.number,
-  (done, total) => toast(`Downloading PR #${p.number}… ${done}/${total}`, 60000),
-  { title: p.title, branch: p.branch }));
+const toMain = () => run('the main version', async (signal, progress) => {
+  progress('Switching…');
+  await switchToMain();
+});
+const toPreview = (p) => run(`PR #${p.number}`, (signal, progress) => {
+  progress('Checking for a newer build…');
+  return switchToPreview(p.number, { signal, about: { title: p.title, branch: p.branch },
+    onProgress: (done, total) => progress(`Downloading… ${done} of ${total} files`, done, total) });
+});
 const prTitle = (p) => `PR #${p.number}${p.title ? ' ' + p.title : ''}`;
 
+let renders = 0; // a newer render() replaces an older one that is still waiting for the network
+
 async function render() {
-  const list = $('buildList');
-  list.replaceChildren(el('p', 'small', 'Loading…'));
+  const list = $('buildList'), id = ++renders;
+  if (web) {
+    list.replaceChildren(el('p', 'small', 'Loading…'));
+    let previews = null;
+    try { previews = await listPreviews(); } catch {}
+    if (id === renders) renderWeb(list, previews);
+    return;
+  }
+  // The app: what is on the device right away (main, saved PR builds), then the open PRs once they load.
+  await renderApp(list, null, true, id);
   let previews = null;
   try { previews = await listPreviews(); } catch {}
-  if (web) return renderWeb(list, previews);
+  await renderApp(list, previews, false, id);
+}
+
+async function renderApp(list, previews, loading, id) {
   const cached = new Map((await cachedPreviews().catch(() => [])).map((c) => [c.number, c]));
   if (previews) forgetClosedPreviews(previews.map((p) => p.number)).catch(() => {});
   // Main: the newest main update downloaded for this APK, or the APK's own build (BUILD when main is running).
@@ -82,18 +99,19 @@ async function render() {
     else rows.push(item(title, detail, saved && saved.commit === p.build.commit ? 'Saved' : '', () => toPreview(p)));
   }
   if (!previews) {
-    // Offline: the PR builds saved on this device still open.
+    // Loading, or offline: the PR builds saved on this device still open.
     for (const c of cached.values()) {
       const here = running && c.number === prNumber && c.commit === BUILD.commit;
       const detail = [c.branch, c.commit, 'saved on this device'].filter(Boolean).join(' · ');
       rows.push(item(prTitle(c), detail, here ? 'Running' : 'Saved', here ? null : () => toPreview(c)));
     }
-    rows.push(el('p', 'small', cached.size ? "Couldn't load the pull requests, so only the saved builds are listed."
-      : "Couldn't load the pull requests. Check the connection and try again."));
+    rows.push(el('p', 'small', loading ? 'Loading the open pull requests…'
+      : cached.size ? "Couldn't load the pull requests, so only the saved builds are listed."
+        : "Couldn't load the pull requests. Check the connection and try again."));
   }
   else if (!previews.length) rows.push(el('p', 'small', 'No open pull requests.'));
   rows.push(el('p', 'small', await statusText()));
-  list.replaceChildren(...rows);
+  if (id === renders) list.replaceChildren(...rows);
 }
 
 /** Which build the app is running and how it got there, to tell what happened at startup. */
