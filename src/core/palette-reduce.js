@@ -1,6 +1,8 @@
 // Palette reduction for imports: merge colors that look alike and cap the number of colors.
-// Works in OKLab (perceptual: equal distances look about equally different) with agglomerative clustering.
+// Works in OKLab (perceptual: equal distances look about equally different) with agglomerative clustering, and can
+// use memory distance (core/memory-distance.js) to merge colors players would mix up in play.
 // Colors are 0xBBGGRR ints (the low 24 bits of an ABGR pixel).
+import { seen, memoryDistance, confusion } from './memory-distance.js';
 
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 const LIN = Float64Array.from({ length: 256 }, (_, i) => lin(i));
@@ -40,6 +42,25 @@ export function colorDistance(a, b) {
 
 const MAX_START = 2048; // larger inputs (photos) are pre-bucketed so clustering stays fast
 
+/**
+ * How many cell edges each pair of colors shares in a grid (4-neighbors; transparent cells skipped):
+ * Map from color → Map from neighbor color → count, both ways. Feeds the `outlines` option of reduceColors.
+ */
+export function countEdges(cells, W) {
+  const out = new Map(), H = cells.length / W;
+  const add = (a, b) => { let m = out.get(a); if (!m) out.set(a, (m = new Map())); m.set(b, (m.get(b) || 0) + 1); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = cells[y * W + x];
+    if ((p >>> 24) < 128) continue;
+    const a = p & 0xffffff;
+    for (const q of [x + 1 < W ? cells[y * W + x + 1] : 0, y + 1 < H ? cells[(y + 1) * W + x] : 0]) {
+      if ((q >>> 24) < 128 || (q & 0xffffff) === a) continue;
+      add(a, q & 0xffffff); add(q & 0xffffff, a);
+    }
+  }
+  return out;
+}
+
 /** Unique opaque colors of a cell grid with their counts. */
 export function countColors(cells) {
   const map = new Map();
@@ -53,22 +74,29 @@ export function countColors(cells) {
 }
 
 /**
- * Cluster colors. Three passes over the same agglomerative merge loop:
+ * Cluster colors. Up to four passes over the same agglomerative merge loop:
+ *  0. "alike": while two groups are closer than `alike` in memory distance (players would mix them up in play), merge
+ *     them.
  *  1. "merge": while the two closest groups are nearer than `merge` (same units as colorDistance), merge them.
  *  2. "rare": groups covering less than `rare` percent of all cells join their nearest group (compression specks
  *     and blended edge pixels are rare; real details are usually rare *and* clearly different, so set it low).
  *  3. "max": while there are more than `max` groups, merge the pair with the lowest Ward cost
  *     (n1·n2/(n1+n2)·d², the increase in total squared error), so rare colors fold into close common ones first
  *     and big distinct areas keep their own color.
- * Each group is shown as the count-weighted OKLab average of its members (`pick: 'mean'`, the default) or as its most
- * common member (`pick: 'common'`, keeps the artist's exact colors). A color that merged with nothing stays as it is.
+ *     `alikeFirst`: look-alikes are cheaper to merge (the cost shrinks by up to 90% with their chance of a mix-up).
+ *     `outlines` (needs `edges` from countEdges): merging two colors that share a long border costs more, so thin
+ *     outlines, eyes and highlights between big areas survive.
+ * Each group is shown as the count-weighted OKLab average of its members (`pick: 'mean'`, the default), as that average
+ * with its members' mean saturation (`pick: 'vivid'`, so merged colors don't turn grayer than their members), or as its
+ * most common member (`pick: 'common'`, keeps the artist's exact colors). A color that merged with nothing stays as it is.
  * Returns a Map from every input color to its output color.
  */
-export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mean' } = {}) {
+export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mean', alike = 0, alikeFirst = false,
+  outlines = false } = {}, edges = null) {
   const out = new Map();
   let colors = [...counts.keys()];
   if (!colors.length) return out;
-  if (merge <= 0 && rare <= 0 && (!max || colors.length <= max)) { for (const c of colors) out.set(c, c); return out; }
+  if (merge <= 0 && rare <= 0 && alike <= 0 && (!max || colors.length <= max)) { for (const c of colors) out.set(c, c); return out; }
 
   // Pre-bucket by dropping low bits until few enough groups remain (only matters for photo-like inputs).
   let groupOf = null, bits = 8;
@@ -87,17 +115,36 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
   }
   const n0 = groupOf ? new Set(groupOf.values()).size : colors.length;
   const n = new Float64Array(n0), L = new Float64Array(n0), A = new Float64Array(n0), B = new Float64Array(n0);
+  const Cm = new Float64Array(n0); // mean chroma (for pick 'vivid')
   const best = new Int32Array(n0).fill(-1), bestN = new Float64Array(n0);
   const lab = [0, 0, 0];
   const idx = new Map();
   colors.forEach((c, i) => {
     const g = groupOf ? groupOf.get(c) : i, k = counts.get(c);
     toOklab(c, lab);
-    n[g] += k; L[g] += lab[0] * k; A[g] += lab[1] * k; B[g] += lab[2] * k;
+    n[g] += k; L[g] += lab[0] * k; A[g] += lab[1] * k; B[g] += lab[2] * k; Cm[g] += Math.hypot(lab[1], lab[2]) * k;
     if (k > bestN[g]) { bestN[g] = k; best[g] = c; }
     idx.set(c, g);
   });
-  for (let g = 0; g < n0; g++) { L[g] /= n[g]; A[g] /= n[g]; B[g] /= n[g]; }
+  for (let g = 0; g < n0; g++) { L[g] /= n[g]; A[g] /= n[g]; B[g] /= n[g]; Cm[g] /= n[g]; }
+  // The color a group shows as: its most common member until it merges (or with pick 'common'), else its average.
+  const shown = (g) => {
+    if (pick === 'common' || n[g] <= bestN[g]) return best[g];
+    if (pick !== 'vivid') return fromOklab(L[g], A[g], B[g]);
+    const c = Math.hypot(A[g], B[g]), k = c > 1e-9 ? Cm[g] / c : 1;
+    return fromOklab(L[g], A[g] * k, B[g] * k);
+  };
+  // Memory distance between groups, from the color each one shows as (cached per group, cleared when it merges).
+  const memo = new Array(n0).fill(null);
+  const look = (g) => memo[g] || (memo[g] = ((c) => seen(c & 255, (c >>> 8) & 255, (c >>> 16) & 255))(shown(g)));
+  const mem = (i, j) => memoryDistance(look(i), look(j));
+  // Shared borders between groups (for outlines).
+  const E = outlines && edges ? Array.from({ length: n0 }, () => new Map()) : null;
+  if (E) for (const [a, m] of edges) {
+    const ga = idx.get(a);
+    if (ga === undefined) continue;
+    for (const [b, k] of m) { const gb = idx.get(b); if (gb !== undefined && gb !== ga) E[ga].set(gb, (E[ga].get(gb) || 0) + k); }
+  }
 
   // Union-find parent for the merge tree
   const parent = Int32Array.from({ length: n0 }, (_, i) => i);
@@ -106,8 +153,16 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
   let live = n0;
   const nn = new Int32Array(n0), nd = new Float64Array(n0);
   const d2 = (i, j) => (L[i] - L[j]) ** 2 + (A[i] - A[j]) ** 2 + (B[i] - B[j]) ** 2;
-  let ward = false;
-  const cost = (i, j) => ward ? n[i] * n[j] / (n[i] + n[j]) * d2(i, j) : d2(i, j);
+  let mode = 'near'; // 'near': OKLab distance, 'alike': memory distance, 'ward': cost of a merge for max colors
+  const cost = (i, j) => {
+    if (mode === 'near') return d2(i, j);
+    if (mode === 'alike') return mem(i, j);
+    const dd = d2(i, j);
+    let c = n[i] * n[j] / (n[i] + n[j]) * dd;
+    if (alikeFirst) c *= 1 - 0.9 * confusion(mem(i, j));
+    if (E) c += (E[i].get(j) || 0) * dd;
+    return c;
+  };
   const findNN = (i) => {
     let bj = -1, bd = Infinity;
     for (let j = 0; j < n0; j++) if (j !== i && alive[j]) { const d = cost(i, j); if (d < bd) { bd = d; bj = j; } }
@@ -116,8 +171,14 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
   const combine = (i, j) => { // j joins i
     const t = n[i] + n[j];
     L[i] = (L[i] * n[i] + L[j] * n[j]) / t; A[i] = (A[i] * n[i] + A[j] * n[j]) / t; B[i] = (B[i] * n[i] + B[j] * n[j]) / t;
+    Cm[i] = (Cm[i] * n[i] + Cm[j] * n[j]) / t;
     n[i] = t; alive[j] = 0; parent[j] = i; live--;
     if (bestN[j] > bestN[i]) { bestN[i] = bestN[j]; best[i] = best[j]; }
+    memo[i] = null;
+    if (E) {
+      for (const [k, c] of E[j]) { if (k === i) continue; E[i].set(k, (E[i].get(k) || 0) + c); E[k].delete(j); E[k].set(i, (E[k].get(i) || 0) + c); }
+      E[i].delete(j); E[j].clear();
+    }
   };
   const doMerge = (i, j) => {
     combine(i, j);
@@ -137,6 +198,7 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
       doMerge(bi, nn[bi]);
     }
   };
+  if (alike > 0) { mode = 'alike'; run((i, j) => mem(i, j) >= alike); mode = 'near'; }
   if (merge > 0) { const t = (merge / 100) ** 2; run((i, j) => d2(i, j) >= t); }
   if (rare > 0) {
     let total = 0;
@@ -151,12 +213,9 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
       combine(bj, si);
     }
   }
-  if (max > 0 && live > max) { ward = true; run(() => live <= max); }
+  if (max > 0 && live > max) { mode = 'ward'; run(() => live <= max); }
 
-  for (const c of colors) {
-    const g = root(idx.get(c));
-    out.set(c, pick === 'mean' && n[g] > bestN[g] ? fromOklab(L[g], A[g], B[g]) : best[g]);
-  }
+  for (const c of colors) out.set(c, shown(root(idx.get(c))));
   return out;
 }
 
