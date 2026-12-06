@@ -2,9 +2,10 @@
 // changes the native app opens the new APK in the browser instead.
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
+import { withBusy } from './busy.js';
 import { updatesSupported, checkForUpdate, installUpdate } from '../platform/updater.js';
 
-let pending = null, busy = false;
+let pending = null;
 
 async function refresh() {
   pending = await checkForUpdate();
@@ -18,15 +19,16 @@ async function refresh() {
 }
 
 async function update() {
-  if (!pending || busy) return;
+  if (!pending) return;
   if (pending.needsApk) { location.href = pending.apkUrl; return; } // Capacitor opens other sites in the browser
-  busy = true;
-  try {
-    await installUpdate(pending, (done, total) => toast(`Downloading update… ${done}/${total}`, 60000));
-    toast('Starting the new version…', 3000);
+  const up = pending;
+  try { // behind the download lock (Cancel stops it), which stays up until the app reloads into the update
+    await withBusy(`Updating to ${up.version} (build ${up.build})`, (signal, progress) => installUpdate(up, {
+      signal, onProgress: (done, total) => progress(`Downloading… ${done} of ${total} files`, done, total) }), () => true);
   } catch (e) {
-    toast('Update failed: ' + (e.message || e), 4500);
-  } finally { busy = false; }
+    if (e && e.name === 'Cancelled') toast('Update cancelled', 1800);
+    else toast('Update failed: ' + ((e && e.message) || e), 4500);
+  }
 }
 
 export function initUpdate() {

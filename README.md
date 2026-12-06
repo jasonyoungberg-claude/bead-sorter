@@ -180,7 +180,9 @@ keeps its own saves, starting with none, so nothing you do in it touches the rea
 `capacitor.config.json` or the Capacitor packages) can be run this way; the others are marked "Needs a new APK" and
 need their test APK instead. Downloaded PR builds stay on the phone (the 10 used most recently) and are marked
 **Saved**: opening one again skips the download until the PR gets a new build, and without a connection the list shows
-the saved builds so they still open. Builds of closed PRs are deleted the next time the list loads. A downloaded main
+the saved builds so they still open. Builds of closed PRs are deleted the next time the list loads. While a PR build or an
+update downloads, the screen shows its progress and a **Cancel** button (Android's back button cancels too); without
+a connection the download gives up after a few seconds instead of waiting. A downloaded main
 update stays the app's version across restarts and PR builds until a newer update or APK replaces it.
 If an update won't start, close and reopen the app to get the previous build back.
 Installing a new APK always returns to the build inside it.
