@@ -2,7 +2,7 @@
 // autoSettings() picks the defaults that batch imports use as-is and the import editor starts from.
 import { detectScale, buildLevel } from './pixel-art.js';
 import { fitGrid, sampleGrid } from './grid-fit.js';
-import { guessBackground, backgroundMask, areaAt, isBackgroundColor, CUT } from './background.js';
+import { guessBackground, backgroundMask, backgroundCells, areaAt, isBackgroundColor, CUT } from './background.js';
 import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.js';
 
 /**
@@ -94,45 +94,70 @@ function areaCells(sampled, bg) {
 /**
  * Background step on a sampled grid, then crop the transparent margins (gaps at the edge are never holes).
  * Also returns the background `mask` of the sampled grid (null when off) and how many cells are `enclosed`
- * background-colored beads (see backgroundMask).
+ * background-colored beads (see backgroundMask). `cache` (returned too) can be passed back while the sampled grid
+ * and the mode, colors and tolerance stay the same (sameBgCache), so picking areas doesn't redo the whole picture.
  */
-export function applyBackground(sampled, bg) {
+export function applyBackground(sampled, bg, cache = {}) {
   const { W, H } = sampled;
-  if (bg.mode === 'off') return { ...trimGaps(W, H, sampled.cells), mask: null, enclosed: 0 };
-  const { mask, enclosed } = backgroundMask(W, H, sampled.cells, bg, areaCells(sampled, bg));
+  if (bg.mode === 'off') return { ...trimGaps(W, H, sampled.cells), mask: null, enclosed: 0, cache };
+  const { mask, enclosed } = backgroundMask(W, H, sampled.cells, bg, areaCells(sampled, bg), cache);
   const cells = sampled.cells.slice();
   for (let i = 0; i < cells.length; i++) if (mask[i] === CUT) cells[i] = 0;
-  return { ...trimGaps(W, H, cells), mask, enclosed };
+  return { ...trimGaps(W, H, cells), mask, enclosed, cache };
 }
 
 /**
- * A tap on the picture at source pixel (sx, sy) while picking the background. Returns the new bg settings, or null
- * when the tap changes nothing (a gap, or outside the picture):
- * - an area picked by hand goes back to what the mode and colors say;
- * - a removed area is kept (art that shares the background color);
- * - a bead is removed: by picking its color when that removes it (it touches the background at the edge, or the mode
- *   is Everywhere), else (an enclosed area) by removing just its area by hand, leaving the colors alone.
- * Removal turns on (Outside) if it was off.
+ * A tap on the picture at source pixel (sx, sy) while picking the background. Every tap flips the tapped cell
+ * between bead and gap, by the smallest change that does it:
+ * - a removed cell comes back: a hand-picked removal of its area is dropped, or else its area is kept by hand;
+ * - a bead goes: a hand-picked keep of its area is dropped; or its color is picked when that removes it (no colors
+ *   picked yet, or it touches the background at the edge, or the mode is Everywhere); or else (an enclosed area)
+ *   just its area is removed by hand, leaving the colors alone. Removal turns on (Outside) if it was off.
+ * `cur`: applyBackground's result for these settings ({mask, cache}), to skip recomputing them.
+ * Returns the new bg settings, or null when the tap changes nothing (a gap in the picture, or outside it).
  */
-export function tapBackground(sampled, bg, sx, sy) {
+export function tapBackground(sampled, bg, sx, sy, cur = null) {
   const { W, H, cells } = sampled, i = cellAt(sampled, sx, sy);
   if (i < 0 || (cells[i] >>> 24) < 128) return null;
   const pt = [Math.round(sx * 100) / 100, Math.round(sy * 100) / 100];
   const cut = bg.cut || [], keep = bg.keep || [];
-  if (cut.length || keep.length) {
-    const area = areaAt(W, H, cells, bg, i), hit = ([x, y]) => { const j = cellAt(sampled, x, y); return j >= 0 && area[j]; };
-    if (cut.some(hit) || keep.some(hit)) return { ...bg, cut: cut.filter((p) => !hit(p)), keep: keep.filter((p) => !hit(p)) };
+  const cache = cur && cur.cache && cur.cache.bgc ? cur.cache : {}, bgc = cache.bgc || (cache.bgc = backgroundCells(cells, bg));
+  const mask = cur && cur.mask;
+  const removed = (b) => b.mode !== 'off' &&
+    backgroundMask(W, H, cells, b, areaCells(sampled, b), sameBg(b, bg) ? cache : {}).mask[i] === CUT;
+  // Hand-picked areas that hold the tapped cell
+  let area = null;
+  const inArea = ([x, y]) => {
+    area = area || areaAt(W, H, cells, bg, i, bgc);
+    const j = cellAt(sampled, x, y);
+    return j >= 0 && area[j] === 1;
+  };
+  if (bg.mode !== 'off' && (mask ? mask[i] === CUT : removed(bg))) {
+    if (cut.some(inArea)) {
+      const next = { ...bg, cut: cut.filter((p) => !inArea(p)) };
+      if (!removed(next)) return next;
+      return { ...next, keep: [...keep, pt] };
+    }
+    return { ...bg, keep: [...keep, pt] };
   }
-  const removed = (b) => b.mode !== 'off' && backgroundMask(W, H, cells, b, areaCells(sampled, b)).mask[i] === CUT;
-  if (removed(bg)) return { ...bg, keep: [...keep, pt] };
-  const on = { ...bg, mode: bg.mode === 'off' ? 'edges' : bg.mode }, c = cells[i] & 0xffffff;
-  if (bg.mode === 'off' && removed(on)) return on;
+  let on = { ...bg, mode: bg.mode === 'off' ? 'edges' : bg.mode };
+  if (keep.some(inArea)) {
+    on = { ...on, keep: keep.filter((p) => !inArea(p)) };
+    if (removed(on)) return on;
+  } else if (bg.mode === 'off' && removed(on)) return on;
+  const c = cells[i] & 0xffffff;
   if (!isBackgroundColor(on, c)) {
     const picked = { ...on, colors: [...on.colors, c] };
-    if (removed(picked)) return picked;
+    if (!on.colors.length || removed(picked)) return picked;
   }
   return { ...on, cut: [...cut, pt] };
 }
+
+/** Do two background settings give the same backgroundMask cache (same mode, colors and tolerance)? */
+export const sameBgCache = (a, b) => a.mode === b.mode && a.tol === b.tol && a.colors.length === b.colors.length &&
+  a.colors.every((c, k) => c === b.colors[k]);
+const sameBg = sameBgCache;
+
 /** Colors step (W: grid width, for the outlines option): returns {cells, sourceColors, colorMap}. */
 export function applyColors(cells, opts, W = 0) {
   const counts = countColors(cells);

@@ -66,8 +66,9 @@ in the pixel art.
   touches the edge, *Everywhere* removes it inside too. Taps also work on one area at a time: background color shut
   inside the picture (which Outside can't reach) is striped in the pixel art, and tapping an area removes just that
   area, even when the art uses the same color elsewhere. Tapping a removed area keeps it (white eyes on a white
-  background with Everywhere), and tapping an area again undoes the tap. *Reset areas* drops every area picked by
-  hand; the colors' × buttons remove a color. The same taps work in the simple view once Remove background is on.
+  background with Everywhere). Every tap flips what was tapped, so tapping it again brings it back. The **Undo**
+  button on the picture steps back through taps, color removals and *Reset areas* (which drops every area picked by
+  hand); the colors' × buttons remove a color. The same taps work in the simple view once Remove background is on.
 - **Colors.** *Merge similar* joins colors closer than the given perceptual distance (OKLab, where black to white is
   100; about 2 is barely visible), *Drop rare colors* folds specks into their closest color, and *Max colors* caps
   the palette. Merged colors use their average (or, if you choose, the most used one).

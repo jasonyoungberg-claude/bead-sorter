@@ -644,6 +644,12 @@ test('import editor: tap enclosed background away, keep art in the background co
   await expect(page.locator('#impStats')).toHaveText(/^5×5 · 17 beads/);
   await page.locator('.imp-simple .imp-bg-areas button').click(); // Reset areas
   await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads/);
+  // Undo steps back through the picks: Reset areas, then the last tap
+  await expect(page.locator('#impUndo')).toBeVisible();
+  await page.click('#impUndo');
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 17 beads/);
+  await page.click('#impUndo');
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads/);
 
   // Everywhere removes the inside white too; a tap keeps it.
   await page.click('#impMore');

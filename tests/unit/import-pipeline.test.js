@@ -102,7 +102,7 @@ describe('tapBackground', () => {
   const sm = sampleGrid(DONUT.w, DONUT.h, DONUT.px, { px: 3, ox: 0, py: 3, oy: 0 });
   const W = (250 << 16) | (250 << 8) | 250;
   const beads = (bg) => { const c = applyBackground(sm, bg); return c.cells.filter((p) => p >>> 24).length; };
-  const tap = (bg, x, y) => tapBackground(sm, bg, x * 3 + 1.5, y * 3 + 1.5);
+  const tap = (bg, x, y, cur) => tapBackground(sm, bg, x * 3 + 1.5, y * 3 + 1.5, cur);
 
   it('finds the cell under a point', () => {
     expect(cellAt(sm, 7.5, 4)).toBe(1 * 9 + 2);
@@ -143,6 +143,26 @@ describe('tapBackground', () => {
     expect(red.colors).toEqual([W]);
     expect(red.cut).toHaveLength(1);
     expect(beads(red)).toBe(34);
+  });
+
+  it('flips the tapped cell every time, even when a picked area no longer matters', () => {
+    const K = (10 << 16) | (10 << 8) | 10;
+    // Cut the hole, then pick black too: everything but red goes, and the hand-picked cut no longer changes anything
+    const both = { ...tap({ mode: 'edges', colors: [W], tol: 6 }, 2, 2), colors: [W, K] };
+    expect(beads(both)).toBe(1);
+    const back = tap(both, 4, 4); // dropping the cut alone would change nothing: the area is kept instead
+    expect(back.cut).toEqual([]);
+    expect(back.keep).toHaveLength(1);
+    expect(beads(back)).toBeGreaterThan(1);
+  });
+
+  it('reuses the cache only to the same result', () => {
+    const bg = { mode: 'edges', colors: [W], tol: 6 };
+    const first = applyBackground(sm, bg), next = tap(bg, 2, 2, first);
+    const warm = applyBackground(sm, next, first.cache), cold = applyBackground(sm, next);
+    expect(warm.enclosed).toBe(cold.enclosed);
+    expect([...warm.mask]).toEqual([...cold.mask]);
+    expect([...warm.cells]).toEqual([...cold.cells]);
   });
 
   it('turns removal back on with the picked colors', () => {
