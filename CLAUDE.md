@@ -47,6 +47,7 @@ src/
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
+    import-tests.js    Test imports list (developer menu): bundled test pictures by group, with what each one checks.
     confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors by memory distance and the symbol each one gets: one plain color per
@@ -83,6 +84,7 @@ src/
     builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
+    import-tests.js    Test imports (developer menu): import a bundled test picture, or a whole group as one zip.
     saves.js           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
     confirm.js         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
                        tierFor() picks one (always inline in PR builds).
@@ -103,6 +105,7 @@ src/
     menu.js            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons, c3 color-name data).
+public/import-tests/   Test pictures for Test imports, one folder per group (listed in core/import-tests.js).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
@@ -114,6 +117,7 @@ scripts/
   pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK, and pr/index.json for the app.
   native-fingerprint.mjs  Hash of what the APK contains natively; the build switcher only runs matching builds.
   color-names-data.mjs  Builds src/core/color-names-data.js from c3's c3_data.json (color-name survey counts).
+  import-tests/        Makes public/import-tests/ (Pillow for GIF/APNG/JPEG, Node for the look-alike PNGs).
 ```
 
 ### Dependency rules
@@ -205,3 +209,6 @@ separate account. Don't merge a PR unless the owner asks.
   later agents. Add one entry with a `key`, a `name` and a comment saying what it tests, even when the board only
   served a screenshot. `tests/unit/test-boards.test.js` checks every board is valid and playable; add a check when
   the board exists for a specific behavior.
+- Picture files you import to test something (animations, noisy upscales, look-alike colors) belong in
+  `public/import-tests/<group>/`, listed in `core/import-tests.js` with a note on what to look for, and made by a script
+  in `scripts/import-tests/`. Keep them small: every file ships in each web build the app downloads.
