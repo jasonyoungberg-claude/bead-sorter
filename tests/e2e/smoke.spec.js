@@ -1106,3 +1106,41 @@ test('folders: sort pictures by name, colors, beads or completion, reversed; the
   await expect(page.locator('#sortMenu button[data-reverse]')).toHaveCount(0); // Default can't be reversed
   await page.click('#sortBtn');
 });
+
+test('long press opens a card\'s menu; only the board blocks the system long-press', async ({ page }) => {
+  // Long press reaches the page as a contextmenu event (a right-click on desktop). Did the page cancel it?
+  const press = (loc) => loc.evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  const fcard = page.locator('#levels .fcard').first();
+  expect(await press(fcard.locator('.fthumbs'))).toBe(true);
+  await expect(fcard.locator('.menu')).toHaveClass(/open/);
+  await expect(fcard.locator('.menu button').first()).toHaveText('Play random');
+  expect(await press(fcard.locator('.fthumbs'))).toBe(true); // a second long press keeps it open
+  await expect(fcard.locator('.menu')).toHaveClass(/open/);
+  await page.mouse.click(5, 300);
+  await expect(fcard.locator('.menu')).not.toHaveClass(/open/);
+  await fcard.click({ button: 'right' });
+  await expect(fcard.locator('.menu')).toHaveClass(/open/);
+  await page.mouse.click(5, 300);
+
+  // A picture card with a menu opens it; an untouched starter (no menu) leaves the long-press alone.
+  const files = await pictures(page, [{ name: 'Gamma', rows: ['rb', 'br'] }]);
+  await page.evaluate((files) => window.__bs.importFiles(files), files);
+  await page.click('#impAdd');
+  const card = page.locator('#levels .card', { hasText: 'Gamma' });
+  expect(await press(card.locator('.thumb'))).toBe(true);
+  await expect(card.locator('.menu')).toHaveClass(/open/);
+  await expect(card.locator('.menu button')).toHaveText(['Rename', 'Move to folder…', 'Delete']);
+  await expect(page.locator('#play')).not.toHaveClass(/active/);
+  await page.mouse.click(5, 300);
+  await openFolder(page, STARTERS);
+  expect(await press(page.locator('#levels .card').first())).toBe(false);
+
+  // The paste box keeps the system long-press (its Paste menu).
+  await page.click('#addBtn');
+  expect(await press(page.locator('#pasteBox'))).toBe(false);
+  await page.mouse.click(5, 300);
+
+  // The board blocks it.
+  await openBoard(page, SAMPLES[0]);
+  expect(await press(page.locator('#gl'))).toBe(true);
+});

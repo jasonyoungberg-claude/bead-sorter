@@ -1,7 +1,7 @@
 // Folders on the menu: folder cards, the open folder's bar, folder menus (Play random, Rename, Reset progress, Delete)
 // and the folder picker.
 // Folder names and board order are core/folders.js; the board cards themselves are ui/library.js.
-import { $, toast } from './dom.js';
+import { $, toast, longPressMenu } from './dom.js';
 import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './library.js';
 import { tierFor } from './confirm.js';
 import { openLevel } from '../play/session.js';
@@ -74,6 +74,7 @@ export function renderFolderCards(el) {
     card.querySelector('.name span').textContent = f.name;
     const menu = card.querySelector('.menu');
     card.querySelector('.more').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(menu, folderMenuHtml(f.name, true)); });
+    longPressMenu(card, card.querySelector('.more'), menu);
     menu.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = e.target.closest('button');
