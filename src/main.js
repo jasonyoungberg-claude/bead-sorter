@@ -6,9 +6,12 @@ import { store } from './platform/storage.js';
 import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui/settings.js';
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
 import { initFolders, isFolderOpen, closeFolder, isPickerOpen, closePicker } from './ui/folders.js';
+import { initBoardSort } from './ui/board-sort.js';
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
+import { resumeSavedMain } from './platform/builds.js';
+import { initBusy, isBusy, cancelBusy } from './ui/busy.js';
 import { initImportEditor, isImporterOpen, closeImporter } from './ui/import-editor.js';
 import { initGraphics } from './ui/graphics.js';
 import { initBeads } from './ui/beads.js';
@@ -24,6 +27,7 @@ import { initUndo } from './ui/undo.js';
 
 initLibrary();
 initFolders();
+initBoardSort();
 initImport();
 initImportEditor();
 initSettings();
@@ -36,11 +40,13 @@ initPlayMenu();
 initDev();
 initSaves();
 initConfirm();
+initBusy();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
   CapApp.addListener('backButton', () => {
-    if (isConfirmOpen()) closeConfirm(false);
+    if (isBusy()) cancelBusy();
+    else if (isConfirmOpen()) closeConfirm(false);
     else if (isPopoverOpen()) closePopover(false);
     else if (isPickerOpen()) closePicker();
     else if (isBuildsOpen()) closeBuilds();
@@ -56,6 +62,7 @@ if (Capacitor.isNativePlatform()) {
 }
 
 (async function boot() {
+  if (await resumeSavedMain()) return; // Android: reloading into the downloaded main update
   applySettings();
   await store.init();
   await loadLibrary();

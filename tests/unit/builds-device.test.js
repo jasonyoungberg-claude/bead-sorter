@@ -22,7 +22,7 @@ vi.mock('@capacitor/filesystem', () => ({
     writeFile: async ({ path, data }) => { files.set(path, data); },
     readFile: async ({ path }) => (files.has(path) ? { data: files.get(path) } : err('missing')),
     getUri: async ({ path }) => ({ uri: 'file://' + DATA + path }),
-    stat: async ({ path }) => ([...files.keys()].some((k) => k.startsWith(path + '/')) ? {} : err('missing')),
+    stat: async ({ path }) => ([...files.keys()].some((k) => k === path || k.startsWith(path + '/')) ? {} : err('missing')),
     rmdir: async ({ path }) => { for (const k of [...files.keys()]) if (k.startsWith(path + '/')) files.delete(k); },
     readdir: async ({ path }) => {
       const names = new Map();
@@ -50,7 +50,11 @@ function publish(prefix, info) {
   site.set(prefix + 'assets/a.js', `// ${info.commit}`);
 }
 let fetches = 0;
-globalThis.fetch = async (url) => {
+let hang = false; // the network never answers (airplane mode on some phones)
+globalThis.fetch = async (url, opts = {}) => {
+  if (hang) {
+    return new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(new Error('aborted'))));
+  }
   if (!online) throw new Error('offline');
   fetches++;
   const key = url.replace(BUILD.siteUrl, '').replace(/[?&]t=\d+$/, '');
@@ -61,6 +65,9 @@ globalThis.fetch = async (url) => {
 const ls = new Map();
 globalThis.localStorage = { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, String(v)),
   removeItem: (k) => ls.delete(k) };
+const ss = new Map();
+globalThis.sessionStorage = { getItem: (k) => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, String(v)),
+  removeItem: (k) => ss.delete(k) };
 
 /** Restart the app: Capacitor serves the persisted path (if it still exists), and that build boots. */
 async function relaunch(build) {
@@ -73,8 +80,8 @@ const prFolders = () => [...new Set([...files.keys()].filter((k) => k.startsWith
 
 describe('build switcher on a device', () => {
   beforeEach(() => {
-    files.clear(); ls.clear(); site.clear(); Object.assign(web, { base: null, persisted: null });
-    online = true; fetches = 0;
+    files.clear(); ls.clear(); ss.clear(); site.clear(); Object.assign(web, { base: null, persisted: null });
+    online = true; hang = false; fetches = 0;
     BUILD.siteUrl = 'https://example.com/bs/';
     publish('', { channel: 'main', build: 60, commit: 'm60', version: '1.0.0' });
     publish('pr/5/', { channel: 'pr-5', build: 61, commit: 'p5a', version: '1.0.0' });
@@ -105,6 +112,32 @@ describe('build switcher on a device', () => {
     await relaunch({ channel: 'main', build: 60, commit: 'm60' });
     expect(web.base).toBe(mainPath);
     expect(JSON.parse(ls.get('bs-main-build')).path).toBe(mainPath);
+  });
+
+  it("reopens the saved update when Android starts the APK's own build, but not a broken one", async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    await B.installMain(await B.latestMain());
+    const mainPath = web.base;
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    await B.confirmBuild();
+
+    web.base = null; // Android starts the APK's own build anyway
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    expect(await B.resumeSavedMain()).toBe(true);
+    expect(web.base).toBe(mainPath);
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    expect(await B.resumeSavedMain()).toBe(false); // the update itself boots normally
+    await B.confirmBuild();
+    expect(B.startupReport()).toEqual({ restored: 60, error: '' });
+
+    web.base = null; // again, and this time the update never confirms
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    expect(await B.resumeSavedMain()).toBe(true);
+    web.base = null;
+    expect(await B.resumeSavedMain()).toBe(false); // not tried a second time
+    await B.confirmBuild();
+    expect(await B.savedMain()).toBe(null);
+    expect([...files.keys()].some((k) => k.startsWith('builds/'))).toBe(false);
   });
 
   it('caches PR builds until the PR changes, and opens them offline', async () => {
@@ -138,5 +171,44 @@ describe('build switcher on a device', () => {
 
     await B.forgetClosedPreviews([7]); // PR #5 closed
     expect((await B.cachedPreviews()).map((p) => p.number)).toEqual([7]);
+  });
+
+  it('cancels a download that hangs, leaving nothing behind', async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    hang = true;
+    const ctl = new AbortController();
+    const p = B.switchToPreview(5, { signal: ctl.signal });
+    await new Promise((r) => setTimeout(r, 5));
+    ctl.abort();
+    await expect(p).rejects.toMatchObject({ name: 'Cancelled' });
+    expect(web.base).toBe(null);
+    expect(prFolders()).toHaveLength(0);
+  });
+
+  it("never serves a folder whose files are gone (Capacitor's ERR_CONNECTION_REFUSED)", async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    await B.installMain(await B.latestMain());
+    const mainPath = web.base;
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    await B.confirmBuild();
+    await B.switchToPreview(5);
+    const prDir = B.dirOf(web.base);
+
+    files.delete(`${prDir}/index.html`); // the running PR build lost its files
+    globalThis.location = { reload: vi.fn() };
+    await B.reloadApp();
+    expect(location.reload).not.toHaveBeenCalled();
+    expect(web.base).toBe(mainPath); // back to main instead of "Webpage not available"
+
+    fetches = 0;
+    await B.switchToPreview(5); // the broken cached copy is downloaded again
+    expect(fetches).toBeGreaterThan(1);
+    expect(await B.reloadApp()).toBe(undefined);
+    expect(location.reload).toHaveBeenCalledTimes(1);
+
+    files.delete(`${B.dirOf(mainPath)}/index.html`); // main's update lost its files: the APK's own build
+    expect(await B.savedMain()).toBe(null);
+    await B.switchToMain();
+    expect(web.base).toBe(null);
   });
 });

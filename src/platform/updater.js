@@ -20,5 +20,5 @@ export async function checkForUpdate() {
   } catch { return null; }
 }
 
-/** Download the update's web files and reload into them. onProgress(done, total). */
-export const installUpdate = (update, onProgress) => installMain(update.info, onProgress);
+/** Download the update's web files and reload into them: options {onProgress(done, total), signal} (cancels). */
+export const installUpdate = (update, opts) => installMain(update.info, opts);

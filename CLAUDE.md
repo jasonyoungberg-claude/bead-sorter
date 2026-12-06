@@ -45,7 +45,8 @@ src/
                        distance), keep outlines (shared edges, countEdges) and keep saturation options.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
-    folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
+    folders.js         Folders and their order (Uploads, by name, Built-in, Debug), board order (in progress by %,
+                       untouched, completed; or by name, colors, beads, completion), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
@@ -77,10 +78,13 @@ src/
     beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
     library.js         Level list (metas), addLevel, loadLibrary/loadLevel (built-in boards from code), board cards.
     folders.js         Folder cards, the open folder's bar, folder menus (play random, rename, reset, delete), picker.
-    import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
+    board-sort.js      The open folder's sort switch (Default, Name, Colors, Beads, Completion; Reverse), in the settings.
+    import.js          importFiles(), addPictures(); the Add images menu (file picker, paste box for pictures and links),
+                       Ctrl+V and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).
+    busy.js            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.

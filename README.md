@@ -46,7 +46,8 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
-(Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.
+(Ctrl+V, or *Add images* → long-press the paste box → Paste), paste or type a link to a picture, or drag and
+drop. Transparent pixels become gaps in the board. Links load only from sites that allow it (CORS).
 
 Pictures open in the **import editor**, which starts from the automatic settings and shows the grid over the
 original or a bead preview. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or
@@ -181,7 +182,9 @@ keeps its own saves, starting with none, so nothing you do in it touches the rea
 `capacitor.config.json` or the Capacitor packages) can be run this way; the others are marked "Needs a new APK" and
 need their test APK instead. Downloaded PR builds stay on the phone (the 10 used most recently) and are marked
 **Saved**: opening one again skips the download until the PR gets a new build, and without a connection the list shows
-the saved builds so they still open. Builds of closed PRs are deleted the next time the list loads. A downloaded main
+the saved builds so they still open. Builds of closed PRs are deleted the next time the list loads. While a PR build or an
+update downloads, the screen shows its progress and a **Cancel** button (Android's back button cancels too); without
+a connection the download gives up after a few seconds instead of waiting. A downloaded main
 update stays the app's version across restarts and PR builds until a newer update or APK replaces it.
 If an update won't start, close and reopen the app to get the previous build back.
 Installing a new APK always returns to the build inside it.

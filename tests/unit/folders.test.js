@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
   uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG, hasProgress,
+  BOARD_SORTS, isBoardSort, boardComparer, completion,
 } from '../../src/core/folders.js';
 
 let n = 0;
@@ -42,7 +43,7 @@ describe('board order', () => {
 });
 
 describe('folders', () => {
-  it('lists folders newest first with their boards in play order', () => {
+  it('lists Uploads first, then folders by name, then Built-in and Debug; boards in play order', () => {
     const metas = [
       board('a', { folder: 'Old', created: 1 }),
       board('b', { folder: 'New', created: 5, done: true }),
@@ -50,9 +51,12 @@ describe('folders', () => {
       board('d', { created: 3, folder: undefined }),
     ];
     const list = folderList(metas);
-    expect(list.map((f) => f.name)).toEqual(['New', UPLOADS, 'Old']);
-    expect(list[0].boards.map((m) => m.name)).toEqual(['c', 'b']);
-    expect([list[0].done, list[0].total]).toEqual([1, 2]);
+    expect(list.map((f) => f.name)).toEqual([UPLOADS, 'New', 'Old']);
+    expect(list[1].boards.map((m) => m.name)).toEqual(['c', 'b']);
+    expect([list[1].done, list[1].total]).toEqual([1, 2]);
+    const more = folderList([...metas, board('e', { folder: DEBUG }), board('f', { folder: STARTERS, created: 99 }),
+      board('g', { folder: 'art 10' }), board('h', { folder: 'Art 2' }), board('i', { folder: 'zoo' })]);
+    expect(more.map((f) => f.name)).toEqual([UPLOADS, 'Art 2', 'art 10', 'New', 'Old', 'zoo', STARTERS, DEBUG]);
     expect(folderOf(metas[3])).toBe(UPLOADS);
     expect(boardsIn(metas, 'Old').map((m) => m.name)).toEqual(['a']);
   });
@@ -129,5 +133,66 @@ describe('next and random board', () => {
     expect(randomBoard(f, () => 0.99).name).toBe('Untouched');
     expect(randomBoard([metas[0]], () => 0.5).name).toBe('Won');
     expect(randomBoard([], () => 0.5)).toBeNull();
+  });
+});
+
+describe('sort modes', () => {
+  const metas = [
+    board('pic10', { colors: 3, cells: 50, progress: 0.5, started: true }),
+    board('Apple', { colors: 8, cells: 20, done: true, progress: 1, started: true }),
+    board('pic2', { colors: 3, cells: 900 }),
+    board('banana', { colors: 1, cells: 50 }),
+    board('Other', { folder: 'G', colors: 1, cells: 1 }),
+  ];
+  const order = (sort) => boardsIn(metas, 'F', sort).map((m) => m.name);
+
+  it('offers Default, Name, Colors, Beads and Completion', () => {
+    expect(BOARD_SORTS.map((s) => s.label)).toEqual(['Default', 'Name', 'Colors', 'Beads', 'Completion']);
+    expect(isBoardSort('beads')).toBe(true);
+    expect(isBoardSort('size')).toBe(false);
+    expect(boardComparer('nonsense')).toBe(compareBoards);
+  });
+
+  it('orders by progress, name, fewest colors or fewest beads, ties alphabetical', () => {
+    expect(order()).toEqual(['pic10', 'banana', 'pic2', 'Apple']);
+    expect(order('default')).toEqual(order());
+    expect(order('name')).toEqual(['Apple', 'banana', 'pic2', 'pic10']);
+    expect(order('colors')).toEqual(['banana', 'pic2', 'pic10', 'Apple']);
+    expect(order('beads')).toEqual(['Apple', 'banana', 'pic10', 'pic2']);
+    expect(order('progress')).toEqual(['banana', 'pic2', 'pic10', 'Apple']);
+  });
+
+  it('reverses every sort but the default, keeping ties alphabetical', () => {
+    const rev = (sort) => boardsIn(metas, 'F', sort, true).map((m) => m.name);
+    expect(rev('default')).toEqual(order('default'));
+    expect(rev('name')).toEqual(['pic10', 'pic2', 'banana', 'Apple']);
+    expect(rev('colors')).toEqual(['Apple', 'pic2', 'pic10', 'banana']);
+    expect(rev('beads')).toEqual(['pic2', 'banana', 'pic10', 'Apple']);
+    expect(rev('progress')).toEqual(['Apple', 'pic10', 'banana', 'pic2']);
+  });
+
+  it('counts completion: done is 100%, untouched is 0% even when looked at', () => {
+    expect(completion(board('x', { done: true, progress: 0.99 }))).toBe(1);
+    expect(completion(board('x', { started: true, progress: 0.4 }))).toBe(0.4);
+    expect(completion(board('x', { started: false, progress: 0.05 }))).toBe(0);
+    expect(completion({ progress: 0.3 })).toBe(0.3); // old saves without `started`
+  });
+
+  it('puts boards without counts first instead of failing', () => {
+    const list = [board('b', { colors: 2, cells: 2 }), board('a')];
+    expect(list.sort(boardComparer('colors')).map((m) => m.name)).toEqual(['a', 'b']);
+  });
+
+  it('plays the next unfinished board after the current one in the chosen order, wrapping around', () => {
+    const [p10, apple, p2, banana] = metas;
+    expect(nextBoard(metas, banana, 'name').name).toBe('pic2');
+    expect(nextBoard(metas, p2, 'name').name).toBe('pic10');
+    expect(nextBoard(metas, p10, 'name').name).toBe('banana'); // past the end: wraps, skipping the finished Apple
+    expect(nextBoard(metas, apple, 'beads').name).toBe('banana');
+    expect(nextBoard(metas, p2, 'beads').name).toBe('banana');
+    expect(nextBoard([apple], apple, 'name')).toBeNull();
+    expect(nextBoard(metas, apple).name).toBe('pic10'); // default: first unfinished, as before
+    expect(nextBoard(metas, p2, 'name', true).name).toBe('banana');
+    expect(nextBoard(metas, banana, 'name', true).name).toBe('pic10'); // wraps past the finished Apple
   });
 });
