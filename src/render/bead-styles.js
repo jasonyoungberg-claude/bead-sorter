@@ -12,7 +12,7 @@ const float BEAD_R = 0.38;     // bead size in cell units (inner radius of the s
 const float HOLE_R = 0.415;    // the hole is a little larger than the bead
 const float FUSED_FADE = 0.6;  // how far a placed bead fades toward its plain color
 const float DARK_EDGE = 0.3;   // light edges on very dark beads and holes, so black shows on black
-const float SYMBOL_STEP = 0.3; // OKLab lightness between a symbol and its bead
+const float SYMBOL_STEP = 0.18; // OKLab lightness between a symbol and its bead
 // Anti-aliasing: every function takes aa, AA_PX device pixels in its own units (cell or bead units), and shape edges
 // ramp over ±aa, so an edge is about one screen pixel wide at any zoom and screen density.
 const float AA_PX = 0.6;
