@@ -52,8 +52,8 @@ drop. Transparent pixels become gaps in the board. Links load only from sites th
 Pictures open in the **import editor**, which starts from the automatic settings and shows the **Original** picture
 or the **Pixel art** it becomes (one crisp pixel per bead, cells always square). Fit frames the part that becomes
 the board. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or
-Off), **Remove background** (tap the picture to pick its color), **Merge similar**, **Max colors** and the resulting
-palette. **Advanced settings** (remembered) open three tabs, plus a fourth for animated pictures. Frame and Grid
+Off), **Remove background** (tap the picture to pick its color, or an area to remove or keep just that area),
+**Merge similar**, **Max colors** and the resulting palette. **Advanced settings** (remembered) open three tabs, plus a fourth for animated pictures. Frame and Grid
 switch the preview to the original, Background and Colors to the pixel art. Only the original on the Grid tab shows
 the picture unstretched (non-square cells stay non-square) with grid lines over it; background removal shows only
 in the pixel art.
@@ -63,7 +63,11 @@ in the pixel art.
   Blurry or JPEG-compressed pictures get a fitted grid, fractional cell sizes included. Adjust the cell size,
   offset or columns × rows by hand, or go back to Auto or Every pixel.
 - **Background.** The border color is pre-picked; tap the picture to pick more. *Outside* removes it where it
-  touches the edge, *Everywhere* removes it inside too.
+  touches the edge, *Everywhere* removes it inside too. Taps also work on one area at a time: background color shut
+  inside the picture (which Outside can't reach) is striped in the pixel art, and tapping an area removes just that
+  area, even when the art uses the same color elsewhere. Tapping a removed area keeps it (white eyes on a white
+  background with Everywhere), and tapping an area again undoes the tap. *Reset areas* drops every area picked by
+  hand; the colors' × buttons remove a color. The same taps work in the simple view once Remove background is on.
 - **Colors.** *Merge similar* joins colors closer than the given perceptual distance (OKLab, where black to white is
   100; about 2 is barely visible), *Drop rare colors* folds specks into their closest color, and *Max colors* caps
   the palette. Merged colors use their average (or, if you choose, the most used one).

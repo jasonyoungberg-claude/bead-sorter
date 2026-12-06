@@ -7,10 +7,10 @@ import { showFolder, pickFolder, bulkFolderName } from './folders.js';
 import { UPLOADS } from '../core/folders.js';
 import { settings, saveSettings } from './settings.js';
 import { decodePicture } from '../platform/image-files.js';
-import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
+import { autoSettings, applyBackground, applyColors, tapBackground, PIXELS } from '../core/import-pipeline.js';
 import { sampleGrid } from '../core/grid-fit.js';
 import { buildLevel } from '../core/pixel-art.js';
-import { colorDistance } from '../core/palette-reduce.js';
+import { ENCLOSED } from '../core/background.js';
 import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll, setItemFrame } from './import-bulk.js';
 
 const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
@@ -26,6 +26,7 @@ const E = {
   k: null, // {kx, ky}: how source pixels are stretched on screen so cells look square (1, 1 in the grid view)
   fitPending: false, // fit the view to the part that becomes the board once the first preview is built
   sampled: null, cut: null, col: null, level: null, error: '',
+  enclosed: null, stripes: null, // canvases for striping enclosed background-colored areas (see drawEnclosed)
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
   view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null, busy: false,
 };
@@ -45,7 +46,7 @@ function setCtx(ctx) {
   el.classList.toggle('tune', ctx === 'tune');
 }
 
-function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.beads = E.anim = null; E.framesGen++; }
+function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.beads = E.anim = E.enclosed = null; E.framesGen++; }
 
 /** Leave the editor (from tuning one bulk picture: back to all of them). `all` closes even then. */
 export function closeImporter(all = false) {
@@ -233,13 +234,13 @@ function run() {
   try {
     E.error = '';
     if (E.dirty <= 0) E.sampled = sampleGrid(E.w, E.h, E.px, E.s.grid);
-    if (E.dirty <= 1) E.cut = applyBackground(E.sampled, E.s.bg);
+    if (E.dirty <= 1) { E.cut = applyBackground(E.sampled, E.s.bg); E.enclosed = null; }
     if (E.dirty <= 2) {
       E.col = applyColors(E.cut.cells, E.s.colors, E.cut.W);
       E.level = buildLevel(E.cut.W, E.cut.H, E.col.cells);
       E.beads = null;
     }
-  } catch (e) { E.error = e.message || String(e); E.level = null; E.beads = null; }
+  } catch (e) { E.error = e.message || String(e); E.level = null; E.beads = null; E.enclosed = null; }
   E.dirty = 3;
 }
 
@@ -249,6 +250,7 @@ function setAdvanced(on) {
   $('impPanel').classList.toggle('advanced', on);
   if (settings.importAdvanced !== on) { settings.importAdvanced = on; saveSettings(); }
   updatePicking();
+  if (E.ctx !== 'bulk') draw(); // the enclosed-area stripes show only while taps pick the background
 }
 
 function setTab(t) {
@@ -363,6 +365,15 @@ function syncControls() {
       chips.appendChild(b);
     }
     if (!E.s.bg.colors.length) chips.innerHTML = '<span class="small">No colors picked yet</span>';
+    const bg = E.s.bg, on = bg.mode !== 'off', n = (bg.cut || []).length + (bg.keep || []).length;
+    const enclosed = on && E.cut ? E.cut.enclosed : 0;
+    const info = !on ? '' : enclosed ? 'Striped: background color shut in by the picture, still beads. Tap an area to remove it.'
+      : 'Tap an area to remove it, or a removed one to bring it back.';
+    document.querySelectorAll('.imp-bg-info').forEach((el) => { el.textContent = info; });
+    document.querySelectorAll('.imp-bg-areas').forEach((el) => {
+      el.classList.toggle('hide', !on || !n);
+      el.firstElementChild.textContent = n === 1 ? '1 area picked by hand' : `${n} areas picked by hand`;
+    });
   }
   updatePicking();
 
@@ -428,17 +439,20 @@ function numberField(id, apply) {
   }));
 }
 
-/** Toggle the color of the cell under a source-pixel position in the background list. */
+/**
+ * A tap on the picture while picking the background (see tapBackground): pick a color, or remove or keep one area.
+ * The Original view doesn't show removal, so there a toast says what the tap did.
+ */
 function pickAt(sx, sy) {
-  const sm = E.sampled;
-  if (!sm || sx < 0 || sy < 0 || sx >= E.w || sy >= E.h) return;
-  const find = (spans, v) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]) return i / 2; return spans.length / 2 - 1; };
-  const p = sm.cells[find(sm.ys, sy) * sm.W + find(sm.xs, sx)];
-  if ((p >>> 24) < 128) return;
-  const c = p & 0xffffff, bg = E.s.bg;
-  const hit = bg.colors.find((x) => colorDistance(x, c) <= Math.max(bg.tol, 1));
-  if (hit !== undefined) setBg({ colors: bg.colors.filter((x) => x !== hit) });
-  else setBg({ colors: [...bg.colors, c], mode: bg.mode === 'off' ? 'edges' : bg.mode });
+  if (!E.sampled) return;
+  const bg = E.s.bg, next = tapBackground(E.sampled, bg, sx, sy);
+  if (!next) return;
+  const len = (b, k) => (b[k] || []).length;
+  const what = len(next, 'cut') > len(bg, 'cut') ? 'Removed this area' : len(next, 'keep') > len(bg, 'keep') ? 'Kept this area'
+    : len(next, 'cut') < len(bg, 'cut') ? 'Brought this area back' : len(next, 'keep') < len(bg, 'keep') ? 'Removed this area again'
+      : next.colors.length > bg.colors.length ? 'Picked a background color' : 'Background removal on';
+  setBg(next);
+  if (E.mode === 'source') toast(what, 1500);
 }
 
 /** The Add button: add this picture (single), add every selected one (bulk), or finish tuning one (tune). */
@@ -549,6 +563,7 @@ function draw() {
     ctx.drawImage(E.beads, bx, by, L.w * g.px, L.h * g.py); // one crisp pixel per cell at any zoom
   }
   ctx.restore();
+  if (E.mode === 'pixels' && E.level && picking() && E.cut && E.cut.enclosed) drawEnclosed(ctx, x0, y0);
   // Grid lines (in screen pixels so they stay 1px thin)
   if (gridView() && s * Math.min(g.px, g.py) >= 5) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -567,6 +582,40 @@ function draw() {
     ctx.strokeStyle = '#000000a0'; ctx.stroke();
     ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ffffffd0'; ctx.stroke(); ctx.setLineDash([]);
   }
+}
+
+/**
+ * Stripe the enclosed areas that are in a background color but still beads (Outside can't reach them), so it's clear
+ * they can be tapped away. The stripes are in screen pixels (the same at any zoom), masked to those cells.
+ */
+function drawEnclosed(ctx, x0, y0) {
+  const cv = ctx.canvas, sm = E.sampled, g = E.s.grid, mask = E.cut.mask, dpr = cv.width / Math.max(1, cv.clientWidth);
+  if (!E.enclosed) E.enclosed = cellCanvas(sm.W, sm.H, (o) => { for (let i = 0; i < mask.length; i++) if (mask[i] === ENCLOSED) o[i] = 0xffffffff; });
+  const st = E.stripes || (E.stripes = document.createElement('canvas'));
+  if (st.width !== cv.width || st.height !== cv.height) { st.width = cv.width; st.height = cv.height; }
+  const c = st.getContext('2d'), p = Math.max(6, Math.round(9 * dpr));
+  if (!st.pattern || st.pattern.p !== p) {
+    const pc = document.createElement('canvas'), q = pc.getContext('2d');
+    pc.width = pc.height = p;
+    q.fillStyle = '#14161c70'; q.fillRect(0, 0, p, p);
+    q.lineWidth = Math.max(1, 2 * dpr); q.strokeStyle = '#ff7a93'; // --accent
+    q.beginPath();
+    for (const d of [-p, 0, p]) { q.moveTo(d, p); q.lineTo(d + p, 0); }
+    q.stroke();
+    st.pattern = { p, fill: c.createPattern(pc, 'repeat') };
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'copy';
+  c.fillStyle = st.pattern.fill; c.fillRect(0, 0, st.width, st.height);
+  c.globalCompositeOperation = 'destination-in';
+  c.setTransform(ctx.getTransform());
+  c.imageSmoothingEnabled = false;
+  c.drawImage(E.enclosed, x0, y0, sm.W * g.px, sm.H * g.py);
+  c.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(st, 0, 0);
+  ctx.restore();
 }
 
 // ---- Pan, zoom, tap ----
@@ -689,6 +738,7 @@ export function initImportEditor() {
   $('impBgOn').addEventListener('change', (e) => bgMode(e.target.checked ? 'edges' : 'off'));
   $('impBgMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) bgMode(b.dataset.m); });
   $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number(e.target.value) }));
+  document.querySelectorAll('.imp-bg-areas button').forEach((b) => b.addEventListener('click', () => setBg({ cut: [], keep: [] })));
   // Colors
   document.querySelectorAll('.imp-merge').forEach((el) => el.addEventListener('input', () => setColors({ merge: Number(el.value) })));
   document.querySelectorAll('.imp-alike').forEach((el) => el.addEventListener('input', () => setColors({ alike: Number(el.value) })));

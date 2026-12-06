@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { autoSettings, processImage, trimGaps, PIXELS } from '../../src/core/import-pipeline.js';
+import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.js';
+import { sampleGrid } from '../../src/core/grid-fit.js';
 import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.js';
 
 const PAL = { w: [250, 250, 250], r: [220, 40, 40], k: [10, 10, 10], y: [240, 220, 40], b: [40, 60, 220] };
@@ -84,5 +85,71 @@ describe('margins and carried-over settings', () => {
     expect(a.settings.grid.px).toBe(3);
     expect(a.settings.bg).toEqual({ mode: 'edges', tol: 6, colors: [(250 << 16) | (250 << 8) | 250] });
     expect(a.settings.colors).toEqual({ merge: 3, rare: 0, max: 4, pick: 'mean' });
+  });
+});
+
+describe('tapBackground', () => {
+  // 3x upscale: a white background, a black ring around a white hole, a white eye in the black part.
+  const DONUT = upscale(pixelsFromAscii([
+    'wwwwwwwww',
+    'wkkkkkkkw',
+    'wkwwwkwkw',
+    'wkwrwkkkw',
+    'wkwwwkkkw',
+    'wkkkkkkkw',
+    'wwwwwwwww',
+  ], PAL), 3);
+  const sm = sampleGrid(DONUT.w, DONUT.h, DONUT.px, { px: 3, ox: 0, py: 3, oy: 0 });
+  const W = (250 << 16) | (250 << 8) | 250;
+  const beads = (bg) => { const c = applyBackground(sm, bg); return c.cells.filter((p) => p >>> 24).length; };
+  const tap = (bg, x, y) => tapBackground(sm, bg, x * 3 + 1.5, y * 3 + 1.5);
+
+  it('finds the cell under a point', () => {
+    expect(cellAt(sm, 7.5, 4)).toBe(1 * 9 + 2);
+    expect(cellAt(sm, -1, 4)).toBe(-1);
+    expect(cellAt(sm, 27, 4)).toBe(-1);
+  });
+
+  it('removes an enclosed area, then brings it back', () => {
+    const bg = { mode: 'edges', colors: [W], tol: 6 };
+    expect(beads(bg)).toBe(35);
+    const cut = tap(bg, 2, 2);
+    expect(cut.cut).toHaveLength(1);
+    expect(cut.colors).toEqual([W]);
+    expect(beads(cut)).toBe(27);
+    expect(applyBackground(sm, cut).enclosed).toBe(1);
+    const back = tap(cut, 4, 4); // anywhere in the same area
+    expect(back.cut).toEqual([]);
+    expect(beads(back)).toBe(35);
+  });
+
+  it('keeps a removed area that is part of the art', () => {
+    const bg = { mode: 'all', colors: [W], tol: 6 };
+    expect(beads(bg)).toBe(26);
+    const kept = tap(bg, 6, 2);
+    expect(kept.keep).toHaveLength(1);
+    expect(beads(kept)).toBe(27);
+    expect(tap(kept, 6, 2).keep).toEqual([]);
+  });
+
+  it('picks a new color and turns removal on', () => {
+    const bg = { mode: 'off', colors: [], tol: 6 };
+    const on = tap(bg, 0, 0);
+    expect(on).toMatchObject({ mode: 'edges', colors: [W] });
+    expect(on.cut || []).toEqual([]); // the edge already removes it
+    expect(beads(on)).toBe(35);
+    // An enclosed color that isn't background: Outside can't reach it, so only its area goes; the colors stay
+    const red = tap(on, 3, 3);
+    expect(red.colors).toEqual([W]);
+    expect(red.cut).toHaveLength(1);
+    expect(beads(red)).toBe(34);
+  });
+
+  it('turns removal back on with the picked colors', () => {
+    expect(tap({ mode: 'off', colors: [W], tol: 6 }, 0, 0)).toEqual({ mode: 'edges', colors: [W], tol: 6 });
+  });
+
+  it('ignores taps outside the picture', () => {
+    expect(tapBackground(sm, { mode: 'edges', colors: [W], tol: 6 }, -5, 3)).toBe(null);
   });
 });

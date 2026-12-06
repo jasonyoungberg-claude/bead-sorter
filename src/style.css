@@ -247,6 +247,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   align-items: center; justify-content: center; color: #fff; }
 button.chip { width: 34px; height: 34px; cursor: pointer; }
 button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); }
+.small.imp-bg-info:empty { display: none; }
+.imp-bg-areas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; }
+.imp-bg-areas.hide { display: none; }
 
 /* Folders (ui/folders.js): folder cards, the open folder's bar, the folder picker */
 .fcard { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;

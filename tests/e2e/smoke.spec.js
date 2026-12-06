@@ -612,6 +612,52 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   expect(meta).toBe('Smiley 8x7 2');
 });
 
+test('import editor: tap enclosed background away, keep art in the background color', async ({ page }) => {
+  // A black frame on white with white inside it (shut in, so Outside can't reach it) and a red dot.
+  await page.evaluate(async () => {
+    const art = ['wwwwwww', 'wkkkkkw', 'wkwrwkw', 'wkwwwkw', 'wkwwwkw', 'wkkkkkw', 'wwwwwww'];
+    const pal = { w: '#ffffff', k: '#222233', r: '#e04040' };
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 56;
+    const c = cv.getContext('2d');
+    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x * 8, y * 8, 8, 8); }));
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    await window.__bs.importFiles([new File([blob], 'frame.png', { type: 'image/png' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/^7×7 · 49 beads · 3 colors/);
+  const box = await page.locator('#impCanvas').boundingBox();
+  const tapCenter = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the picture is centered
+
+  // Simple mode: Outside removes the border but not the white shut inside the frame, which is striped.
+  await page.locator('#impBgOn').check();
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads · 3 colors/);
+  await expect(page.locator('.imp-simple .imp-bg-info')).toHaveText(/Striped/);
+  await tapCenter();
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 17 beads · 2 colors/);
+  await expect(page.locator('.imp-simple .imp-bg-areas')).toBeVisible();
+  await expect(page.locator('.imp-simple .imp-bg-info')).not.toHaveText(/Striped/);
+  await tapCenter(); // the same area again: back to beads
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads · 3 colors/);
+  await expect(page.locator('.imp-simple .imp-bg-areas')).toBeHidden();
+  await tapCenter();
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 17 beads/);
+  await page.locator('.imp-simple .imp-bg-areas button').click(); // Reset areas
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads/);
+
+  // Everywhere removes the inside white too; a tap keeps it.
+  await page.click('#impMore');
+  await page.click('#impTabs button[data-t=bg]');
+  await page.click('#impBgMode button[data-m=all]');
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 17 beads/);
+  await tapCenter();
+  await expect(page.locator('#impStats')).toHaveText(/^5×5 · 25 beads/);
+  await expect(page.locator('.imp-adv .imp-bg-areas')).toContainText('1 area picked by hand');
+  await page.click('#impAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  expect(await page.evaluate(() => window.__bs.metas[0].colors)).toBe(3);
+});
+
 test('import editor: bulk import shows every picture with shared settings', async ({ page }) => {
   await page.evaluate(async () => {
     // Three pictures on a white background and one without a plain background (warned about once removal is on)

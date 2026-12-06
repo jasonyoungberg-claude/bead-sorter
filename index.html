@@ -165,6 +165,8 @@
             <div class="imp-row"><span>Pixel grid</span><div class="seg" id="impGridSeg"><button data-g="auto">Auto</button><button data-g="pixels">Off</button></div></div>
             <p class="small imp-info imp-grid-info"></p>
             <label class="imp-row"><span>Remove background</span><input type="checkbox" id="impBgOn" /></label>
+            <p class="small imp-info imp-bg-info imp-single"></p>
+            <div class="imp-bg-areas imp-single hide"><span class="small"></span><button class="btn">Reset areas</button></div>
             <label class="imp-row"><span>Merge similar</span><input type="range" class="imp-merge" min="0" max="25" step="0.5" /><output class="imp-merge-v"></output></label>
             <label class="imp-row"><span>Merge look-alikes</span><input type="range" class="imp-alike" min="0" max="1.5" step="0.05" /><output class="imp-alike-v"></output></label>
             <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
@@ -201,8 +203,10 @@
             <div class="imp-tab" data-t="bg">
               <div class="seg imp-wide" id="impBgMode"><button data-m="off">Off</button><button data-m="edges">Outside</button><button data-m="all">Everywhere</button></div>
               <p class="small"><b>Outside</b> removes background colors that touch the edge of the picture. <b>Everywhere</b> also
-                removes them inside it. Tap the picture to add or remove colors.</p>
+                removes them inside it. Tap the picture to pick a color, or tap an area to remove or keep just that area.</p>
               <div class="imp-chips imp-scroll imp-single" id="impBgColors"></div>
+              <p class="small imp-info imp-bg-info imp-single"></p>
+              <div class="imp-bg-areas imp-single hide"><span class="small"></span><button class="btn">Reset areas</button></div>
               <label class="imp-row"><span>Tolerance</span><input type="range" id="impBgTol" min="0" max="30" step="1" /><output id="impBgTolV"></output></label>
             </div>
             <div class="imp-tab" data-t="colors">
