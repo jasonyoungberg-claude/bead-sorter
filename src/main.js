@@ -6,6 +6,7 @@ import { store } from './platform/storage.js';
 import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui/settings.js';
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
 import { initFolders, isFolderOpen, closeFolder, isPickerOpen, closePicker } from './ui/folders.js';
+import { initBoardSort } from './ui/board-sort.js';
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
@@ -24,6 +25,7 @@ import { initUndo } from './ui/undo.js';
 
 initLibrary();
 initFolders();
+initBoardSort();
 initImport();
 initImportEditor();
 initSettings();

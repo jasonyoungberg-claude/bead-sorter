@@ -34,8 +34,30 @@ export function compareBoards(a, b) {
   return names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-/** The boards in `folder`, in play order. */
-export const boardsIn = (metas, folder) => metas.filter((m) => folderOf(m) === folder).sort(compareBoards);
+/**
+ * Ways to order a folder's boards (the sort switch on the open folder): `default` is compareBoards (in progress,
+ * untouched, completed); `name` A to Z; `colors` and `beads` fewest first. Ties go alphabetical, then by id.
+ */
+export const BOARD_SORTS = [
+  { key: 'default', label: 'Default' },
+  { key: 'name', label: 'Name' },
+  { key: 'colors', label: 'Colors' },
+  { key: 'beads', label: 'Beads' },
+];
+export const isBoardSort = (key) => BOARD_SORTS.some((s) => s.key === key);
+const byName = (a, b) => names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const SORT_COMPARE = {
+  default: compareBoards,
+  name: byName,
+  colors: (a, b) => (a.colors || 0) - (b.colors || 0) || byName(a, b),
+  beads: (a, b) => (a.cells || 0) - (b.cells || 0) || byName(a, b),
+};
+/** The comparator for a sort key (unknown keys: the default order). */
+export const boardComparer = (sort) => SORT_COMPARE[sort] || compareBoards;
+
+/** The boards in `folder`, in play order (`sort`: a BOARD_SORTS key). */
+export const boardsIn = (metas, folder, sort = 'default') =>
+  metas.filter((m) => folderOf(m) === folder).sort(boardComparer(sort));
 
 /**
  * Every folder that holds a board: [{name, boards (in play order), done, total, newest}], the folder with the most
@@ -56,10 +78,17 @@ export function folderList(metas) {
   return list.sort((a, b) => b.newest - a.newest || names.compare(a.name, b.name));
 }
 
-/** The board to play after `current`: the first unfinished one in its folder's order, or null when none is left. */
-export function nextBoard(metas, current) {
-  const folder = folderOf(current);
-  return boardsIn(metas, folder).find((m) => m.id !== current.id && !m.done) || null;
+/**
+ * The board to play after `current`, or null when none is left. In the default order: the first unfinished one in its
+ * folder. In another sort: the next unfinished one after `current` in that order, wrapping around to the start.
+ */
+export function nextBoard(metas, current, sort = 'default') {
+  const list = boardsIn(metas, folderOf(current), sort);
+  if (boardComparer(sort) !== compareBoards) {
+    const at = list.findIndex((m) => m.id === current.id);
+    if (at >= 0) list.push(...list.splice(0, at + 1));
+  }
+  return list.find((m) => m.id !== current.id && !m.done) || null;
 }
 
 /** A random unfinished board from `boards`, or any of them when all are done. `rand` returns [0, 1). */

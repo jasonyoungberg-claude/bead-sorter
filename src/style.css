@@ -269,6 +269,18 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 #folderMenu button:hover { background: #ffffff10; }
 #folderMenu button.danger { color: #ff8a8a; }
+/* Sort switch on the open folder (ui/board-sort.js) */
+.folder-sort { position: relative; }
+#sortBtn.on { color: var(--accent); }
+#sortMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 150px; }
+#sortMenu.open { display: block; }
+#sortMenu .menu-label { color: var(--muted); font-size: 12px; padding: 6px 10px 4px; }
+#sortMenu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0;
+  color: var(--text); font: inherit; padding: 8px 10px 8px 34px; border-radius: 8px; cursor: pointer; }
+#sortMenu button.on { padding-left: 10px; color: var(--accent); }
+#sortMenu button svg { width: 16px; height: 16px; flex: none; }
+#sortMenu button:hover { background: #ffffff10; }
 @media (max-width: 420px) { #folderPlay span { display: none; } #folderPlay { width: 40px; padding: 0; justify-content: center; } }
 .folder-pick-list { display: flex; flex-direction: column; gap: 4px; max-height: min(320px, 50vh); overflow-y: auto; margin-bottom: 10px; }
 .folder-pick-list.empty { display: none; }

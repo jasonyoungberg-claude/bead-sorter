@@ -5,6 +5,7 @@ import { $, toast } from './dom.js';
 import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './library.js';
 import { tierFor } from './confirm.js';
 import { openLevel } from '../play/session.js';
+import { renderSortButton, closeSortMenu } from './board-sort.js';
 import {
   folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG, hasProgress,
 } from '../core/folders.js';
@@ -53,6 +54,7 @@ export function renderFolderBar() {
   const boards = boardsIn(metas, folder), done = boards.filter((m) => m.done).length;
   $('folderCount').textContent = `${boards.length} ${boards.length === 1 ? 'picture' : 'pictures'} · ${done} done`;
   $('folderMenu').classList.remove('open');
+  renderSortButton();
   $('folderMore').style.display = folderMenuHtml(folder, false) ? '' : 'none'; // a built-in folder with nothing to reset
 }
 
@@ -171,6 +173,7 @@ async function folderAction(folder, a, btn, menu) {
 function toggleMenu(menu, html) {
   const open = !menu.classList.contains('open');
   document.querySelectorAll('.card .menu.open, .fcard .menu.open, #folderMenu.open').forEach((x) => x.classList.remove('open'));
+  closeSortMenu();
   if (open) { menu.innerHTML = html; menu.classList.add('open'); }
 }
 
