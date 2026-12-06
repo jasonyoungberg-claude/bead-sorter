@@ -78,10 +78,12 @@ src/
     library.js         Level list (metas), addLevel, loadLibrary/loadLevel (built-in boards from code), board cards.
     folders.js         Folder cards, the open folder's bar, folder menus (play random, rename, reset, delete), picker.
     board-sort.js      The open folder's sort switch (Default, Name, Colors, Beads, Completion; Reverse), in the settings.
-    import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
+    import.js          importFiles(), addPictures(); the Add images menu (file picker, paste box for pictures and links),
+                       Ctrl+V and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).
+    busy.js            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
