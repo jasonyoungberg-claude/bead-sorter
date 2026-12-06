@@ -1,7 +1,7 @@
 // Level library: the list of saved pictures (metas), level storage, and the menu screen cards.
 // Boards live in folders (meta.folder); the folder cards and the open folder's bar are ui/folders.js.
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
-import { $, toast } from './dom.js';
+import { $, toast, longPressMenu } from './dom.js';
 import { store } from '../platform/storage.js';
 import { pack, unpack } from '../core/pack.js';
 import { sampleLevels } from '../core/samples.js';
@@ -273,6 +273,8 @@ export function renderLibrary() {
       document.querySelectorAll('.card .menu.open').forEach((x) => x !== menu && x.classList.remove('open'));
       menu.classList.toggle('open');
     });
+    const more = card.querySelector('.more');
+    if (more) longPressMenu(card, more, menu);
     menu.addEventListener('click', async (e) => {
       e.stopPropagation();
       const btn = e.target.closest('button'), a = btn && btn.dataset.a;

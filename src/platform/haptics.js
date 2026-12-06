@@ -6,12 +6,16 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 const Native = registerPlugin('BeadHaptics');
 /** True only inside the Android app with the native bridge. */
 export const hapticsAvailable = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BeadHaptics');
-let enabled = true, lastTap = 0, info = null, infoAsked = false;
-/** Game haptics on or off (settings). While on, the WebView's own long-press buzz is muted so it doesn't double the
- * game's; while off (and always on the web) the system's long-press haptic is left alone. */
+let enabled = true, lastTap = 0, info = null, infoAsked = false, viewHapticsOn = false;
+/** Game haptics on or off (settings). The system's own long-press haptic is left alone everywhere: only the board
+ * cancels the browser's long-press gesture (play/input.js), where the game plays its own. Older builds muted the
+ * WebView's haptics as a whole, and the setting outlives a switch to this build, so turn them back on once. */
 export function setHapticsEnabled(v) {
   enabled = v;
-  if (hapticsAvailable) try { Native.viewHaptics({ enabled: !v }).catch(() => {}); } catch {}
+  if (hapticsAvailable && !viewHapticsOn) {
+    viewHapticsOn = true;
+    try { Native.viewHaptics({ enabled: true }).catch(() => {}); } catch {}
+  }
 }
 /** Does the game play its own touch haptics right now (Android app with Haptics on)? */
 export const gameHaptics = () => enabled && hapticsAvailable;
