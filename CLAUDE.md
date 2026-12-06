@@ -72,7 +72,7 @@ src/
     renderer.js        WebGL2: board as one fragment shader over per-cell textures; tray/flights as sprites.
     bead-styles.js     GLSL for beads and cells: filled bead shapes, prism holes, per-color symbols.
   ui/                  Menu screen and app-wide UI.
-    dom.js             $(id), toast(), showScreen().
+    dom.js             $(id), toast(), showScreen(), longPressMenu() (long press on a card opens its ⋯ menu).
     settings.js        Settings object (localStorage 'bs-settings') and the settings modal.
     graphics.js        Graphics settings: Low/Medium/High presets, Advanced (frame rate, resolution), refresh rate.
     beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
