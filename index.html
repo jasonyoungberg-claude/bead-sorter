@@ -151,6 +151,7 @@
             <p class="small imp-info imp-grid-info"></p>
             <label class="imp-row"><span>Remove background</span><input type="checkbox" id="impBgOn" /></label>
             <label class="imp-row"><span>Merge similar</span><input type="range" class="imp-merge" min="0" max="25" step="0.5" /><output class="imp-merge-v"></output></label>
+            <label class="imp-row"><span>Merge look-alikes</span><input type="range" class="imp-alike" min="0" max="1.5" step="0.05" /><output class="imp-alike-v"></output></label>
             <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
             <button class="btn imp-switch" id="impMore">
               <svg viewBox="0 0 24 24" data-lucide="sliders-horizontal"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg>
@@ -188,11 +189,18 @@
             <div class="imp-tab" data-t="colors">
               <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
               <label class="imp-row"><span>Merge similar</span><input type="range" class="imp-merge" min="0" max="25" step="0.5" /><output class="imp-merge-v"></output></label>
+              <label class="imp-row"><span>Merge look-alikes</span><input type="range" class="imp-alike" min="0" max="1.5" step="0.05" /><output class="imp-alike-v"></output></label>
               <label class="imp-row"><span>Drop rare colors</span><input type="range" id="impRare" min="0" max="3" step="0.25" /><output id="impRareV"></output></label>
-              <div class="imp-row"><span>Merged color</span><div class="seg" id="impPick"><button data-p="common">Most used</button><button data-p="mean">Average</button></div></div>
+              <div class="imp-row"><span>Merged color</span><div class="seg" id="impPick"><button data-p="common">Most used</button><button data-p="mean">Average</button><button data-p="vivid">Saturated</button></div></div>
+              <label class="imp-row"><span>Merge look-alikes first</span><input type="checkbox" id="impAlikeFirst" /></label>
+              <label class="imp-row"><span>Keep outlines</span><input type="checkbox" id="impOutlines" /></label>
               <p class="small"><b>Merge similar</b> joins colors closer than that (perceptual distance where black to white is 100; about 2 is
-                barely visible). <b>Drop rare colors</b> folds colors used by
+                barely visible). <b>Merge look-alikes</b> joins colors a player would mix up from memory while playing (below 1
+                they often do). <b>Drop rare colors</b> folds colors used by
                 fewer than that share of beads into their closest color (cleans up blur and compression specks).</p>
+              <p class="small">When Max colors has to merge colors: <b>Merge look-alikes first</b> picks colors players would
+                mix up anyway, and <b>Keep outlines</b> protects thin lines and small details between bigger areas.
+                <b>Merged color</b>: <b>Saturated</b> averages merged colors without turning them grayer.</p>
             </div>
           </div>
         </div>

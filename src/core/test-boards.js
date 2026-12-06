@@ -98,8 +98,8 @@ function pairs() {
 
 /**
  * Colors that are far apart with typical vision but look alike with a color vision deficiency: a band each for
- * red-blind, green-blind and blue-blind, with two pairs in each. Typical vision gives no symbols (at the default
- * setting); picking a color vision in Settings gives symbols to the pairs in its band.
+ * red-blind, green-blind and blue-blind, with two pairs in each. With typical vision only the two bright greens of the
+ * blue-blind band get symbols (they are close for everyone); picking a color vision in Settings marks the pairs in its band.
  */
 function colorVision() {
   const P = [['#ff5500', '#008800', '#ee00ff', '#0066ff'], ['#ff4455', '#00bb44', '#ee33ee', '#00aaee'],
@@ -113,6 +113,16 @@ function grays() {
   return grid(20, 10, colors, (x, y) => (x + y * 3) % 20 + 1);
 }
 
+/**
+ * Three shade ramps of six steps each (greens, skin tones, grays), in bands of three columns: each step is a
+ * look-alike of the next and fairly close to the one after, so close colors must never share a symbol.
+ */
+function ramps() {
+  const R = [[74, 138, 60], [226, 176, 140], [96, 96, 104]], step = [12, 9, 14];
+  const colors = R.flatMap((c, r) => Array.from({ length: 6 }, (_, k) => c.map((v) => Math.min(255, v + k * step[r]))));
+  return grid(18, 9, colors, (x, y) => (y / 3 | 0) * 6 + (x / 3 | 0) + 1);
+}
+
 /** The boards, in library order. `make()` builds the level ({w, h, palette, target}); the big ones take a moment. */
 export const TEST_BOARDS = [
   { key: 'pair', name: '2 beads', make: () => grid(2, 1, rainbow(2), (x) => x + 1) },
@@ -123,6 +133,7 @@ export const TEST_BOARDS = [
   { key: 'pairs', name: 'Look-alike pairs', make: pairs },
   { key: 'vision', name: 'Color-blind look-alikes', make: colorVision },
   { key: 'grays', name: '20 grays', make: grays },
+  { key: 'ramps', name: 'Shade ramps', make: ramps },
   { key: 'islands', name: 'Islands and gaps', make: () => grid(26, 26, rainbow(4),
     (x, y) => (x % 3 === 2 || y % 3 === 2 ? 0 : ((x / 3 | 0) + (y / 3 | 0)) % 4 + 1)) },
   { key: 'rings', name: 'Rings', make: () => rings(31) },
