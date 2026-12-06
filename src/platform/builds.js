@@ -12,7 +12,7 @@ import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { BUILD } from './build-info.js';
 import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, pathExists, cachedPr, prKeep,
-  bestMain } from './build-cache.js';
+  bestMain, trimSlash } from './build-cache.js';
 
 const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the APK
 // localStorage: {path, dir, build, commit, version, native} of the last booted main update. The update's own folder
@@ -77,17 +77,19 @@ export async function listPreviews(signal) {
   return Array.isArray(list) ? list : [];
 }
 
-/** Path of the downloaded build being served, or null when running the build inside the APK. */
+/** Path of the downloaded build being served (no trailing '/'), or null when running the build inside the APK.
+ * Builds before this fix were opened with a trailing '/', which Capacitor keeps. */
 export async function runningDownload() {
   if (!Capacitor.isNativePlatform()) return null;
   try {
     const { path } = await WebView.getServerBasePath();
-    return path && path.includes(`/${MAIN_ROOT}/`) ? path : null;
+    return path && path.includes(`/${MAIN_ROOT}/`) ? trimSlash(path) : null;
   } catch { return null; }
 }
 
 /** The folder in app files (e.g. builds/main-…) of an absolute build path. */
 export function dirOf(path) {
+  path = trimSlash(path);
   const i = path.indexOf(`/${PR_ROOT}/`);
   return i >= 0 ? path.slice(i + 1) : path.slice(path.lastIndexOf(`/${MAIN_ROOT}/`) + 1);
 }
@@ -218,8 +220,8 @@ export async function savedMain() {
   let m = null;
   try { m = JSON.parse(localStorage.getItem(MAIN_KEY)); } catch {}
   if (m && m.path && m.native === BUILD.native && m.build > installed) {
-    const dir = m.dir || dirOf(m.path);
-    if (await hasIndex(dir)) return { ...m, dir };
+    const dir = dirOf(m.path); // also mends records saved with a trailing '/'
+    if (await hasIndex(dir)) return { ...m, path: trimSlash(m.path), dir };
   }
   const best = bestMain(await listFolders(MAIN_ROOT), BUILD.native, installed);
   if (!best || !await hasIndex(best.dir)) return null;
@@ -268,7 +270,7 @@ export async function confirmBuild() {
     const main = await savedMain();
     if (!main) localStorage.removeItem(MAIN_KEY); // e.g. a newer APK came with a newer build of its own
     for (const e of await listFolders(MAIN_ROOT)) {
-      if ((running && running.endsWith(`/${e.dir}`)) || (main && main.dir === e.dir)) continue;
+      if ((running && running.endsWith(`/${e.dir}`)) || (main && main.dir === e.dir)) continue; // both trimmed
       await removeFolder(e.dir);
     }
     const prs = await listFolders(PR_ROOT);

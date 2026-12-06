@@ -5,6 +5,7 @@ const files = new Map(); // path in app files → data
 const web = { base: null, persisted: null };
 const DATA = '/data/user/0/app/files/';
 const err = (m) => Promise.reject(new Error(m));
+const isDir = (path) => [...files.keys()].some((k) => k.startsWith(path + '/'));
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
@@ -21,7 +22,8 @@ vi.mock('@capacitor/filesystem', () => ({
   Filesystem: {
     writeFile: async ({ path, data }) => { files.set(path, data); },
     readFile: async ({ path }) => (files.has(path) ? { data: files.get(path) } : err('missing')),
-    getUri: async ({ path }) => ({ uri: 'file://' + DATA + path }),
+    // Like the real plugin (ionfilesystem's resolveAsLocalFile): a folder's URI ends in '/'.
+    getUri: async ({ path }) => ({ uri: 'file://' + DATA + path + (isDir(path) ? '/' : '') }),
     stat: async ({ path }) => ([...files.keys()].some((k) => k === path || k.startsWith(path + '/')) ? {} : err('missing')),
     rmdir: async ({ path }) => { for (const k of [...files.keys()]) if (k.startsWith(path + '/')) files.delete(k); },
     readdir: async ({ path }) => {
@@ -69,9 +71,11 @@ const ss = new Map();
 globalThis.sessionStorage = { getItem: (k) => ss.get(k) ?? null, setItem: (k, v) => ss.set(k, String(v)),
   removeItem: (k) => ss.delete(k) };
 
-/** Restart the app: Capacitor serves the persisted path (if it still exists), and that build boots. */
+/** Restart the app: Capacitor serves the persisted path if that folder still exists (Bridge.java), and that build
+ * boots. */
 async function relaunch(build) {
-  web.base = web.persisted && web.persisted !== 'public' ? web.persisted : null;
+  const dir = web.persisted && web.persisted.startsWith(DATA) ? web.persisted.slice(DATA.length).replace(/\/+$/, '') : '';
+  web.base = dir && isDir(dir) ? web.persisted : null;
   Object.assign(BUILD, build);
   await B.confirmBuild();
 }
@@ -112,6 +116,26 @@ describe('build switcher on a device', () => {
     await relaunch({ channel: 'main', build: 60, commit: 'm60' });
     expect(web.base).toBe(mainPath);
     expect(JSON.parse(ls.get('bs-main-build')).path).toBe(mainPath);
+  });
+
+  it('keeps an update that older code opened with a trailing slash (it used to delete itself)', async () => {
+    Object.assign(BUILD, { channel: 'main', build: 50, commit: 'apk' });
+    await B.installMain(await B.latestMain());
+    web.base += '/'; // the APK's own (older) code passed the plugin's folder URI on as it was
+    const oldPath = web.base;
+    ls.set('bs-main-build', JSON.stringify({ path: oldPath, dir: B.dirOf(oldPath) + '/', build: 60, native: BUILD.native }));
+    Object.assign(BUILD, { channel: 'main', build: 60, commit: 'm60' });
+    await B.confirmBuild();
+    expect(web.persisted).toBe(oldPath);
+    expect(B.dirOf(oldPath)).toMatch(/^builds\/main-m60-[^/]+$/);
+    expect(files.has(`${B.dirOf(oldPath)}/index.html`)).toBe(true); // the running update kept its files
+    expect(await B.runningDownload()).toBe(oldPath.slice(0, -1));
+
+    await relaunch({ channel: 'main', build: 60, commit: 'm60' });
+    expect(web.base).toBe(oldPath); // Capacitor reopens the update
+    expect((await B.savedMain()).dir).toBe(B.dirOf(oldPath));
+    for (let i = 0; i < 3; i++) await relaunch({ channel: 'main', build: 60, commit: 'm60' });
+    expect(web.base).toBe(oldPath);
   });
 
   it("reopens the saved update when Android starts the APK's own build, but not a broken one", async () => {
