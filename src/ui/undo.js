@@ -3,6 +3,7 @@
 // everything, import, copy from main) end with, by keeping a copy of every save under '_undo' until it expires.
 import { $, toast } from './dom.js';
 import { store } from '../platform/storage.js';
+import { reloadApp } from '../platform/builds.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 import { P } from '../play/state.js';
 
@@ -67,6 +68,6 @@ export async function initUndo() {
     await store.clear();
     await store.restoreAll(u.dump);
     try { if (u.settings === null) localStorage.removeItem(SETTINGS); else localStorage.setItem(SETTINGS, u.settings); } catch {}
-    location.reload();
+    reloadApp();
   }, { onExpire: forget });
 }
