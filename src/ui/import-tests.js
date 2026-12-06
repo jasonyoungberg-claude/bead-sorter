@@ -1,4 +1,4 @@
-// Test imports (the Add images menu's third option, in developer mode): the bundled test pictures (core/import-tests.js)
+// Test pictures (the Add images menu's third option, in developer mode): the bundled test pictures (core/import-tests.js)
 // by group, with previews. Tapping one imports it like a picked file; Import all sends the group as one zip, so it
 // opens the bulk view and lands in a folder of its name.
 import { zipSync } from 'fflate';
@@ -58,7 +58,7 @@ function render() {
     const all = el('button', 'btn', `Import all ${g.files.length}`);
     all.dataset.group = g.key;
     all.addEventListener('click', () => run(g, g.files, true));
-    head.append(all);
+    if (g.files.length > 1) head.append(all);
     list.append(head, el('p', 'small', g.note));
     for (const f of g.files) {
       const b = el('button', 'build-item imp-test-item'), img = el('img', 'imp-test-thumb'), text = el('span', 'imp-test-text');

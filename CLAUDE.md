@@ -119,7 +119,7 @@ scripts/
   pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK, and pr/index.json for the app.
   native-fingerprint.mjs  Hash of what the APK contains natively; the build switcher only runs matching builds.
   color-names-data.mjs  Builds src/core/color-names-data.js from c3's c3_data.json (color-name survey counts).
-  import-tests/        Makes public/import-tests/ (Pillow for GIF/APNG/JPEG, Node for the look-alike PNGs).
+  import-tests/        Makes public/import-tests/ (Node for the PNGs, Pillow for the animated GIF).
 ```
 
 ### Dependency rules
@@ -211,6 +211,6 @@ separate account. Don't merge a PR unless the owner asks.
   later agents. Add one entry with a `key`, a `name` and a comment saying what it tests, even when the board only
   served a screenshot. `tests/unit/test-boards.test.js` checks every board is valid and playable; add a check when
   the board exists for a specific behavior.
-- Picture files you import to test something (animations, noisy upscales, look-alike colors) belong in
+- Picture files for judging the import by eye (look-alike colors, gradients, animations) belong in
   `public/import-tests/<group>/`, listed in `core/import-tests.js` with a note on what to look for, and made by a script
   in `scripts/import-tests/`. Keep them small: every file ships in each web build the app downloads.

@@ -722,33 +722,33 @@ test('add images: test pictures (developer mode) show previews and import', asyn
   const count = IMPORT_TESTS.reduce((n, g) => n + g.files.length, 0);
   await expect(page.locator('#impTestList .build-item')).toHaveCount(count);
   // Every file has a preview that loads
-  const thumb = page.locator('#impTestList [data-file="look-alikes/ink-sheet.png"] img');
+  const thumb = page.locator('#impTestList [data-file="gradients/grays-256.png"] img');
   await thumb.scrollIntoViewIfNeeded();
-  await expect.poll(() => thumb.evaluate((img) => img.complete && img.naturalWidth)).toBe(4);
+  await expect.poll(() => thumb.evaluate((img) => img.complete && img.naturalWidth)).toBe(32);
 
   // One picture opens in the editor under its listed name
-  await page.click('#impTestList [data-file="upscales/exact-4x.png"]');
+  await page.click('#impTestList [data-file="look-alikes/garden.png"]');
   await expect(page.locator('#impTests')).not.toHaveClass(/show/);
   await expect(page.locator('#importer')).toHaveClass(/active/);
-  await expect(page.locator('#impName')).toHaveValue('Exact 4×');
-  await expect(page.locator('#impStats')).toHaveText(/^16×16 · /);
+  await expect(page.locator('#impName')).toHaveValue('Look-alike garden');
+  await expect(page.locator('#impStats')).toHaveText(/^40×32 · /);
   await page.click('#impCancel');
   await expect(page.locator('#menu')).toHaveClass(/active/);
 
   // A whole group opens the bulk view, and lands in a folder named after the group
   await open();
-  await page.click('#impTestList [data-group="look-alike-settings"]');
+  await page.click('#impTestList [data-group="gradients"]');
   await expect(page.locator('#importer')).toHaveClass(/bulk/);
-  await expect(page.locator('.imp-tile')).toHaveCount(5);
-  await expect(page.locator('#impFolderName')).toHaveText('Look-alike settings');
+  await expect(page.locator('.imp-tile')).toHaveCount(6);
+  await expect(page.locator('#impFolderName')).toHaveText('Gradients');
 
   // Skip the editor: every picture of a group added straight away
   await page.click('#impCancel');
   await open();
   await page.locator('#impTestsSkip').check();
-  await page.click('#impTestList [data-group="upscales"]');
-  await expect(page.locator('#folderName')).toHaveText('Upscales and backgrounds', { timeout: 15000 });
-  await expect(page.locator('#levels .card')).toHaveCount(8);
+  await page.click('#impTestList [data-group="look-alikes"]');
+  await expect(page.locator('#folderName')).toHaveText('Look-alike colors', { timeout: 15000 });
+  await expect(page.locator('#levels .card')).toHaveCount(3);
 });
 
 test('import editor: merge look-alikes joins colors players would mix up', async ({ page }) => {
