@@ -185,7 +185,8 @@ function initPointer() {
     else { P.view.tx -= e.deltaX; P.view.ty -= dy; clampView(); kick(); }
   }, { passive: false });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  // When the game plays its own long-press haptic, cancel the browser's long-press gesture (and its buzz) too.
+  // Selecting beads: when the game plays its own long-press haptic, cancel the browser's long-press gesture (and its
+  // buzz) on the board. This is the only place the system long-press is blocked.
   canvas.addEventListener('touchstart', (e) => { if (gameHaptics()) e.preventDefault(); }, { passive: false });
 }
 
