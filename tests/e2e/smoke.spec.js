@@ -1,6 +1,7 @@
 // End-to-end smoke test: boots the built app in Chromium and plays a few moves through the real UI.
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
+import { TEST_BOARDS } from '../../src/core/test-boards.js';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
 const STARTERS = 'Built-in';
@@ -209,7 +210,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   // Test boards get their own protected Debug folder, built from the code.
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS, 'Debug'], { timeout: 20000 });
   await openFolder(page, 'Debug');
-  await expect(page.locator('#levels .card')).toHaveCount(10);
+  await expect(page.locator('#levels .card')).toHaveCount(TEST_BOARDS.length);
   const checker = page.locator('#levels .card', { hasText: 'Checkerboard' });
   // Untouched protected boards have nothing to reset: no ⋯ menu on the card or the folder.
   await expect(checker.locator('.more')).toHaveCount(0);
@@ -643,6 +644,32 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   await expect(page.locator('#menu')).toHaveClass(/active/);
   await expect(page.locator('#levels .fcard')).toHaveCount(1);
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
+});
+
+test('import editor: merge look-alikes joins colors players would mix up', async ({ page }) => {
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas');
+    cv.width = 6; cv.height = 6;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, 3, 6); ctx.fillStyle = '#34843a'; ctx.fillRect(3, 0, 3, 6);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(0, 2, 6, 2);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    await window.__bs.importFiles([new File([blob], 'greens.png', { type: 'image/png' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '3');
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('Off');
+  await expect(page.locator('#impOutlines')).toBeChecked();
+  await expect(page.locator('#impPick button[data-p=vivid]')).toHaveClass(/on/);
+  const steps = page.locator('.imp-simple .imp-row', { has: page.locator('.imp-alike') }).locator('.slide-step button');
+  await steps.last().click(); // + : one step up
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('0.05');
+  await steps.first().click(); // − : back to off
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('Off');
+  await page.locator('.imp-simple .imp-alike').fill('1.5');
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('1.50');
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2'); // the two greens become one
+  await page.click('#impCancel');
 });
 
 /** Make PNG files in the page: each picture is rows of color letters. */

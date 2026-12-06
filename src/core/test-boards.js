@@ -1,4 +1,4 @@
-// Synthetic boards for the developer menu: edge cases and stress sizes rather than artwork (ui/dev.js adds them).
+// Synthetic boards for the developer menu's Debug folder: edge cases, look-alike colors and stress sizes (ui/dev.js).
 
 /** HSL (h in turns, s and l 0..1) to [r, g, b] bytes. */
 function hsl(h, s, l) {
@@ -70,12 +70,70 @@ function many() {
   return grid(32, 32, colors, (x, y) => (y >> 1) * 16 + (x >> 1) + 1);
 }
 
+/** '#rrggbb' to [r, g, b]. */
+const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+
+/**
+ * A small landscape of look-alike groups mixed cell by cell: five sky blues, four grasses, three sands and five
+ * near-blacks (pure black included), with one red and one cream that have no look-alike. Used for the bead and
+ * symbol design (symbols, dark edges, telling close colors apart at play zoom).
+ */
+function scene() {
+  const G = [['#6f9fd8', '#74a4db', '#79a9de', '#7eaee1', '#83b3e4'], ['#4a8a3c', '#4f8f41', '#549446', '#5a9a4b'],
+    ['#d9b48a', '#dcb78e', '#e0bb93'], ['#000000', '#0b0b0b', '#161616', '#1c1f2a', '#2a2a2a'], ['#d9473f', '#f4f1e8']];
+  const colors = G.flat().map(hex), at = (g, k) => G.slice(0, g).flat().length + k + 1;
+  return grid(14, 12, colors, (x, y) => {
+    if (y < 4) return at(0, Math.min(4, (x + 2 * y) >> 2));
+    if (y < 7) return at(1, ((x * 3 + y * 5) >> 2) % 4);
+    if (y < 9) return y === 8 && x >= 5 && x <= 8 ? at(4, x < 7 ? 0 : 1) : at(2, (x + y * 2) % 3);
+    return at(3, (x * 2 + y) % 5);
+  });
+}
+
+/** Look-alike pairs, one per row, each half a row wide: two blues, two sands, red and green, black and near-black. */
+function pairs() {
+  const P = [['#74a4db', '#79a9de'], ['#dcb78e', '#e0bb93'], ['#d9473f', '#4f8f41'], ['#000000', '#0b0b0b']];
+  return grid(8, 4, P.flat().map(hex), (x, y) => y * 2 + (x >> 2) + 1);
+}
+
+/**
+ * Colors that are far apart with typical vision but look alike with a color vision deficiency: a band each for
+ * red-blind, green-blind and blue-blind, with two pairs in each. With typical vision only the two bright greens of the
+ * blue-blind band get symbols (they are close for everyone); picking a color vision in Settings marks the pairs in its band.
+ */
+function colorVision() {
+  const P = [['#ff5500', '#008800', '#ee00ff', '#0066ff'], ['#ff4455', '#00bb44', '#ee33ee', '#00aaee'],
+    ['#ff0077', '#ff4422', '#44dd55', '#00dd00']];
+  return grid(12, 9, P.flat().map(hex), (x, y) => (y / 3 | 0) * 4 + (x / 3 | 0) + 1);
+}
+
+/** 20 grays one step apart: more mutual look-alikes than there are symbols (16) at the wider symbol setting. */
+function grays() {
+  const colors = Array.from({ length: 20 }, (_, k) => [110 + k, 110 + k, 110 + k]);
+  return grid(20, 10, colors, (x, y) => (x + y * 3) % 20 + 1);
+}
+
+/**
+ * Three shade ramps of six steps each (greens, skin tones, grays), in bands of three columns: each step is a
+ * look-alike of the next and fairly close to the one after, so close colors must never share a symbol.
+ */
+function ramps() {
+  const R = [[74, 138, 60], [226, 176, 140], [96, 96, 104]], step = [12, 9, 14];
+  const colors = R.flatMap((c, r) => Array.from({ length: 6 }, (_, k) => c.map((v) => Math.min(255, v + k * step[r]))));
+  return grid(18, 9, colors, (x, y) => (y / 3 | 0) * 6 + (x / 3 | 0) + 1);
+}
+
 /** The boards, in library order. `make()` builds the level ({w, h, palette, target}); the big ones take a moment. */
 export const TEST_BOARDS = [
   { key: 'pair', name: '2 beads', make: () => grid(2, 1, rainbow(2), (x) => x + 1) },
   { key: 'checker', name: 'Checkerboard', make: () => grid(12, 12, [[240, 240, 240], [40, 40, 52]], (x, y) => (x + y) % 2 + 1) },
   { key: 'shades', name: 'Close shades', make: shades },
   { key: 'many', name: '256 colors', make: many },
+  { key: 'scene', name: 'Look-alike landscape', make: scene },
+  { key: 'pairs', name: 'Look-alike pairs', make: pairs },
+  { key: 'vision', name: 'Color-blind look-alikes', make: colorVision },
+  { key: 'grays', name: '20 grays', make: grays },
+  { key: 'ramps', name: 'Shade ramps', make: ramps },
   { key: 'islands', name: 'Islands and gaps', make: () => grid(26, 26, rainbow(4),
     (x, y) => (x % 3 === 2 || y % 3 === 2 ? 0 : ((x / 3 | 0) + (y / 3 | 0)) % 4 + 1)) },
   { key: 'rings', name: 'Rings', make: () => rings(31) },
