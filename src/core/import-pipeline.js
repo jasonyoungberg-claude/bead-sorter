@@ -7,7 +7,7 @@ import { countColors, countEdges, reduceColors, recolor } from './palette-reduce
 
 /**
  * Settings shape: {grid: {px, ox, py, oy}, bg: {mode, colors, tol},
- * colors: {merge, rare, max, pick, alike, alikeFirst, outlines, keepSat}} (see reduceColors).
+ * colors: {merge, rare, max, pick, alike, alikeFirst, outlines}} (see reduceColors).
  */
 export const PIXELS = { px: 1, ox: 0, py: 1, oy: 0 };
 
@@ -52,8 +52,8 @@ export function autoSettings(w, h, px, prefs = null) {
     // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
     // Clean art keeps every color.
     // Look-alike merging is off by default; when colors do merge, look-alikes go first, borders and saturation are kept.
-    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'mean',
-      alike: 0, alikeFirst: true, outlines: true, keepSat: true },
+    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'vivid',
+      alike: 0, alikeFirst: true, outlines: true },
   };
   if (prefs && prefs.bg) {
     settings.bg = { mode: prefs.bg.mode, tol: prefs.bg.tol, colors: bgGuess.length ? bgGuess : [...(prefs.bg.colors || [])] };

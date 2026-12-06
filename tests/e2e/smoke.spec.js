@@ -660,7 +660,12 @@ test('import editor: merge look-alikes joins colors players would mix up', async
   await expect(page.locator('#impPal')).toHaveAttribute('data-count', '3');
   await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('Off');
   await expect(page.locator('#impOutlines')).toBeChecked();
-  await expect(page.locator('#impKeepSat')).toBeChecked();
+  await expect(page.locator('#impPick button[data-p=vivid]')).toHaveClass(/on/);
+  const steps = page.locator('.imp-simple .imp-row', { has: page.locator('.imp-alike') }).locator('.slide-step button');
+  await steps.last().click(); // + : one step up
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('0.05');
+  await steps.first().click(); // − : back to off
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('Off');
   await page.locator('.imp-simple .imp-alike').fill('1.5');
   await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('1.50');
   await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2'); // the two greens become one

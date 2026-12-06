@@ -121,7 +121,7 @@ describe('reduceColors with memory distance', () => {
   it('keeps saturation when averaging different hues', () => {
     const a = hx('#d04040'), b = hx('#d09040'), c = counts([[a, 10], [b, 10]]);
     const chroma = (x) => Math.hypot(toOklab(x)[1], toOklab(x)[2]);
-    const flat = reduceColors(c, { max: 1 }).get(a), kept = reduceColors(c, { max: 1, keepSat: true }).get(a);
+    const flat = reduceColors(c, { max: 1 }).get(a), kept = reduceColors(c, { max: 1, pick: 'vivid' }).get(a);
     expect(chroma(kept)).toBeGreaterThan(chroma(flat));
     expect(Math.abs(toOklab(kept)[0] - toOklab(flat)[0])).toBeLessThan(0.01);
   });

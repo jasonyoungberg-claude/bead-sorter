@@ -86,13 +86,13 @@ export function countColors(cells) {
  *     `alikeFirst`: look-alikes are cheaper to merge (the cost shrinks by up to 90% with their chance of a mix-up).
  *     `outlines` (needs `edges` from countEdges): merging two colors that share a long border costs more, so thin
  *     outlines, eyes and highlights between big areas survive.
- * Each group is shown as the count-weighted OKLab average of its members (`pick: 'mean'`, the default) or as its most
- * common member (`pick: 'common'`, keeps the artist's exact colors). `keepSat` averages lightness, saturation and hue
- * separately, so merged colors don't turn grayer than their members. A color that merged with nothing stays as it is.
+ * Each group is shown as the count-weighted OKLab average of its members (`pick: 'mean'`, the default), as that average
+ * with its members' mean saturation (`pick: 'vivid'`, so merged colors don't turn grayer than their members), or as its
+ * most common member (`pick: 'common'`, keeps the artist's exact colors). A color that merged with nothing stays as it is.
  * Returns a Map from every input color to its output color.
  */
 export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mean', alike = 0, alikeFirst = false,
-  outlines = false, keepSat = false } = {}, edges = null) {
+  outlines = false } = {}, edges = null) {
   const out = new Map();
   let colors = [...counts.keys()];
   if (!colors.length) return out;
@@ -115,7 +115,7 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
   }
   const n0 = groupOf ? new Set(groupOf.values()).size : colors.length;
   const n = new Float64Array(n0), L = new Float64Array(n0), A = new Float64Array(n0), B = new Float64Array(n0);
-  const Cm = new Float64Array(n0); // mean chroma (for keepSat)
+  const Cm = new Float64Array(n0); // mean chroma (for pick 'vivid')
   const best = new Int32Array(n0).fill(-1), bestN = new Float64Array(n0);
   const lab = [0, 0, 0];
   const idx = new Map();
@@ -129,8 +129,8 @@ export function reduceColors(counts, { merge = 0, rare = 0, max = 0, pick = 'mea
   for (let g = 0; g < n0; g++) { L[g] /= n[g]; A[g] /= n[g]; B[g] /= n[g]; Cm[g] /= n[g]; }
   // The color a group shows as: its most common member until it merges (or with pick 'common'), else its average.
   const shown = (g) => {
-    if (pick !== 'mean' || n[g] <= bestN[g]) return best[g];
-    if (!keepSat) return fromOklab(L[g], A[g], B[g]);
+    if (pick === 'common' || n[g] <= bestN[g]) return best[g];
+    if (pick !== 'vivid') return fromOklab(L[g], A[g], B[g]);
     const c = Math.hypot(A[g], B[g]), k = c > 1e-9 ? Cm[g] / c : 1;
     return fromOklab(L[g], A[g] * k, B[g] * k);
   };

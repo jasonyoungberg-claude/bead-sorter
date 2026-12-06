@@ -282,7 +282,6 @@ function syncControls() {
   document.querySelectorAll('.imp-alike-v').forEach((el) => { el.textContent = cur.colors.alike ? cur.colors.alike.toFixed(2) : 'Off'; });
   $('impAlikeFirst').checked = !!cur.colors.alikeFirst;
   $('impOutlines').checked = !!cur.colors.outlines;
-  $('impKeepSat').checked = !!cur.colors.keepSat;
   $('impRare').value = cur.colors.rare || 0;
   $('impRareV').textContent = cur.colors.rare ? `<${cur.colors.rare}%` : 'Off';
   seg('impPick', 'p', cur.colors.pick);
@@ -520,7 +519,32 @@ function initGestures() {
   cv.addEventListener('dblclick', () => { fitView(); draw(); });
 }
 
+/** − / + buttons beside each slider in the import panel: one step per tap, for fine tuning on a phone. */
+function addSliderSteps() {
+  const icons = { '-1': '<svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg>',
+    1: '<svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>' };
+  document.querySelectorAll('#importer input[type=range]').forEach((el) => {
+    const box = document.createElement('span'), btn = (d) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn icon ghost'; b.title = d < 0 ? 'Less' : 'More'; b.innerHTML = icons[d];
+      b.addEventListener('click', (e) => {
+        e.preventDefault(); // inside a <label>: don't also focus or move the slider
+        const step = Number(el.step) || 1, min = Number(el.min), max = Number(el.max);
+        const v = Math.min(max, Math.max(min, Math.round((Number(el.value) + d * step - min) / step) * step + min));
+        if (v === Number(el.value)) return;
+        el.value = String(Math.round(v * 1e6) / 1e6);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      return b;
+    };
+    box.className = 'slide-step';
+    el.replaceWith(box);
+    box.append(btn(-1), el, btn(1));
+  });
+}
+
 export function initImportEditor() {
+  addSliderSteps();
   $('impCancel').addEventListener('click', () => closeImporter(true));
   $('impBack').addEventListener('click', () => closeImporter());
   $('impAdd').addEventListener('click', add);
@@ -569,7 +593,6 @@ export function initImportEditor() {
   $('impRare').addEventListener('input', (e) => setColors({ rare: Number(e.target.value) }));
   $('impAlikeFirst').addEventListener('change', (e) => setColors({ alikeFirst: e.target.checked }));
   $('impOutlines').addEventListener('change', (e) => setColors({ outlines: e.target.checked }));
-  $('impKeepSat').addEventListener('change', (e) => setColors({ keepSat: e.target.checked }));
   document.querySelectorAll('.imp-max').forEach((mx) => mx.addEventListener('input', () => {
     const v = Number(mx.value);
     setColors({ max: v >= Number(mx.max) ? 0 : v });
