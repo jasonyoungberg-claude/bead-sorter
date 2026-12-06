@@ -482,6 +482,61 @@ test('import a pasted upscaled image', async ({ page }) => {
   await expect(page.locator('#levels .card')).toHaveCount(1);
 });
 
+test('Add images menu: choose files, paste a picture or a link, no Paste button', async ({ page }) => {
+  await expect(page.locator('#pasteBtn')).toHaveCount(0);
+  const menu = page.locator('#addMenu'), box = page.locator('#pasteBox');
+  await page.click('#addBtn');
+  await expect(menu).toHaveClass(/show/);
+  await expect(box).toHaveAttribute('contenteditable', 'true'); // long-press gets the system Paste menu, images too
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#addMenu label')]);
+  expect(chooser.isMultiple()).toBe(true);
+  // A tap outside closes it.
+  await page.mouse.click(5, 300);
+  await expect(menu).not.toHaveClass(/show/);
+  await page.click('#addBtn');
+  const paste = (fill) => box.evaluate(async (el, fill) => {
+    const dt = new DataTransfer();
+    if (fill.text) dt.setData('text/plain', fill.text);
+    if (fill.png) {
+      const cv = document.createElement('canvas');
+      cv.width = 4; cv.height = 4;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 4, 4); ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, 2, 2);
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+      dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+    }
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, fill);
+  // Text that isn't a link: says so and stays open.
+  await paste({ text: 'hello' });
+  await expect(page.locator('#toast')).toHaveText('Paste a picture, or a link to one');
+  await expect(menu).toHaveClass(/show/);
+  // A link to a picture: fetched and opened in the editor, named after the file.
+  await page.route('https://example.com/art/frog.png', async (route) => {
+    const body = await page.evaluate(async () => {
+      const cv = document.createElement('canvas');
+      cv.width = 2; cv.height = 2;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, 2, 2); ctx.fillStyle = '#0000ff'; ctx.fillRect(0, 0, 1, 1);
+      return cv.toDataURL('image/png').split(',')[1];
+    });
+    await route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' },
+      body: Buffer.from(body, 'base64') });
+  });
+  await box.evaluate((el) => { el.textContent = 'https://example.com/art/frog.png'; });
+  await box.press('Enter');
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impName')).toHaveValue('frog');
+  await expect(menu).not.toHaveClass(/show/);
+  await page.click('#impCancel');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  // A pasted picture opens the import editor.
+  await page.click('#addBtn');
+  await paste({ png: true });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/^4×4 · 16 beads · 2 colors/);
+});
+
 test('import editor: fit a JPEG grid, remove the background, reduce colors', async ({ page }) => {
   // 10x9 picture on a light background, enlarged 7.3x without smoothing and saved as a low-quality JPEG.
   await page.evaluate(async () => {
