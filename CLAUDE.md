@@ -36,6 +36,7 @@ src/
     level.js           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
     placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Exact upscale detection (detectScale) and level building (buildLevel).
+    animation.js       Animated GIF / APNG: frame count and exact composited frames (openAnimation), PNG unfiltering.
     import-pipeline.js Import steps (grid → background → colors), autoSettings defaults, imageToLevel.
     import-bulk.js     Shared settings for many pictures (sharedDefaults, applyShared) and bulkWarnings.
     grid-fit.js        Fitted grids for noisy/fractional upscales (fitGrid) and per-cell color sampling.
@@ -58,7 +59,7 @@ src/
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
                        dumpAll/restoreAll for Undo).
-    image-files.js     Expand files/zips into image blobs; decode a blob to RGBA.
+    image-files.js     Expand files/zips into image blobs; decode a blob to RGBA; animated GIF/APNG frames (decodePicture).
     audio.js           Synthesized Web Audio effects (sfx.*).
     haptics.js         Haptic effects (haptic.*) as data for the native BeadHaptics bridge; APK only, never navigator.vibrate.
     build-info.js      Version, build number, commit and channel baked in by vite.config.js; versionLabel().
@@ -104,7 +105,7 @@ src/
     perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons, c3 color-name data).
 tests/
-  unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
+  unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids; anim-encode.js writes GIF/APNG).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
 android/               Capacitor Android project (assets/capacitor.*.json and assets/public are generated).
   app/src/main/java/com/beadsorter/app/HapticsPlugin.java  Generic haptics bridge: plays effects the JS describes.

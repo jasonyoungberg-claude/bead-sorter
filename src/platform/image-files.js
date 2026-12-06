@@ -1,6 +1,7 @@
-// Browser side of importing: expand files and zips into image blobs, decode blobs to raw RGBA.
+// Browser side of importing: expand files and zips into image blobs, decode blobs to raw RGBA (and animated frames).
 // Turning those pixels into a level is core/import-pipeline.js.
 import { unzipSync } from 'fflate';
+import { openAnimation } from '../core/animation.js';
 
 const IMG_EXT = /\.(png|gif|bmp|webp|jpe?g|avif|ico)$/i;
 const MIME = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', jpg: 'image/jpeg',
@@ -59,4 +60,24 @@ export async function decodeBlob(blob) {
   const data = ctx.getImageData(0, 0, w, h).data;
   if (src.close) src.close();
   return { w, h, data };
+}
+
+/** An animated GIF or APNG's frames (see core/animation.js), or null for a still picture or a file it can't read. */
+export async function readAnimation(blob) {
+  try {
+    const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    const gif = head[0] === 71 && head[1] === 73 && head[2] === 70, png = head[0] === 137 && head[1] === 80;
+    if (!gif && !png) return null;
+    const anim = openAnimation(new Uint8Array(await blob.arrayBuffer()));
+    if (anim) anim.frame(0); // fail here, not in the editor, if the first frame can't be decoded
+    return anim;
+  } catch (e) { console.warn('Animation:', e); return null; }
+}
+
+/** A picture as ABGR pixels {w, h, px, anim}: an animation's first frame (anim: its frames) or the still (anim null). */
+export async function decodePicture(blob) {
+  const anim = await readAnimation(blob);
+  if (anim) return { w: anim.w, h: anim.h, px: anim.frame(0), anim };
+  const { w, h, data } = await decodeBlob(blob);
+  return { w, h, px: new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4)), anim: null };
 }

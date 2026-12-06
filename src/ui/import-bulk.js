@@ -3,12 +3,12 @@
 import { $, toast } from './dom.js';
 import { addLevel } from './library.js';
 import { showFolder } from './folders.js';
-import { decodeBlob } from '../platform/image-files.js';
+import { decodePicture } from '../platform/image-files.js';
 import { autoSettings, processImage } from '../core/import-pipeline.js';
 import { sharedDefaults, applyShared, bulkWarnings } from '../core/import-bulk.js';
 import { tunePicture, refreshPanel, viewMode, closeImporter } from './import-editor.js';
 
-/** items: [{name, w, h, px, thumb, auto, own, include, level, crop, sourceColors, err, warn, el}] */
+/** items: [{name, w, h, px, thumb, auto, own, include, level, crop, sourceColors, err, warn, el, anim, frame}] */
 export const B = { items: [], shared: null, gen: 0, maxColors: 0, adding: false };
 
 const TILE_RES = 320; // most canvas pixels per side for a tile picture
@@ -22,16 +22,20 @@ export async function loadBulk(list) {
   for (let i = 0; i < list.length; i++) {
     toast(`Reading ${i + 1} of ${list.length}…`, 60000);
     try {
-      const { w, h, data } = await decodeBlob(list[i].blob);
-      const px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
+      const { w, h, px, anim } = await decodePicture(list[i].blob);
       B.items.push({ name: list[i].name, w, h, px, thumb: thumbOf(w, h, px), auto: autoSettings(w, h, px), own: null,
-        include: true, level: null, crop: null, sourceColors: 0, err: '', warn: '', el: null });
+        include: true, level: null, crop: null, sourceColors: 0, err: '', warn: '', el: null, anim, frame: 0 });
     } catch (e) { console.warn(list[i].name, e); }
   }
   toast(B.items.length ? 'Settings apply to every picture. Tap one to tune it on its own.' : 'Could not read the pictures', 3000);
   if (B.items.length) B.shared = sharedDefaults(B.items.map((it) => it.auto));
   buildTiles();
   return B.items.length;
+}
+
+/** Use frame i of an animated picture: its pixels px and their automatic settings. */
+export function setItemFrame(it, i, px, auto) {
+  it.frame = i; it.px = px; it.auto = auto; it.thumb = thumbOf(it.w, it.h, px);
 }
 
 export function clearBulk() { B.items = []; B.gen++; $('impGrid').innerHTML = ''; }

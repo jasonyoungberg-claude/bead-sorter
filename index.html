@@ -162,7 +162,11 @@
               <button class="btn icon ghost" id="impLess" title="Simple settings">
                 <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
               </button>
-              <div class="seg imp-tabs" id="impTabs"><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
+              <div class="seg imp-tabs" id="impTabs"><button data-t="frame" id="impFrameTab" class="hide">Frame</button><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
+            </div>
+            <div class="imp-tab" data-t="frame">
+              <label class="imp-row"><span>Frame</span><input type="range" id="impFrame" min="1" max="2" step="1" /><output id="impFrameV"></output></label>
+              <p class="small imp-info" id="impFrameInfo"></p>
             </div>
             <div class="imp-tab show" data-t="grid">
               <div class="imp-buttons">

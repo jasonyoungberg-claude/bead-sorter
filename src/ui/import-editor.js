@@ -6,12 +6,12 @@ import { addLevel } from './library.js';
 import { showFolder, pickFolder, bulkFolderName } from './folders.js';
 import { UPLOADS } from '../core/folders.js';
 import { settings, saveSettings } from './settings.js';
-import { decodeBlob } from '../platform/image-files.js';
+import { decodePicture } from '../platform/image-files.js';
 import { autoSettings, applyBackground, applyColors, PIXELS } from '../core/import-pipeline.js';
 import { sampleGrid } from '../core/grid-fit.js';
 import { buildLevel } from '../core/pixel-art.js';
 import { colorDistance } from '../core/palette-reduce.js';
-import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll } from './import-bulk.js';
+import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll, setItemFrame } from './import-bulk.js';
 
 const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)
 
@@ -21,6 +21,7 @@ const E = {
   ti: -1, own: false, // tune: which bulk picture, and whether its settings were changed here
   folder: UPLOADS, // where the pictures go: Uploads for one picture, a new folder for several (the person can pick another)
   name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
+  anim: null, frame: 0, // an animated picture's frames (core/animation.js) and which one is shown (0-based)
   sampled: null, cut: null, col: null, level: null, error: '',
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
   view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null, busy: false,
@@ -41,7 +42,7 @@ function setCtx(ctx) {
   el.classList.toggle('tune', ctx === 'tune');
 }
 
-function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = null; }
+function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = E.anim = null; }
 
 /** Leave the editor (from tuning one bulk picture: back to all of them). `all` closes even then. */
 export function closeImporter(all = false) {
@@ -87,20 +88,28 @@ export async function openImporter(items) {
   showScreen('importer');
   resize();
   try {
-    const { w, h, data } = await decodeBlob(items[0].blob);
-    const px = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4));
+    const { w, h, px, anim } = await decodePicture(items[0].blob);
     const auto = autoSettings(w, h, px);
-    loadPicture({ name: items[0].name, w, h, px }, auto, structuredClone(auto.settings));
+    loadPicture({ name: items[0].name, w, h, px, anim, frame: 0 }, auto, structuredClone(auto.settings));
+    if (anim && !settings.importAdvanced) {
+      toast(`Animated picture, ${anim.count} frames: pick one in Advanced settings`, 3500);
+    }
   } catch (e) { toast(`${items[0].name}: ${e.message || e}`, 4500); closeImporter(true); }
 }
 
-function loadPicture({ name, w, h, px }, auto, s) {
-  E.name = name; E.w = w; E.h = h; E.px = px;
+function sourceCanvas(w, h, px) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer.slice(0)), w, h), 0, 0);
-  E.src = cv;
+  return cv;
+}
+
+function loadPicture({ name, w, h, px, anim, frame }, auto, s) {
+  E.name = name; E.w = w; E.h = h; E.px = px;
+  E.anim = anim || null; E.frame = frame || 0;
+  E.src = sourceCanvas(w, h, px);
   E.auto = auto; E.s = s;
+  if (E.anim && E.ctx === 'single') setTab('frame');
   E.square = s.grid.px === s.grid.py;
   $('impName').value = name;
   resize();
@@ -132,6 +141,34 @@ function backToBulk() {
   setCtx('bulk');
   bulkUpdate();
   syncControls();
+}
+
+/**
+ * Animated pictures: show frame i (0-based) and build the board from it. Settings still on their automatic values
+ * (grid, background) follow what detection finds in the new frame; the rest stay as set.
+ */
+function setFrame(i) {
+  const a = E.anim;
+  i = Math.max(0, Math.min(a ? a.count - 1 : 0, i));
+  if (!a || i === E.frame) return;
+  let px;
+  try { px = a.frame(i); } catch (e) {
+    toast(`Could not read frame ${i + 1}: ${e.message || e}`, 4000);
+    syncControls();
+    return;
+  }
+  const prev = E.auto, auto = autoSettings(E.w, E.h, px), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const it = E.ctx === 'tune' ? B.items[E.ti] : null, grid = E.s.grid;
+  E.frame = i; E.px = px; E.auto = auto;
+  E.src = sourceCanvas(E.w, E.h, px);
+  if (it) setItemFrame(it, i, px, auto);
+  if (it && !E.own) E.s = structuredClone(settingsFor(it)); // still on the shared settings: redo them for this frame
+  else {
+    if (same(E.s.grid, prev.settings.grid)) E.s.grid = { ...auto.settings.grid };
+    if (same(E.s.bg, prev.settings.bg)) E.s.bg = structuredClone(auto.settings.bg);
+  }
+  if (!same(E.s.grid, grid)) E.square = E.s.grid.px === E.s.grid.py;
+  invalidate(0);
 }
 
 // ---- Pipeline (cached per step) ----
@@ -231,6 +268,16 @@ function syncControls() {
   const bulk = E.ctx === 'bulk', cur = S();
   if (!cur) return;
   const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+  const anim = bulk ? null : E.anim;
+  $('impFrameTab').classList.toggle('hide', !anim);
+  if (!anim && E.tab === 'frame') setTab('grid');
+  if (anim) {
+    $('impFrame').max = anim.count;
+    set('impFrame', E.frame + 1);
+    $('impFrameV').textContent = `${E.frame + 1} of ${anim.count}`;
+    $('impFrameInfo').textContent = `Animated ${anim.type === 'gif' ? 'GIF' : 'PNG'} with ${anim.count} frames. ` +
+      'The board is made from the frame shown.';
+  }
   let info;
   if (bulk) {
     seg('impGridSeg', 'g', cur.grid);
@@ -559,6 +606,7 @@ export function initImportEditor() {
   $('impLess').addEventListener('click', () => setAdvanced(false));
   $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setTab(t.dataset.t); });
   $('impView').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setMode(t.dataset.v); });
+  $('impFrame').addEventListener('input', (e) => setFrame(Number(e.target.value) - 1));
   $('impFit').addEventListener('click', () => { fitView(); draw(); });
   // Grid
   const auto = () => {

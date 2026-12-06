@@ -51,7 +51,9 @@ Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP,
 Pictures open in the **import editor**, which starts from the automatic settings and shows the grid over the
 original or a bead preview. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or
 Off), **Remove background** (tap the picture to pick its color), **Merge similar**, **Max colors** and the resulting
-palette. **Advanced settings** (remembered) open three tabs:
+palette. **Advanced settings** (remembered) open three tabs, plus a fourth for animated pictures:
+- **Frame** (animated GIF and APNG only). Choose which frame becomes the board; the preview follows the slider.
+  Grid and background settings left on Auto follow each frame. Imports without the editor use the first frame.
 - **Grid.** Clean upscales are found exactly (every color edge on a block grid; true 1:1 pixel art is never shrunk).
   Blurry or JPEG-compressed pictures get a fitted grid, fractional cell sizes included. Adjust the cell size,
   offset or columns × rows by hand, or go back to Auto or Every pixel.
