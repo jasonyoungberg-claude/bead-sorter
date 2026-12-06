@@ -46,7 +46,7 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 
 ## Importing
 Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP, JPEG). Paste from the clipboard
-(Ctrl+V or the Paste button) or drag and drop. Transparent pixels become gaps in the board.
+(Ctrl+V, or long-press / right-click *Add images* and pick Paste) or drag and drop. Transparent pixels become gaps in the board.
 
 Pictures open in the **import editor**, which starts from the automatic settings and shows the grid over the
 original or a bead preview. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or

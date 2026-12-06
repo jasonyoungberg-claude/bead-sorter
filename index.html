@@ -15,15 +15,14 @@
       <header class="menu-head">
         <h1><span class="logo-bead"></span>Bead Sorter</h1>
         <div class="menu-actions">
-          <label class="btn primary" title="Add images or .zip files">
+          <label class="btn primary import-btn" title="Add images or .zip files (long-press or right-click to paste)">
             <svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
             <span>Add images</span>
             <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip" hidden />
+            <!-- Empty editable layer over the button: long-press (or right-click) shows the system's own Paste menu. -->
+            <div id="pasteTarget" class="paste-target" contenteditable="true" inputmode="none" spellcheck="false"
+              autocorrect="off" autocapitalize="off" aria-label="Add images, or paste one"></div>
           </label>
-          <button class="btn" id="pasteBtn" title="Paste an image from the clipboard">
-            <svg viewBox="0 0 24 24" data-lucide="clipboard"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-            <span>Paste</span>
-          </button>
           <button class="btn icon" id="settingsBtn" title="Settings">
             <svg viewBox="0 0 24 24" data-lucide="settings"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
@@ -37,7 +36,7 @@
         <span id="buildText">Testing a pull request build</span>
         <button class="btn" id="buildBarBtn">Switch</button>
       </div>
-      <p class="hint">Drop pixel art here, paste it, or add images and zip files. Every pixel becomes a bead.</p>
+      <p class="hint">Drop pixel art here, add images and zip files, or long-press Add images to paste. Every pixel becomes a bead.</p>
       <!-- Open folder (ui/folders.js) -->
       <div id="folderBar" class="folder-bar">
         <button class="btn icon ghost" id="folderBack" title="All folders">

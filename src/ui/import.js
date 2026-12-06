@@ -1,4 +1,4 @@
-// Import flow: file picker, Paste button, Ctrl+V, and drag & drop all funnel into importFiles().
+// Import flow: file picker, paste (long-press Add images, or Ctrl+V), and drag & drop all funnel into importFiles().
 // Pictures open in the import editor (ui/import-editor.js), one after another; addPictures() adds without it.
 import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
@@ -65,25 +65,27 @@ export async function addPictures(items, prefs = null, { before = 0, folder = nu
 
 export function initImport() {
   $('fileInput').addEventListener('change', (e) => { importFiles([...e.target.files]); e.target.value = ''; });
-  $('pasteBtn').addEventListener('click', async () => {
-    try {
-      if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('no api');
-      const items = await navigator.clipboard.read();
-      const files = [];
-      for (const item of items) {
-        const type = item.types.find((t) => t.startsWith('image/'));
-        if (type) files.push(new File([await item.getType(type)], 'Pasted image', { type }));
-      }
-      if (!files.length) { toast('No image on the clipboard'); return; }
-      importFiles(files);
-    } catch { toast('Use Ctrl+V (or long-press → Paste) to paste an image'); }
+  // Add images carries an empty editable layer (#pasteTarget): a tap opens the file picker, a long-press (or a
+  // right-click) shows the system's own Paste menu. Nothing calls navigator.clipboard, so no permission prompt.
+  const pt = $('pasteTarget');
+  pt.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); }); // a tap doesn't focus it
+  pt.addEventListener('click', (e) => { e.preventDefault(); pt.blur(); $('fileInput').click(); });
+  pt.addEventListener('paste', (e) => {
+    // Files are imported by the document listener below; anything else must not land in the layer.
+    if (clipFiles(e.clipboardData).length) return;
+    e.preventDefault(); pt.blur();
+    const src = clipImageSrc(e.clipboardData);
+    if (src) importUrl(src); else toast('No picture on the clipboard');
+  });
+  // Keyboards can insert an image straight into an editable element (no paste event): import it and clear.
+  pt.addEventListener('input', () => {
+    const img = pt.querySelector('img');
+    pt.textContent = ''; pt.blur();
+    if (img && img.src) importUrl(img.src);
   });
   document.addEventListener('paste', (e) => {
-    const files = [];
-    for (const item of e.clipboardData ? e.clipboardData.items : []) {
-      if (item.kind === 'file') { const f = item.getAsFile(); if (f) files.push(f); }
-    }
-    if (files.length) { e.preventDefault(); if (P.game) goMenu(); importFiles(files); }
+    const files = clipFiles(e.clipboardData);
+    if (files.length) { e.preventDefault(); pt.blur(); if (P.game) goMenu(); importFiles(files); }
   });
   // drag & drop
   let dragDepth = 0;
@@ -94,4 +96,28 @@ export function initImport() {
     e.preventDefault(); dragDepth = 0; $('dropOverlay').classList.remove('show');
     if (e.dataTransfer && e.dataTransfer.files.length) { if (P.game) goMenu(); importFiles([...e.dataTransfer.files]); }
   });
+}
+
+function clipFiles(data) {
+  const files = [];
+  for (const item of data ? data.items : []) {
+    if (item.kind === 'file') { const f = item.getAsFile(); if (f) files.push(f); }
+  }
+  return files;
+}
+
+/** An image pasted as HTML only (no file on the clipboard): the first <img> source. */
+function clipImageSrc(data) {
+  const html = data && data.getData('text/html');
+  if (!html) return '';
+  const img = new DOMParser().parseFromString(html, 'text/html').querySelector('img[src]');
+  return img ? img.src : '';
+}
+
+async function importUrl(src) {
+  try {
+    const blob = await (await fetch(src)).blob();
+    if (!blob.type.startsWith('image/')) throw new Error('not an image');
+    importFiles([new File([blob], 'Pasted image', { type: blob.type })]);
+  } catch { toast('Could not read the pasted picture'); }
 }

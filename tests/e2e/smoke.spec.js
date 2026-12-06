@@ -481,6 +481,33 @@ test('import a pasted upscaled image', async ({ page }) => {
   await expect(page.locator('#levels .card')).toHaveCount(1);
 });
 
+test('Add images: tap opens the file picker, paste into it imports, no Paste button', async ({ page }) => {
+  await expect(page.locator('#pasteBtn')).toHaveCount(0);
+  const target = page.locator('#pasteTarget');
+  await expect(target).toHaveAttribute('contenteditable', 'true'); // long-press gets the system Paste menu
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), target.click()]);
+  expect(chooser.isMultiple()).toBe(true);
+  // Text on the clipboard: nothing lands in the button, and it says so.
+  await target.evaluate((el) => {
+    const dt = new DataTransfer(); dt.setData('text/plain', 'hello');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('#toast')).toHaveText('No picture on the clipboard');
+  await expect(target).toHaveText('');
+  // An image file pasted into it opens the import editor.
+  await target.evaluate(async (el) => {
+    const cv = document.createElement('canvas');
+    cv.width = 4; cv.height = 4;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 4, 4); ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, 2, 2);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/^4×4 · 16 beads · 2 colors/);
+});
+
 test('import editor: fit a JPEG grid, remove the background, reduce colors', async ({ page }) => {
   // 10x9 picture on a light background, enlarged 7.3x without smoothing and saved as a low-quality JPEG.
   await page.evaluate(async () => {
