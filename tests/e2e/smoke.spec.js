@@ -2,6 +2,7 @@
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
 import { TEST_BOARDS } from '../../src/core/test-boards.js';
+import { gif } from '../unit/anim-encode.js';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
 const STARTERS = 'Built-in';
@@ -594,7 +595,7 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await page.locator('.imp-adv .imp-max').fill('2');
   await expect(page.locator('#impStats')).toHaveText(/· 2 colors/);
   await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
-  await page.click('#impView button[data-v=beads]');
+  await page.click('#impView button[data-v=pixels]');
 
   // Grid: "Every pixel" turns the fit off, Auto brings it back.
   await page.click('#impTabs button[data-t=grid]');
@@ -699,6 +700,61 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   await expect(page.locator('#menu')).toHaveClass(/active/);
   await expect(page.locator('#levels .fcard')).toHaveCount(1);
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
+});
+
+test('import editor: pick the frame of an animated GIF', async ({ page }) => {
+  // 32×32 GIF, three frames of 8×8 art enlarged 4×: frame k uses k + 2 colors.
+  const pal = [[230, 57, 70], [29, 53, 87], [69, 123, 157], [241, 250, 238]];
+  const frames = [0, 1, 2].map((k) => {
+    const idx = [];
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const X = x >> 2, Y = y >> 2;
+      idx.push((X * 3 + Y * 5 + X * Y) % (k + 2));
+    }
+    return { idx };
+  });
+  const bytes = [...gif(32, 32, pal, frames)];
+  await page.evaluate(async (bytes) => {
+    const file = new File([new Uint8Array(bytes)], 'walk.gif', { type: 'image/gif' });
+    await window.__bs.importFiles([file]);
+  }, bytes);
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/^8×8 · 64 beads · 2 colors/);
+  await page.click('#impMore');
+  // The Frame tab shows (and opens, with the original picture) for animated pictures only
+  await expect(page.locator('#impFrameTab')).toBeVisible();
+  await expect(page.locator('#impFrameTab')).toHaveClass(/on/);
+  await expect(page.locator('#impView button[data-v=source]')).toHaveClass(/on/);
+  const tiles = page.locator('#impFrames .imp-frame');
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.nth(0)).toHaveClass(/on/);
+  await tiles.nth(2).click();
+  await expect(tiles.nth(2)).toHaveClass(/on/);
+  await expect(page.locator('#impStats')).toHaveText(/^8×8 · 64 beads · 4 colors/);
+  await tiles.nth(1).click();
+  await expect(page.locator('#impFrameInfo')).toHaveText(/frame 2\./);
+  await expect(page.locator('#impStats')).toHaveText(/· 3 colors/);
+  // Tabs pick their view: Background and Colors show pixel art, Grid and Frame the original
+  await page.click('#impTabs button[data-t=colors]');
+  await expect(page.locator('#impView button[data-v=pixels]')).toHaveClass(/on/);
+  await page.click('#impTabs button[data-t=grid]');
+  await expect(page.locator('#impView button[data-v=source]')).toHaveClass(/on/);
+  await page.click('#impAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  expect(await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.colors}`; })).toBe('walk 3');
+
+  // A still picture has no Frame tab
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas');
+    cv.width = 4; cv.height = 4;
+    cv.getContext('2d').fillRect(0, 0, 2, 2);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    await window.__bs.importFiles([new File([blob], 'still.png', { type: 'image/png' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impStats')).toHaveText(/beads/);
+  await expect(page.locator('#impFrameTab')).toBeHidden();
+  await expect(page.locator('#impTabs button[data-t=grid]')).toHaveClass(/on/);
 });
 
 test('import editor: merge look-alikes joins colors players would mix up', async ({ page }) => {
