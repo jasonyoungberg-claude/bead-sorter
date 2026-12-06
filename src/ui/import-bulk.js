@@ -117,7 +117,7 @@ export function drawTile(i) {
     const W = Math.max(L.w, Math.round(c.w * q)), H = Math.max(L.h, Math.round(c.h * q));
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), o = new Uint32Array(img.data.buffer);
-    if (viewMode() === 'beads') {
+    if (viewMode() === 'pixels') {
       for (let y = 0; y < H; y++) {
         const row = Math.floor((y + 0.5) * L.h / H) * L.w;
         for (let x = 0; x < W; x++) {

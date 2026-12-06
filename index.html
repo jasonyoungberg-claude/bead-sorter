@@ -152,7 +152,7 @@
         <div class="imp-stage" id="impStage">
           <canvas id="impCanvas"></canvas>
           <div id="impGrid" class="imp-grid"></div>
-          <div class="seg imp-view" id="impView"><button data-v="source">Original</button><button data-v="beads" class="on">Beads</button></div>
+          <div class="seg imp-view" id="impView"><button data-v="source">Original</button><button data-v="pixels" class="on">Pixel art</button></div>
           <button class="btn icon imp-fit" id="impFit" title="Fit picture">
             <svg viewBox="0 0 24 24" data-lucide="scan"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
           </button>
@@ -180,8 +180,8 @@
               <div class="seg imp-tabs" id="impTabs"><button data-t="frame" id="impFrameTab" class="hide">Frame</button><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
             </div>
             <div class="imp-tab" data-t="frame">
-              <label class="imp-row"><span>Frame</span><input type="range" id="impFrame" min="1" max="2" step="1" /><output id="impFrameV"></output></label>
               <p class="small imp-info" id="impFrameInfo"></p>
+              <div class="imp-frames" id="impFrames"></div>
             </div>
             <div class="imp-tab show" data-t="grid">
               <div class="imp-buttons">

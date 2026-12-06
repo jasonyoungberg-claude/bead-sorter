@@ -8,8 +8,8 @@ const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 
 /**
  * Open an animated GIF or APNG. Returns null for anything else, including stills and single-frame animations.
- * Otherwise {type: 'gif'|'apng', w, h, count, frame(i)}: frame(i) composites frames 0…i onto the canvas the way
- * browsers play them and returns a new Uint32Array of w×h ABGR pixels. Stepping forward is incremental; stepping
+ * Otherwise {type: 'gif'|'apng', w, h, count, frame(i), copy()}: frame(i) composites frames 0…i onto the canvas
+ * the way browsers play them and returns a new Uint32Array of w×h ABGR pixels. Stepping forward is incremental; stepping
  * back replays from the first frame. frame() throws if that frame's data is damaged.
  */
 export function openAnimation(bytes) {
@@ -21,7 +21,8 @@ export function openAnimation(bytes) {
 }
 
 /** Wraps parsed frames with an incremental compositor. */
-function player({ type, w, h, frames, draw }) {
+function player(parsed) {
+  const { type, w, h, frames, draw } = parsed;
   let canvas, saved, pending, next;
   const reset = () => { canvas = new Uint32Array(w * h); saved = null; pending = null; next = 0; };
   reset();
@@ -31,6 +32,8 @@ function player({ type, w, h, frames, draw }) {
   };
   return {
     type, w, h, count: frames.length,
+    /** A second player over the same frames, with its own canvas (e.g. for thumbnails while another frame shows). */
+    copy: () => player(parsed),
     frame(i) {
       i = Math.max(0, Math.min(frames.length - 1, i | 0));
       if (i < next - 1) reset();

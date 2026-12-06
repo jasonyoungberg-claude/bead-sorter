@@ -22,6 +22,9 @@ const E = {
   folder: UPLOADS, // where the pictures go: Uploads for one picture, a new folder for several (the person can pick another)
   name: '', w: 0, h: 0, px: null, src: null, auto: null, s: null, square: true,
   anim: null, frame: 0, // an animated picture's frames (core/animation.js) and which one is shown (0-based)
+  framesGen: 0, // bumped to stop drawing frame thumbnails for a picture that is gone
+  k: null, // {kx, ky}: how source pixels are stretched on screen so cells look square (1, 1 in the grid view)
+  fitPending: false, // fit the view to the part that becomes the board once the first preview is built
   sampled: null, cut: null, col: null, level: null, error: '',
   dirty: 0, // first step that must rerun: 0 grid, 1 background, 2 colors, 3 nothing
   view: { s: 1, tx: 0, ty: 0 }, mode: 'source', tab: 'grid', raf: 0, over: null, beads: null, busy: false,
@@ -42,7 +45,7 @@ function setCtx(ctx) {
   el.classList.toggle('tune', ctx === 'tune');
 }
 
-function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.over = E.beads = E.anim = null; }
+function freePicture() { E.px = E.src = E.sampled = E.cut = E.col = E.level = E.beads = E.anim = null; E.framesGen++; }
 
 /** Leave the editor (from tuning one bulk picture: back to all of them). `all` closes even then. */
 export function closeImporter(all = false) {
@@ -70,8 +73,8 @@ async function chooseFolder() {
 export async function openImporter(items) {
   E.open = true;
   setAdvanced(!!settings.importAdvanced);
-  setTab('grid');
-  setMode('beads');
+  setMode('pixels');
+  openTab('grid');
   freePicture();
   setFolder(items.length > 1 ? bulkFolderName(items) : UPLOADS);
   if (items.length > 1) {
@@ -109,11 +112,13 @@ function loadPicture({ name, w, h, px, anim, frame }, auto, s) {
   E.anim = anim || null; E.frame = frame || 0;
   E.src = sourceCanvas(w, h, px);
   E.auto = auto; E.s = s;
-  if (E.anim && E.ctx === 'single') setTab('frame');
+  if (E.anim && E.ctx === 'single') openTab('frame');
   E.square = s.grid.px === s.grid.py;
   $('impName').value = name;
+  buildFrames();
   resize();
   fitView();
+  E.fitPending = true;
   E.dirty = 0;
   invalidate(0);
 }
@@ -171,6 +176,42 @@ function setFrame(i) {
   invalidate(0);
 }
 
+/** The Frame tab's list: one button per frame, thumbnails drawn a few at a time so the screen stays responsive. */
+function buildFrames() {
+  const box = $('impFrames'), a = E.anim, gen = ++E.framesGen;
+  box.innerHTML = '';
+  if (!a) return;
+  const k = Math.min(1, 96 / Math.max(E.w, E.h)), tw = Math.max(1, Math.round(E.w * k)), th = Math.max(1, Math.round(E.h * k));
+  const thumbs = [];
+  for (let i = 0; i < a.count; i++) {
+    const b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('span');
+    b.type = 'button'; b.className = 'imp-frame' + (i === E.frame ? ' on' : ''); b.dataset.i = i; b.title = `Frame ${i + 1}`;
+    cv.width = tw; cv.height = th; n.textContent = i + 1;
+    b.append(cv, n);
+    box.appendChild(b);
+    thumbs.push(cv);
+  }
+  const player = a.copy(), full = document.createElement('canvas');
+  full.width = E.w; full.height = E.h;
+  const fctx = full.getContext('2d');
+  let i = 0;
+  const step = () => {
+    if (gen !== E.framesGen) return;
+    const t0 = performance.now();
+    try {
+      while (i < a.count && performance.now() - t0 < 12) {
+        fctx.putImageData(new ImageData(new Uint8ClampedArray(player.frame(i).buffer), E.w, E.h), 0, 0);
+        const ctx = thumbs[i].getContext('2d');
+        ctx.imageSmoothingEnabled = k < 1;
+        ctx.drawImage(full, 0, 0, tw, th);
+        i++;
+      }
+    } catch (e) { console.warn('Frame', i + 1, e); return; }
+    if (i < a.count) setTimeout(step, 0);
+  };
+  step();
+}
+
 // ---- Pipeline (cached per step) ----
 
 function invalidate(step) {
@@ -179,7 +220,11 @@ function invalidate(step) {
     E.raf = 0;
     if (!E.open) return;
     if (E.ctx === 'bulk') { bulkUpdate(); syncControls(); return; }
-    if (E.px) { run(); syncControls(); draw(); }
+    if (E.px) {
+      run();
+      if (E.fitPending) { E.fitPending = false; fitView(); }
+      syncControls(); draw();
+    }
   });
 }
 
@@ -188,7 +233,7 @@ function run() {
   try {
     E.error = '';
     if (E.dirty <= 0) E.sampled = sampleGrid(E.w, E.h, E.px, E.s.grid);
-    if (E.dirty <= 1) { E.cut = applyBackground(E.sampled, E.s.bg); E.over = null; }
+    if (E.dirty <= 1) E.cut = applyBackground(E.sampled, E.s.bg);
     if (E.dirty <= 2) {
       E.col = applyColors(E.cut.cells, E.s.colors, E.cut.W);
       E.level = buildLevel(E.cut.W, E.cut.H, E.col.cells);
@@ -211,6 +256,13 @@ function setTab(t) {
   document.querySelectorAll('#impTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('.imp-tab').forEach((d) => d.classList.toggle('show', d.dataset.t === t));
   updatePicking();
+  if (E.ctx !== 'bulk') draw(); // grid lines and the unsquished picture belong to the Grid tab
+}
+
+/** Open a tab and, in advanced mode, the view that goes with it: Frame and Grid show the original, the rest pixel art. */
+function openTab(t) {
+  setTab(t);
+  if (settings.importAdvanced) setMode(t === 'frame' || t === 'grid' ? 'source' : 'pixels');
 }
 
 /** Taps on the picture pick background colors on the Background tab, or in simple mode once removal is on. */
@@ -270,13 +322,12 @@ function syncControls() {
   const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   const anim = bulk ? null : E.anim;
   $('impFrameTab').classList.toggle('hide', !anim);
-  if (!anim && E.tab === 'frame') setTab('grid');
+  if (!anim && E.tab === 'frame') openTab('grid');
   if (anim) {
-    $('impFrame').max = anim.count;
-    set('impFrame', E.frame + 1);
-    $('impFrameV').textContent = `${E.frame + 1} of ${anim.count}`;
-    $('impFrameInfo').textContent = `Animated ${anim.type === 'gif' ? 'GIF' : 'PNG'} with ${anim.count} frames. ` +
-      'The board is made from the frame shown.';
+    $('impFrameInfo').textContent = `Animated ${anim.type === 'gif' ? 'GIF' : 'PNG'}, ${anim.count} frames. ` +
+      `The board is made from frame ${E.frame + 1}.`;
+    const box = $('impFrames'), on = box.querySelector('.on'), cur = box.children[E.frame];
+    if (on !== cur) { if (on) on.classList.remove('on'); if (cur) cur.classList.add('on'); }
   }
   let info;
   if (bulk) {
@@ -417,10 +468,41 @@ function resize() {
   cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
 }
 
+/** Original on the Grid tab shows the picture as it is, with grid lines, to line the grid up. */
+const gridView = () => E.mode === 'source' && settings.importAdvanced && E.tab === 'grid';
+
+/** How source pixels are stretched on screen: as they are in the grid view, else so every cell is square. */
+function squish() {
+  const g = E.s && E.s.grid;
+  if (!g || gridView() || g.px === g.py) return { kx: 1, ky: 1 };
+  const c = Math.sqrt(g.px * g.py);
+  return { kx: c / g.px, ky: c / g.py };
+}
+
+/** Keep the picture point at the middle of the screen in place when the stretch changes. */
+function syncSquish() {
+  const k = squish(), o = E.k, v = E.view, cv = $('impCanvas');
+  if (o && (o.kx !== k.kx || o.ky !== k.ky)) {
+    const mx = cv.clientWidth / 2, my = cv.clientHeight / 2;
+    v.tx = mx - ((mx - v.tx) / o.kx) * k.kx; v.ty = my - ((my - v.ty) / o.ky) * k.ky;
+  }
+  E.k = k;
+}
+
+/** The part of the picture that becomes the board (source pixels), or the whole picture. */
+function keptRect() {
+  const L = E.level, sm = E.sampled, g = E.s && E.s.grid;
+  if (!L || !sm || !E.cut) return { x: 0, y: 0, w: E.w, h: E.h };
+  return { x: gridOrigin(sm.xs, g.px) + E.cut.x0 * g.px, y: gridOrigin(sm.ys, g.py) + E.cut.y0 * g.py,
+    w: L.w * g.px, h: L.h * g.py };
+}
+
+/** Fit the board's part of the picture (background trimmed off) to the screen. */
 function fitView() {
-  const cv = $('impCanvas'), W = cv.clientWidth, H = cv.clientHeight;
-  const s = Math.min((W - 24) / E.w, (H - 96) / E.h);
-  E.view = { s: Math.max(0.01, s), tx: (W - E.w * s) / 2, ty: (H - E.h * s) / 2 };
+  const cv = $('impCanvas'), W = cv.clientWidth, H = cv.clientHeight, k = squish(), r = keptRect();
+  const s = Math.max(0.01, Math.min((W - 24) / (r.w * k.kx), (H - 96) / (r.h * k.ky)));
+  E.view = { s, tx: (W - r.w * k.kx * s) / 2 - r.x * k.kx * s, ty: (H - r.h * k.ky * s) / 2 - r.y * k.ky * s };
+  E.k = k;
 }
 
 /** Where the cell grid starts if every cell were whole (edge cells can be cut off by the image border). */
@@ -438,49 +520,21 @@ function cellCanvas(W, H, fill) {
   return cv;
 }
 
-/** Beads as circles, only the cells on screen (used once cells are big enough to see). */
-function drawBeads(ctx, L, bx, by, g) {
-  const cv = $('impCanvas'), { s, tx, ty } = E.view;
-  const c0 = Math.max(0, Math.floor((-tx / s - bx) / g.px)), c1 = Math.min(L.w - 1, Math.floor(((cv.clientWidth - tx) / s - bx) / g.px));
-  const r0 = Math.max(0, Math.floor((-ty / s - by) / g.py)), r1 = Math.min(L.h - 1, Math.floor(((cv.clientHeight - ty) / s - by) / g.py));
-  const rad = Math.min(g.px, g.py) * 0.42, css = [];
-  for (let i = 0; i < L.palette.length / 3; i++) css.push(`rgb(${L.palette[i * 3]},${L.palette[i * 3 + 1]},${L.palette[i * 3 + 2]})`);
-  for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
-    const t = L.target[y * L.w + x], cx = bx + (x + 0.5) * g.px, cy = by + (y + 0.5) * g.py;
-    if (!t) continue; // gaps stay empty
-    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.fillStyle = css[t - 1]; ctx.fill();
-  }
-}
-
 function draw() {
   if (!E.open || !E.px) return;
   const cv = $('impCanvas'), ctx = cv.getContext('2d'), dpr = cv.width / Math.max(1, cv.clientWidth);
-  const { s, tx, ty } = E.view, g = E.s.grid, sm = E.sampled;
+  syncSquish();
+  const { s, tx, ty } = E.view, g = E.s.grid, sm = E.sampled, { kx, ky } = E.k;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+  ctx.setTransform(dpr * s * kx, 0, 0, dpr * s * ky, dpr * tx, dpr * ty);
   ctx.imageSmoothingEnabled = false;
   if (!sm) return;
   const x0 = gridOrigin(sm.xs, g.px), y0 = gridOrigin(sm.ys, g.py);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, E.w, E.h); ctx.clip();
   if (E.mode === 'source') {
-    ctx.drawImage(E.src, 0, 0);
-    if (E.cut && E.s.bg.mode !== 'off') {
-      // Shade removed cells
-      if (!E.over) {
-        const { W, H } = sm, cut = E.cut;
-        E.over = cellCanvas(W, H, (o) => {
-          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-            const cx = x - cut.x0, cy = y - cut.y0;
-            const kept = cx >= 0 && cy >= 0 && cx < cut.W && cy < cut.H && (cut.cells[cy * cut.W + cx] >>> 24) >= 128;
-            if (!kept && (sm.cells[y * W + x] >>> 24) >= 128) o[y * W + x] = 0xc8141016;
-          }
-        });
-      }
-      ctx.drawImage(E.over, x0, y0, sm.W * g.px, sm.H * g.py);
-    }
+    ctx.drawImage(E.src, 0, 0); // background removal doesn't show here: the pixel art view has it
   } else if (E.level) {
     const L = E.level;
     if (!E.beads) {
@@ -492,12 +546,11 @@ function draw() {
       });
     }
     const bx = x0 + E.cut.x0 * g.px, by = y0 + E.cut.y0 * g.py;
-    if (s * Math.min(g.px, g.py) >= 6) drawBeads(ctx, L, bx, by, g);
-    else ctx.drawImage(E.beads, bx, by, L.w * g.px, L.h * g.py);
+    ctx.drawImage(E.beads, bx, by, L.w * g.px, L.h * g.py); // one crisp pixel per cell at any zoom
   }
   ctx.restore();
   // Grid lines (in screen pixels so they stay 1px thin)
-  if (E.mode === 'source' && s * Math.min(g.px, g.py) >= 5) {
+  if (gridView() && s * Math.min(g.px, g.py) >= 5) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.beginPath();
     const W = cv.clientWidth, H = cv.clientHeight;
@@ -520,7 +573,7 @@ function draw() {
 
 function zoomAt(mx, my, f) {
   const v = E.view, cv = $('impCanvas');
-  const fit = Math.min(cv.clientWidth / E.w, cv.clientHeight / E.h);
+  const q = E.k || { kx: 1, ky: 1 }, fit = Math.min(cv.clientWidth / (E.w * q.kx), cv.clientHeight / (E.h * q.ky));
   const k = Math.min(Math.max(v.s * f, fit * 0.5), 200) / v.s;
   v.tx = mx - (mx - v.tx) * k; v.ty = my - (my - v.ty) * k; v.s *= k;
   draw();
@@ -555,7 +608,8 @@ function initGestures() {
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
     if (tap && pts.size === 0 && performance.now() - tap.t < 500 && picking()) {
-      pickAt((tap.x - E.view.tx) / E.view.s, (tap.y - E.view.ty) / E.view.s);
+      const k = E.k || { kx: 1, ky: 1 };
+      pickAt((tap.x - E.view.tx) / E.view.s / k.kx, (tap.y - E.view.ty) / E.view.s / k.ky);
     }
     tap = null;
   };
@@ -602,11 +656,11 @@ export function initImportEditor() {
     it.own = null;
     tunePicture(E.ti);
   });
-  $('impMore').addEventListener('click', () => setAdvanced(true));
+  $('impMore').addEventListener('click', () => { setAdvanced(true); openTab(E.tab); });
   $('impLess').addEventListener('click', () => setAdvanced(false));
-  $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setTab(t.dataset.t); });
+  $('impTabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) openTab(t.dataset.t); });
   $('impView').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) setMode(t.dataset.v); });
-  $('impFrame').addEventListener('input', (e) => setFrame(Number(e.target.value) - 1));
+  $('impFrames').addEventListener('click', (e) => { const b = e.target.closest('.imp-frame'); if (b) setFrame(Number(b.dataset.i)); });
   $('impFit').addEventListener('click', () => { fitView(); draw(); });
   // Grid
   const auto = () => {

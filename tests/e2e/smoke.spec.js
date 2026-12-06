@@ -595,7 +595,7 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await page.locator('.imp-adv .imp-max').fill('2');
   await expect(page.locator('#impStats')).toHaveText(/· 2 colors/);
   await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2');
-  await page.click('#impView button[data-v=beads]');
+  await page.click('#impView button[data-v=pixels]');
 
   // Grid: "Every pixel" turns the fit off, Auto brings it back.
   await page.click('#impTabs button[data-t=grid]');
@@ -721,16 +721,24 @@ test('import editor: pick the frame of an animated GIF', async ({ page }) => {
   await expect(page.locator('#importer')).toHaveClass(/active/);
   await expect(page.locator('#impStats')).toHaveText(/^8×8 · 64 beads · 2 colors/);
   await page.click('#impMore');
-  // The Frame tab shows (and opens) for animated pictures only
+  // The Frame tab shows (and opens, with the original picture) for animated pictures only
   await expect(page.locator('#impFrameTab')).toBeVisible();
   await expect(page.locator('#impFrameTab')).toHaveClass(/on/);
-  await expect(page.locator('#impFrameV')).toHaveText('1 of 3');
-  await page.locator('#impFrame').fill('3');
-  await expect(page.locator('#impFrameV')).toHaveText('3 of 3');
+  await expect(page.locator('#impView button[data-v=source]')).toHaveClass(/on/);
+  const tiles = page.locator('#impFrames .imp-frame');
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.nth(0)).toHaveClass(/on/);
+  await tiles.nth(2).click();
+  await expect(tiles.nth(2)).toHaveClass(/on/);
   await expect(page.locator('#impStats')).toHaveText(/^8×8 · 64 beads · 4 colors/);
-  await page.locator('.imp-tab[data-t=frame] button[title=Less]').click();
-  await expect(page.locator('#impFrameV')).toHaveText('2 of 3');
+  await tiles.nth(1).click();
+  await expect(page.locator('#impFrameInfo')).toHaveText(/frame 2\./);
   await expect(page.locator('#impStats')).toHaveText(/· 3 colors/);
+  // Tabs pick their view: Background and Colors show pixel art, Grid and Frame the original
+  await page.click('#impTabs button[data-t=colors]');
+  await expect(page.locator('#impView button[data-v=pixels]')).toHaveClass(/on/);
+  await page.click('#impTabs button[data-t=grid]');
+  await expect(page.locator('#impView button[data-v=source]')).toHaveClass(/on/);
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
   expect(await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.colors}`; })).toBe('walk 3');

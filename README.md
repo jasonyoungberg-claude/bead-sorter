@@ -49,11 +49,15 @@ Add single images, many at once, or `.zip` files of images (PNG, GIF, BMP, WebP,
 (Ctrl+V, or *Add images* → long-press the paste box → Paste), paste or type a link to a picture, or drag and
 drop. Transparent pixels become gaps in the board. Links load only from sites that allow it (CORS).
 
-Pictures open in the **import editor**, which starts from the automatic settings and shows the grid over the
-original or a bead preview. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or
+Pictures open in the **import editor**, which starts from the automatic settings and shows the **Original** picture
+or the **Pixel art** it becomes (one crisp pixel per bead, cells always square). Fit frames the part that becomes
+the board. Transparent margins are always cropped. The simple view has **Pixel grid** (Auto or
 Off), **Remove background** (tap the picture to pick its color), **Merge similar**, **Max colors** and the resulting
-palette. **Advanced settings** (remembered) open three tabs, plus a fourth for animated pictures:
-- **Frame** (animated GIF and APNG only). Choose which frame becomes the board; the preview follows the slider.
+palette. **Advanced settings** (remembered) open three tabs, plus a fourth for animated pictures. Frame and Grid
+switch the preview to the original, Background and Colors to the pixel art. Only the original on the Grid tab shows
+the picture unstretched (non-square cells stay non-square) with grid lines over it; background removal shows only
+in the pixel art.
+- **Frame** (animated GIF and APNG only). A scrollable list of every frame; tap one to build the board from it.
   Grid and background settings left on Auto follow each frame. Imports without the editor use the first frame.
 - **Grid.** Clean upscales are found exactly (every color edge on a block grid; true 1:1 pixel art is never shrunk).
   Blurry or JPEG-compressed pictures get a fitted grid, fractional cell sizes included. Adjust the cell size,

@@ -217,6 +217,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-tab.show { display: block; }
 .imp-tab .small { margin: 8px 0; }
 .imp-tabs button.hide { display: none; }
+.imp-frames { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; }
+.imp-frame { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px;
+  background: var(--panel2); border: 2px solid transparent; border-radius: 12px; color: var(--muted); font: inherit;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.imp-frame canvas { display: block; width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+.imp-frame.on { border-color: var(--accent); color: var(--text); }
 .small.imp-info { min-height: 2.8em; margin: 4px 0 2px; }
 .imp-buttons { display: flex; gap: 8px; }
 .imp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 4px 0;

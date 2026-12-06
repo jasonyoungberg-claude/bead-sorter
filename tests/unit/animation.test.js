@@ -34,6 +34,10 @@ describe('openAnimation', () => {
     // Going back replays from the start
     expect([...a.frame(1)]).toEqual([r, g, r, r, r, r]);
     expect([...a.frame(99)]).toEqual([...a.frame(3)]);
+    // A copy plays on its own canvas
+    const a2 = a.copy();
+    expect([...a2.frame(1)]).toEqual([r, g, r, r, r, r]);
+    expect([...a.frame(3)]).toEqual([r, r, r, 0, r, g]);
   });
 
   it('decodes interlaced GIFs, local palettes and long LZW streams', () => {
