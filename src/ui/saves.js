@@ -8,6 +8,7 @@ import { settings, closeSettings, forgetSettings, replaceSettings } from './sett
 import { savedMetas, resetAllProgress, anyProgress } from './library.js';
 import { devActive } from './dev.js';
 import { store } from '../platform/storage.js';
+import { reloadApp } from '../platform/builds.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 import { compress, decompress, toBase64, fromBase64, writeFile } from '../platform/save-files.js';
 import { encodeSave, decodeSave } from '../core/save-file.js';
@@ -95,7 +96,7 @@ async function importSave(save, keepUndo) {
   await store.putJSON('meta', save.metas);
   replaceSettings(save.settings);
   await keepUndo();
-  location.reload();
+  reloadApp();
 }
 
 const IMPORT_ASK = { title: 'Replace your saves?', ok: 'Replace' };
@@ -142,7 +143,7 @@ async function deleteEverything() {
     await store.clear();
     forgetSettings();
     await keepUndo();
-    location.reload();
+    reloadApp();
   });
 }
 
@@ -151,7 +152,7 @@ async function copyFromMain() {
     forgetSettings(); // the PR build's settings then start from the real game's again
     await store.copyFromMain();
     await keepUndo();
-    location.reload();
+    reloadApp();
   });
 }
 
@@ -161,7 +162,7 @@ async function deletePrSaves() {
     const k = localStorage.key(i);
     if (/^bs-settings-pr-\d+$/.test(k)) localStorage.removeItem(k);
   }
-  if (inPr) { location.reload(); return; }
+  if (inPr) { reloadApp(); return; }
   toast(n ? `Deleted the saves of ${n} PR ${n === 1 ? 'build' : 'builds'}` : 'No PR saves to delete', 2200);
 }
 

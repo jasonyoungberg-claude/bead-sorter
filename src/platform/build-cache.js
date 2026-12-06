@@ -45,7 +45,7 @@ export async function listFolders(root) {
 }
 
 export const removeFolder = (dir) => Filesystem.rmdir({ ...fsOpts(dir), recursive: true }).catch(() => {});
-export const folderExists = (dir) => Filesystem.stat(fsOpts(dir)).then(() => true, () => false);
+export const pathExists = (dir) => Filesystem.stat(fsOpts(dir)).then(() => true, () => false);
 
 // ---------- pure helpers ----------
 
