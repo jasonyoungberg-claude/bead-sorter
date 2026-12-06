@@ -40,7 +40,8 @@ src/
     import-bulk.js     Shared settings for many pictures (sharedDefaults, applyShared) and bulkWarnings.
     grid-fit.js        Fitted grids for noisy/fractional upscales (fitGrid) and per-cell color sampling.
     background.js      Background guess from the border and removal (edge flood fill or everywhere).
-    palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering.
+    palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering; merge look-alikes (memory
+                       distance), keep outlines (shared edges, countEdges) and keep saturation options.
     pack.js            Binary save container (JSON header + typed arrays).
     samples.js         Built-in starter pictures.
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
@@ -48,7 +49,12 @@ src/
     test-boards.js     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
-    symbols.js         Look-alike colors (with color-vision simulation) and the symbol each one gets.
+    symbols.js         Look-alike colors by memory distance and the symbol each one gets: one plain color per
+                       look-alike group, and close colors never share a symbol (DSatur coloring).
+    memory-distance.js Memory distance: how easily two bead colors get mixed up (color vision, glare, CIELAB,
+                       size thresholds, color names, shade ramps); closePairs() for whole palettes.
+    color-names.js     Color-name distributions (c3 / XKCD survey data) for the memory distance's name term.
+    color-names-data.js  Generated name table (scripts/color-names-data.mjs); don't edit by hand.
   platform/            Browser/device services. No game rules.
     storage.js         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
                        dumpAll/restoreAll for Undo).
@@ -96,7 +102,7 @@ src/
     loop.js            requestAnimationFrame loop (kick, setArrival).
     menu.js            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.js            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
-public/licenses/       Third-party licenses shipped with the app (Lucide icons).
+public/licenses/       Third-party licenses shipped with the app (Lucide icons, c3 color-name data).
 tests/
   unit/                Vitest specs for src/core (helpers.js builds tiny levels and pixel grids).
   e2e/smoke.spec.js    Playwright: library, settings, a real play session, save/reload, import.
@@ -107,6 +113,7 @@ scripts/
   deploy-pages.sh      Publishes a folder into the gh-pages branch (used by the Pages and APK workflows).
   pages-index.mjs      Writes the /pr/ index page listing PR previews and the APK, and pr/index.json for the app.
   native-fingerprint.mjs  Hash of what the APK contains natively; the build switcher only runs matching builds.
+  color-names-data.mjs  Builds src/core/color-names-data.js from c3's c3_data.json (color-name survey counts).
 ```
 
 ### Dependency rules

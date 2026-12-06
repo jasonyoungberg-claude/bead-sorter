@@ -3,9 +3,12 @@
 import { detectScale, buildLevel } from './pixel-art.js';
 import { fitGrid, sampleGrid } from './grid-fit.js';
 import { guessBackground, removeBackground } from './background.js';
-import { countColors, reduceColors, recolor } from './palette-reduce.js';
+import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.js';
 
-/** Settings shape: {grid: {px, ox, py, oy}, bg: {mode, colors, tol}, colors: {merge, max, pick}} */
+/**
+ * Settings shape: {grid: {px, ox, py, oy}, bg: {mode, colors, tol},
+ * colors: {merge, rare, max, pick, alike, alikeFirst, outlines, keepSat}} (see reduceColors).
+ */
 export const PIXELS = { px: 1, ox: 0, py: 1, oy: 0 };
 
 function countColorsUpTo(px, limit) {
@@ -48,7 +51,9 @@ export function autoSettings(w, h, px, prefs = null) {
     bg: { mode: 'off', colors: bgGuess, tol: 6 },
     // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
     // Clean art keeps every color.
-    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'mean' },
+    // Look-alike merging is off by default; when colors do merge, look-alikes go first, borders and saturation are kept.
+    colors: { merge: detect.how === 'fit' ? 8 : 0, rare: detect.how === 'fit' ? 0.5 : 0, max: 0, pick: 'mean',
+      alike: 0, alikeFirst: true, outlines: true, keepSat: true },
   };
   if (prefs && prefs.bg) {
     settings.bg = { mode: prefs.bg.mode, tol: prefs.bg.tol, colors: bgGuess.length ? bgGuess : [...(prefs.bg.colors || [])] };
@@ -78,10 +83,10 @@ export function applyBackground(sampled, bg) {
   return trimGaps(W, H, cells);
 }
 
-/** Colors step: returns {cells, sourceColors, colorMap}. */
-export function applyColors(cells, opts) {
+/** Colors step (W: grid width, for the outlines option): returns {cells, sourceColors, colorMap}. */
+export function applyColors(cells, opts, W = 0) {
   const counts = countColors(cells);
-  const map = reduceColors(counts, opts);
+  const map = reduceColors(counts, opts, opts.outlines && W ? countEdges(cells, W) : null);
   return { cells: recolor(cells, map), sourceColors: counts.size, colorMap: map };
 }
 
@@ -89,7 +94,7 @@ export function applyColors(cells, opts) {
 export function processImage(w, h, px, settings) {
   const sampled = sampleGrid(w, h, px, settings.grid);
   const cut = applyBackground(sampled, settings.bg);
-  const col = applyColors(cut.cells, settings.colors);
+  const col = applyColors(cut.cells, settings.colors, cut.W);
   return { level: buildLevel(cut.W, cut.H, col.cells), sampled, cut, sourceColors: col.sourceColors };
 }
 

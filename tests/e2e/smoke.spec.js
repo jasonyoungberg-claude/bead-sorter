@@ -646,6 +646,27 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
 });
 
+test('import editor: merge look-alikes joins colors players would mix up', async ({ page }) => {
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas');
+    cv.width = 6; cv.height = 6;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, 3, 6); ctx.fillStyle = '#34843a'; ctx.fillRect(3, 0, 3, 6);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(0, 2, 6, 2);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    await window.__bs.importFiles([new File([blob], 'greens.png', { type: 'image/png' })]);
+  });
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '3');
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('Off');
+  await expect(page.locator('#impOutlines')).toBeChecked();
+  await expect(page.locator('#impKeepSat')).toBeChecked();
+  await page.locator('.imp-simple .imp-alike').fill('1.5');
+  await expect(page.locator('.imp-simple .imp-alike-v')).toHaveText('1.50');
+  await expect(page.locator('#impPal')).toHaveAttribute('data-count', '2'); // the two greens become one
+  await page.click('#impCancel');
+});
+
 /** Make PNG files in the page: each picture is rows of color letters. */
 async function pictures(page, list) {
   return page.evaluateHandle(async (list) => {

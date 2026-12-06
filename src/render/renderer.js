@@ -242,6 +242,8 @@ export class Renderer {
     this.flags = new Uint8Array(w * h);
     this.anim = new Float32Array(w * h);
     this.palette = palette;
+    this.counts = new Uint32Array(palette.length / 3 + 1); // holes per color: the most common look-alike stays plain
+    for (let i = 0; i < w * h; i++) this.counts[target[i]]++;
     const pd = this.paletteData();
     this.tex.cells = this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells);
     this.tex.flags = this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags);
@@ -274,14 +276,14 @@ export class Renderer {
   // Palette texture: sRGB bytes (the shader works in that space, fine for a stylised look); alpha = symbol id.
   paletteData() {
     const pal = this.palette, n = pal.length / 3, w = 1024, h = Math.max(1, Math.ceil(n / w));
-    this.symbols = assignSymbols(pal, this.symbolRule.similar, this.symbolRule.vision);
+    this.symbols = assignSymbols(pal, this.symbolRule.similar, this.symbolRule.vision, this.counts);
     const data = new Uint8Array(w * h * 4);
     for (let i = 0; i < n; i++) {
       data[i * 4] = pal[i * 3]; data[i * 4 + 1] = pal[i * 3 + 1]; data[i * 4 + 2] = pal[i * 3 + 2]; data[i * 4 + 3] = this.symbols[i + 1];
     }
     return { w, h, data };
   }
-  /** Which colors get symbols: look-alikes closer than `similar` (0: none) as seen with `vision`. */
+  /** Which colors get symbols: a SIMILARITY rule from core/symbols.js (0: none), judged as seen with `vision`. */
   setSymbolRule(similar, vision) {
     const r = this.symbolRule;
     if (r.similar === similar && r.vision === vision) return;
