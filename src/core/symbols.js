@@ -6,7 +6,7 @@ export const DEFAULT_SIMILARITY = 'close';
 /** Color vision for judging similarity. */
 export const VISIONS = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
 export const NO_SYMBOL = 255;
-export const SYMBOLS = 16;
+export const SYMBOLS = 17;
 
 // Machado, Oliveira & Fernandes (2009) dichromacy simulation, severity 1, in linear RGB.
 const CVD = {
@@ -33,7 +33,7 @@ export function redmean(a, b) {
 }
 
 /**
- * A symbol (0..15) for each palette color that has a look-alike within `similar`, NO_SYMBOL for the rest.
+ * A symbol (0..SYMBOLS-1) for each palette color that has a look-alike within `similar`, NO_SYMBOL for the rest.
  * Look-alikes always get different symbols (greedy coloring of the "too similar" graph, most crowded first).
  * Returns a Uint8Array indexed by 1-based color.
  */

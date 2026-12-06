@@ -12,7 +12,7 @@ const float BEAD_R = 0.38;     // bead size in cell units (inner radius of the s
 const float HOLE_R = 0.415;    // the hole is a little larger than the bead
 const float FUSED_FADE = 0.6;  // how far a placed bead fades toward its plain color
 const float DARK_EDGE = 0.3;   // light edges on very dark beads and holes, so black shows on black
-const float SYMBOL_INK = 0.55; // how strongly a symbol stands out from its bead
+const float SYMBOL_STEP = 0.3; // OKLab lightness between a symbol and its bead
 // Anti-aliasing: every function takes aa, AA_PX device pixels in its own units (cell or bead units), and shape edges
 // ramp over ±aa, so an edge is about one screen pixel wide at any zoom and screen density.
 const float AA_PX = 0.6;
@@ -40,36 +40,67 @@ vec2 sdGrad(vec2 f, float r, float d, float aa){
   vec2 g = vec2(sdBead(f + vec2(e, 0.0), r) - d, sdBead(f + vec2(0.0, e), r) - d);
   return length(g) > 1e-6 ? normalize(g) : vec2(0.0);
 }
-float sdHex(vec2 p, float r){ const vec3 k = vec3(-0.866025404, 0.5, 0.577350269); p = abs(p);
-  p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy; p -= vec2(clamp(p.x, -k.z * r, k.z * r), r); return length(p) * sign(p.y); }
-float sdTri(vec2 p){ const float k = 1.7320508; p.x = abs(p.x) - 1.0; p.y = p.y + 1.0 / k;
-  if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0; p.x -= clamp(p.x, -2.0, 0.0); return -length(p) * sign(p.y); }
-float sdStar5(vec2 p, float r, float rf){ const vec2 k1 = vec2(0.809016994, -0.587785252); const vec2 k2 = vec2(-k1.x, k1.y);
-  p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r;
-  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
-  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
-// Symbol id 0..15 in a unit circle (screen y points down); 8..15 are the hollow versions of 0..7.
-float sdSymbol(vec2 p, int id){
-  int s = id & 7; float d;
-  vec2 q = vec2(p.x, -p.y);
-  if (s == 0) d = length(p) - 0.78;
-  else if (s == 1) d = sdRBox(p, vec2(0.66), 0.08);
-  else if (s == 2) d = sdTri((q + vec2(0.0, 0.18)) / 0.98) * 0.98;
-  else if (s == 3) d = (abs(p.x) + abs(p.y) - 0.92) * 0.7071;
-  else if (s == 4) d = min(sdRBox(p, vec2(0.86, 0.27), 0.05), sdRBox(p, vec2(0.27, 0.86), 0.05));
-  else if (s == 5) { vec2 r = vec2(p.x + p.y, p.y - p.x) * 0.7071; d = min(sdRBox(r, vec2(0.92, 0.25), 0.05), sdRBox(r, vec2(0.25, 0.92), 0.05)); }
-  else if (s == 6) d = sdStar5(q + vec2(0.0, 0.06), 0.95, 0.45);
-  else d = sdHex(p, 0.74);
-  if ((id & 8) != 0) d = max(d, -d - 0.28);
-  return d;
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+// Symbols: dots and lines of one stroke width, drawn in a unit circle and scaled to fit the bead's flat top.
+// Ids are handed out from 0, so the first ones are used most (core/symbols.js); they were picked and ordered for
+// staying apart at 4-6 CSS px, where filled shapes all blur into the same blob.
+const float SYM_W = 0.22;   // stroke half-width, in symbol units
+const float SYM_DOT = 0.38; // dot radius
+// Distance to symbol id 0..16 (screen y points down); w: stroke half-width.
+float sdSymbol(vec2 p, int id, float w){
+  const float L = 0.78, G = 0.56, D = 0.44, PL = 0.62, PO = 0.46, CW = 0.62, CH = 0.31, CS = 0.1;
+  vec2 q = vec2(p.x, -p.y); // y up
+  float l = 1e9, t = 1e9;
+  if (id == 0) t = length(q);                                                         // dot
+  else if (id == 1) l = sdSeg(q, vec2(-L, 0.0), vec2(L, 0.0));                        // dash
+  else if (id == 2) l = sdSeg(q, vec2(0.0, -L), vec2(0.0, L));                        // bar
+  else if (id == 3 || id == 10) {                                                     // x, plus
+    vec2 r = id == 3 ? vec2(q.x + q.y, q.y - q.x) * 0.7071 : q;
+    l = min(sdSeg(r, vec2(-L, 0.0), vec2(L, 0.0)), sdSeg(r, vec2(0.0, -L), vec2(0.0, L)));
+  } else if (id == 4 || id == 5 || id == 15 || id == 16) {                            // chevrons up, down, left, right
+    // Turned so the tip points up, and set a little toward the tip so the open side doesn't make it look off-center.
+    vec2 c = id == 4 ? q : id == 5 ? vec2(q.x, -q.y) : id == 15 ? vec2(q.y, -q.x) : vec2(q.y, q.x);
+    l = min(sdSeg(c, vec2(-CW, CS - CH), vec2(0.0, CS + CH)), sdSeg(c, vec2(CW, CS - CH), vec2(0.0, CS + CH)));
+  } else if (id == 8 || id == 9) {                                                    // equals, pause
+    vec2 r = id == 8 ? q : q.yx;
+    l = min(sdSeg(r, vec2(-PL, PO), vec2(PL, PO)), sdSeg(r, vec2(-PL, -PO), vec2(PL, -PO)));
+  } else if (id == 11) l = sdSeg(q, vec2(-0.55), vec2(0.55));                         // slash
+  else if (id == 12) l = sdSeg(q, vec2(-0.55, 0.55), vec2(0.55, -0.55));              // backslash
+  else {                                                                              // two dots: 6, 7, 13, 14
+    vec2 c = id == 6 ? vec2(G, 0.0) : id == 7 ? vec2(0.0, G) : id == 13 ? vec2(D) : vec2(D, -D);
+    t = min(length(q - c), length(q + c));
+  }
+  return min(l - w, t - max(SYM_DOT, w));
 }
-// A symbol drawn in a darker (or, on dark colors, lighter) shade of the color itself. id 255: none.
+// Symbol radius in cell units: 3/4 of the flat top the symbol sits on (gem table, octagon and square centers are
+// smaller than the circle's), at most 0.2.
+float symbolSize(){ return uShape == 3 ? 0.17 : uShape == 2 ? 0.176 : uShape == 1 ? 0.193 : 0.2; }
+// OKLab (Ottosson 2020), for the symbol ink.
+vec3 toOklab(vec3 c){
+  c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  vec3 lms = pow(max(vec3(dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)),
+    dot(c, vec3(0.2119034982, 0.6806995451, 0.1073969566)), dot(c, vec3(0.0883024619, 0.2817188376, 0.6299787005))), 0.0), vec3(1.0 / 3.0));
+  return vec3(dot(lms, vec3(0.2104542553, 0.7936177850, -0.0040720468)), dot(lms, vec3(1.9779984951, -2.4285922050, 0.4505937099)),
+    dot(lms, vec3(0.0259040371, 0.7827717662, -0.8086757660)));
+}
+vec3 fromOklab(vec3 l){
+  vec3 lms = vec3(l.x + 0.3963377774 * l.y + 0.2158037573 * l.z, l.x - 0.1055613458 * l.y - 0.0638541728 * l.z,
+    l.x - 0.0894841775 * l.y - 1.2914855480 * l.z);
+  lms = lms * lms * lms;
+  vec3 c = clamp(vec3(dot(lms, vec3(4.0767416621, -3.3077115913, 0.2309699292)), dot(lms, vec3(-1.2684380046, 2.6097574011, -0.3413193965)),
+    dot(lms, vec3(-0.0041960863, -0.7034186147, 1.7076147010))), 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+// The ink: the color's own hue, a fixed lightness step darker (light colors) or lighter (dark ones), so a symbol
+// stands out equally on every color, near-black included.
+vec3 symbolInk(vec3 c){ vec3 l = toOklab(c); return fromOklab(vec3(l.x > 0.62 ? l.x - SYMBOL_STEP : l.x + SYMBOL_STEP, l.yz * 0.9)); }
+// A symbol drawn in the ink of color c, at strength amt. id 255: none.
 vec3 withSymbol(vec3 col, vec2 p, int id, vec3 c, float aa, float amt){
   if (id >= 255) return col;
-  const float size = 0.15;
-  float d = sdSymbol(p / size, id) * size;
-  vec3 ink = lum(c) > 0.42 ? c * 0.5 : mix(c, vec3(1.0), 0.45);
-  return mix(col, ink, SYMBOL_INK * amt * smoothstep(aa, -aa, d));
+  float size = symbolSize();
+  float w = max(SYM_W, 0.6 * cssPx(aa) / size); // strokes stay at least 1.2 CSS px wide when zoomed out
+  float d = sdSymbol(p / size, id, w) * size;
+  return mix(col, symbolInk(c), amt * smoothstep(aa, -aa, d));
 }
 // Brightness change of a facet tilted along t (0 = flat, facing the viewer) under the shared light.
 float facet(vec2 t){ vec3 L = normalize(LIGHT); return dot(normalize(vec3(t, 1.0)), L) - L.z; }
