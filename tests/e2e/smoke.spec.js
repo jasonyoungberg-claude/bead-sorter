@@ -948,13 +948,13 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
   await expect(page.locator('#levelName')).toHaveText('Alpha');
 });
 
-test('folders: sort pictures by name, colors or beads; the choice survives a reload', async ({ page }) => {
+test('folders: sort pictures by name, colors, beads or completion, reversed; the choice survives a reload', async ({ page }) => {
   await openFolder(page, STARTERS);
   await expect(page.locator('#sortBtn')).not.toHaveClass(/\bon\b/);
   const sortBy = async (label) => {
     await page.click('#sortBtn');
     await expect(page.locator('#sortMenu')).toHaveClass(/open/);
-    await expect(page.locator('#sortMenu button')).toHaveText(['Default', 'Name', 'Colors', 'Beads']);
+    await expect(page.locator('#sortMenu button[data-sort]')).toHaveText(['Default', 'Name', 'Colors', 'Beads', 'Completion']);
     await page.locator('#sortMenu button', { hasText: label }).click();
     await expect(page.locator('#sortMenu')).not.toHaveClass(/open/);
   };
@@ -964,6 +964,11 @@ test('folders: sort pictures by name, colors or beads; the choice survives a rel
   await sortBy('Beads');
   await expect(page.locator('#levels .card .name')).toHaveText(await expected('cells'));
   await expect(page.locator('#sortBtn')).toHaveClass(/\bon\b/);
+  await sortBy('Reverse order');
+  await expect(page.locator('#levels .card .name')).toHaveText((await expected('cells')).reverse());
+  await expect(page.locator('#sortBtn')).toHaveClass(/\brev\b/);
+  await sortBy('Reverse order');
+  await expect(page.locator('#sortBtn')).not.toHaveClass(/\brev\b/);
   await sortBy('Colors');
   await expect(page.locator('#levels .card .name')).toHaveText(await expected('colors'));
 
@@ -979,7 +984,14 @@ test('folders: sort pictures by name, colors or beads; the choice survives a rel
   await page.evaluate(() => { const m = window.__bs.metas.find((x) => x.name === 'Sunset'); m.started = true; m.progress = 0.3; });
   await sortBy('Name');
   await expect(page.locator('#levels .card .name')).toHaveText(SAMPLES);
+  await sortBy('Reverse order');
+  await expect(page.locator('#levels .card .name')).toHaveText([...SAMPLES].reverse());
+  await sortBy('Completion'); // keeps the reverse: most complete first
+  await expect(page.locator('#levels .card .name')).toHaveText(['Sunset', 'Cactus', 'Little heart', 'Ringed planet']);
   await sortBy('Default');
   await expect(page.locator('#levels .card .name')).toHaveText(['Sunset', 'Cactus', 'Little heart', 'Ringed planet']);
-  await expect(page.locator('#sortBtn')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#sortBtn')).not.toHaveClass(/\b(on|rev)\b/);
+  await page.click('#sortBtn');
+  await expect(page.locator('#sortMenu button[data-reverse]')).toHaveCount(0); // Default can't be reversed
+  await page.click('#sortBtn');
 });

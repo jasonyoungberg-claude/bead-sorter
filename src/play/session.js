@@ -3,7 +3,7 @@ import { $, toast, showScreen } from '../ui/dom.js';
 import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
 import { showFolder } from '../ui/folders.js';
 import { folderOf, nextBoard, DEBUG } from '../core/folders.js';
-import { boardSort } from '../ui/board-sort.js';
+import { boardSort, boardSortReverse } from '../ui/board-sort.js';
 import { confirmTier as ask, tierFor } from '../ui/confirm.js';
 import { offerUndo, placeUndo } from '../ui/undo.js';
 import { store } from '../platform/storage.js';
@@ -120,7 +120,7 @@ export function goMenu() {
 
 /** Before the win panel shows: offer Next board when the folder has an unfinished one. */
 export function prepareWinPanel() {
-  const next = P.meta && nextBoard(metas, P.meta, boardSort());
+  const next = P.meta && nextBoard(metas, P.meta, boardSort(), boardSortReverse());
   $('winNext').style.display = next ? '' : 'none';
   $('winNext').title = next ? `Next: ${next.name}` : '';
 }
@@ -149,7 +149,7 @@ export function initSession() {
   $('winView').addEventListener('click', () => { $('winPanel').classList.remove('show'); fitView(true); });
   $('winRestart').addEventListener('click', (e) => askResetLevel(e.currentTarget, { fit: true }));
   $('winNext').addEventListener('click', () => {
-    const next = P.meta && nextBoard(metas, P.meta, boardSort());
+    const next = P.meta && nextBoard(metas, P.meta, boardSort(), boardSortReverse());
     if (!next) return;
     saveNow();
     openLevel(next);

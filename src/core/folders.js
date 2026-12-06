@@ -34,34 +34,48 @@ export function compareBoards(a, b) {
   return names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+/** How far along a board is, 0 to 1: completed boards 1, untouched ones 0 (even if opened and looked at). */
+export const completion = (m) => (m.done ? 1 : isStarted(m) ? Math.min(1, Math.max(0, m.progress || 0)) : 0);
+
 /**
  * Ways to order a folder's boards (the sort switch on the open folder): `default` is compareBoards (in progress,
- * untouched, completed); `name` A to Z; `colors` and `beads` fewest first. Ties go alphabetical, then by id.
+ * untouched, completed); `name` A to Z; `colors`, `beads` and `progress` (completion) smallest first. Every sort but
+ * the default can be reversed; ties stay alphabetical (then by id) either way.
  */
 export const BOARD_SORTS = [
   { key: 'default', label: 'Default' },
   { key: 'name', label: 'Name' },
   { key: 'colors', label: 'Colors' },
   { key: 'beads', label: 'Beads' },
+  { key: 'progress', label: 'Completion' },
 ];
 export const isBoardSort = (key) => BOARD_SORTS.some((s) => s.key === key);
 const byName = (a, b) => names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const SORT_COMPARE = {
-  default: compareBoards,
+/** Each sort's main key; ties then go by name. */
+const SORT_KEY = {
   name: byName,
-  colors: (a, b) => (a.colors || 0) - (b.colors || 0) || byName(a, b),
-  beads: (a, b) => (a.cells || 0) - (b.cells || 0) || byName(a, b),
+  colors: (a, b) => (a.colors || 0) - (b.colors || 0),
+  beads: (a, b) => (a.cells || 0) - (b.cells || 0),
+  progress: (a, b) => completion(a) - completion(b),
 };
-/** The comparator for a sort key (unknown keys: the default order). */
-export const boardComparer = (sort) => SORT_COMPARE[sort] || compareBoards;
+/** The comparator for a sort key (unknown keys: the default order), reversed with `reverse` (not the default). */
+export function boardComparer(sort, reverse = false) {
+  const key = SORT_KEY[sort];
+  if (!key) return compareBoards;
+  const dir = reverse ? -1 : 1;
+  return (a, b) => dir * key(a, b) || byName(a, b);
+}
 
-/** The boards in `folder`, in play order (`sort`: a BOARD_SORTS key). */
-export const boardsIn = (metas, folder, sort = 'default') =>
-  metas.filter((m) => folderOf(m) === folder).sort(boardComparer(sort));
+/** The boards in `folder`, in play order (`sort`: a BOARD_SORTS key; `reverse`: the other way round). */
+export const boardsIn = (metas, folder, sort = 'default', reverse = false) =>
+  metas.filter((m) => folderOf(m) === folder).sort(boardComparer(sort, reverse));
+
+/** Uploads first, the player's other folders in between, then Built-in and Debug last. */
+const folderRank = (name) => (name === UPLOADS ? 0 : name === STARTERS ? 2 : name === DEBUG ? 3 : 1);
 
 /**
- * Every folder that holds a board: [{name, boards (in play order), done, total, newest}], the folder with the most
- * recently added board first.
+ * Every folder that holds a board: [{name, boards (in play order), done, total, newest}]: Uploads first, then the
+ * player's folders by name, then Built-in and Debug.
  */
 export function folderList(metas) {
   const by = new Map();
@@ -75,15 +89,15 @@ export function folderList(metas) {
   }
   const list = [...by.values()];
   for (const f of list) f.boards.sort(compareBoards);
-  return list.sort((a, b) => b.newest - a.newest || names.compare(a.name, b.name));
+  return list.sort((a, b) => folderRank(a.name) - folderRank(b.name) || names.compare(a.name, b.name));
 }
 
 /**
  * The board to play after `current`, or null when none is left. In the default order: the first unfinished one in its
  * folder. In another sort: the next unfinished one after `current` in that order, wrapping around to the start.
  */
-export function nextBoard(metas, current, sort = 'default') {
-  const list = boardsIn(metas, folderOf(current), sort);
+export function nextBoard(metas, current, sort = 'default', reverse = false) {
+  const list = boardsIn(metas, folderOf(current), sort, reverse);
   if (boardComparer(sort) !== compareBoards) {
     const at = list.findIndex((m) => m.id === current.id);
     if (at >= 0) list.push(...list.splice(0, at + 1));

@@ -13,7 +13,7 @@ import {
 import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 import { showTestBoards } from './dev.js';
-import { boardSort } from './board-sort.js';
+import { boardSort, boardSortReverse } from './board-sort.js';
 import { confirmTier as ask, tierFor } from './confirm.js';
 import { offerUndo } from './undo.js';
 
@@ -254,7 +254,7 @@ export function renderLibrary() {
   }
   const folder = currentFolder();
   if (folder === null) { renderFolderCards(el); return; }
-  for (const m of boardsIn(metas, folder, boardSort())) {
+  for (const m of boardsIn(metas, folder, boardSort(), boardSortReverse())) {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
