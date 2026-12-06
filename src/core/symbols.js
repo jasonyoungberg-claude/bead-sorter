@@ -10,9 +10,9 @@ export const DEFAULT_SIMILARITY = 'close';
 /** Color vision for judging similarity. */
 export const VISIONS = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
 export const NO_SYMBOL = 255;
-export const SYMBOLS = 16;
-/** Symbol ids in the order they are handed out: filled shapes first. 12 and 13 (hollow plus and x) draw like 4 and 5. */
-export const SYMBOL_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15];
+export const SYMBOLS = 17;
+/** Symbol ids in the order they are handed out; render/bead-styles.js draws them, most distinct first. */
+export const SYMBOL_IDS = Array.from({ length: SYMBOLS }, (_, i) => i);
 
 const toSrgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 

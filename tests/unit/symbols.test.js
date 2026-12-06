@@ -50,8 +50,7 @@ describe('assignSymbols', () => {
       if (s[i] !== NO_SYMBOL && M < rule.share) expect(s[i]).not.toBe(s[j]);
       if (M < rule.mark) expect(s[i]).not.toBe(s[j]);
     }
-    expect(s).not.toContain(12); expect(s).not.toContain(13);
-    expect(SYMBOL_IDS).toHaveLength(14);
+    expect(SYMBOL_IDS).toHaveLength(17);
   });
 });
 
