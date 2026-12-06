@@ -21,6 +21,7 @@ import { initDev, isDevOpen, closeDev } from './ui/dev.js';
 import { initSaves, isSavesOpen, closeSaves } from './ui/saves.js';
 import { initConfirm, isConfirmOpen, closeConfirm, isPopoverOpen, closePopover } from './ui/confirm.js';
 import { initUndo } from './ui/undo.js';
+import { initImportTests, isImportTestsOpen, closeImportTests } from './ui/import-tests.js';
 
 initLibrary();
 initFolders();
@@ -36,6 +37,7 @@ initPlayMenu();
 initDev();
 initSaves();
 initConfirm();
+initImportTests();
 
 // Android back button
 if (Capacitor.isNativePlatform()) {
@@ -44,6 +46,7 @@ if (Capacitor.isNativePlatform()) {
     else if (isPopoverOpen()) closePopover(false);
     else if (isPickerOpen()) closePicker();
     else if (isBuildsOpen()) closeBuilds();
+    else if (isImportTestsOpen()) closeImportTests();
     else if (isSavesOpen()) closeSaves();
     else if (isDevOpen()) closeDev();
     else if (isSettingsOpen()) closeSettings();

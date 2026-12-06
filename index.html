@@ -267,6 +267,19 @@
       </div>
     </div>
 
+    <!-- Test imports (ui/import-tests.js), opened from the developer menu -->
+    <div id="impTests" class="modal">
+      <div class="modal-card">
+        <h2>Test imports</h2>
+        <p class="small">Pictures bundled with the app for testing the import. Tap one to open it in the import editor,
+          or import a whole group at once.</p>
+        <label class="row dev-opt"><span>Skip the editor<small class="small">Add with automatic settings</small></span>
+          <input type="checkbox" id="impTestsSkip" /></label>
+        <div id="impTestList" class="build-list"></div>
+        <div class="modal-actions"><button class="btn primary" id="impTestsClose">Close</button></div>
+      </div>
+    </div>
+
     <!-- Developer menu (ui/dev.js): tap the version line in Settings 5 times to show it -->
     <div id="dev" class="modal">
       <div class="modal-card">
@@ -278,6 +291,8 @@
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="row dev-opt"><span>Test imports<small class="small">Import bundled test pictures</small></span>
+          <button class="btn" id="impTestsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
       </div>

@@ -2,6 +2,7 @@
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
 import { TEST_BOARDS } from '../../src/core/test-boards.js';
+import { IMPORT_TESTS } from '../../src/core/import-tests.js';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
 const STARTERS = 'Built-in';
@@ -644,6 +645,45 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   await expect(page.locator('#menu')).toHaveClass(/active/);
   await expect(page.locator('#levels .fcard')).toHaveCount(1);
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
+});
+
+test('developer menu: test imports open bundled pictures in the import editor', async ({ page }) => {
+  await page.click('#settingsBtn');
+  for (let k = 0; k < 5; k++) await page.click('#versionInfo');
+  await page.click('#devBtn');
+  await page.click('#impTestsBtn');
+  await expect(page.locator('#dev')).not.toHaveClass(/show/);
+  await expect(page.locator('#impTests')).toHaveClass(/show/);
+  const count = IMPORT_TESTS.reduce((n, g) => n + g.files.length, 0);
+  await expect(page.locator('#impTestList .build-item')).toHaveCount(count);
+
+  // One picture opens in the editor under its listed name
+  await page.click('#impTestList [data-file="upscales/exact-4x.png"]');
+  await expect(page.locator('#impTests')).not.toHaveClass(/show/);
+  await expect(page.locator('#importer')).toHaveClass(/active/);
+  await expect(page.locator('#impName')).toHaveValue('Exact 4×');
+  await expect(page.locator('#impStats')).toHaveText(/^16×16 · /);
+  await page.click('#impCancel');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+
+  // A whole group opens the bulk view, and lands in a folder named after the group
+  await page.click('#settingsBtn');
+  await page.click('#devBtn');
+  await page.click('#impTestsBtn');
+  await page.click('#impTestList [data-group="look-alike-settings"]');
+  await expect(page.locator('#importer')).toHaveClass(/bulk/);
+  await expect(page.locator('.imp-tile')).toHaveCount(5);
+  await expect(page.locator('#impFolderName')).toHaveText('Look-alike settings');
+
+  // Skip the editor: every picture of a group added straight away
+  await page.click('#impCancel');
+  await page.click('#settingsBtn');
+  await page.click('#devBtn');
+  await page.click('#impTestsBtn');
+  await page.locator('#impTestsSkip').check();
+  await page.click('#impTestList [data-group="upscales"]');
+  await expect(page.locator('#folderName')).toHaveText('Upscales and backgrounds', { timeout: 15000 });
+  await expect(page.locator('#levels .card')).toHaveCount(8);
 });
 
 test('import editor: merge look-alikes joins colors players would mix up', async ({ page }) => {

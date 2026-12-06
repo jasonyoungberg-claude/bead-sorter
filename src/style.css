@@ -135,6 +135,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .build-item .build-title { flex: 1; font-weight: 600; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .build-item .build-tag { font-size: 12px; color: var(--accent); white-space: nowrap; }
 .build-item small { flex-basis: 100%; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+/* Test imports (ui/import-tests.js) */
+.imp-test-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.imp-test-head h3 { margin: 0; font-size: 15px; }
+.imp-test-head + .small { margin: 0; }
 
 /* Import editor (ui/import-editor.js) */
 #importer.active { display: flex; flex-direction: column; }
