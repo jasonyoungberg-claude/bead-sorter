@@ -13,10 +13,14 @@ const INFO = 'saved.json';
 
 const fsOpts = (path) => ({ path, directory: Directory.Data });
 
-/** Absolute path of a folder in app files, as Capacitor's WebView.setServerBasePath wants it. */
+/** A path without its trailing '/'. The Filesystem plugin ends a folder's URI with '/', but Capacitor's server path
+ * and the folder names here have none, and comparing the two would never match (so the running build was deleted). */
+export const trimSlash = (path) => path.replace(/\/+$/, '');
+
+/** Absolute path of a folder in app files, as Capacitor's WebView.setServerBasePath wants it (no trailing '/'). */
 export async function absPath(path) {
   const { uri } = await Filesystem.getUri(fsOpts(path));
-  return decodeURIComponent(uri.replace(/^file:\/\//, ''));
+  return trimSlash(decodeURIComponent(uri.replace(/^file:\/\//, '')));
 }
 
 /** Write a build folder's saved.json: its build.json without the file list, plus `extra` (pr, saved and used times,
@@ -68,7 +72,7 @@ export function prKeep(entries, { native, running = null, open = null, max = MAX
   for (const e of entries.filter((e) => e.info && e.info.native === native && Number.isInteger(e.info.pr)
     && (!open || open.has(e.info.pr))).sort(bySaved)) if (!newest.has(e.info.pr)) newest.set(e.info.pr, e);
   const keep = new Set([...newest.values()].sort(byUsed).slice(0, max).map((e) => e.dir));
-  for (const e of entries) if (running && running.endsWith(`/${e.dir}`)) keep.add(e.dir);
+  for (const e of entries) if (running && trimSlash(running).endsWith(`/${e.dir}`)) keep.add(e.dir);
   return keep;
 }
 
