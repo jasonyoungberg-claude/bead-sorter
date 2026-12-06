@@ -76,7 +76,8 @@ src/
     beads.js           Bead look settings: shape, symbols on look-alike colors, color vision.
     library.js         Level list (metas), addLevel, loadLibrary/loadLevel (built-in boards from code), board cards.
     folders.js         Folder cards, the open folder's bar, folder menus (play random, rename, reset, delete), picker.
-    import.js          importFiles(), addPictures() and the file picker, paste and drag-and-drop entry points.
+    import.js          importFiles(), addPictures(); the Add images menu (file picker, paste box for pictures and links),
+                       Ctrl+V and drag-and-drop entry points.
     import-editor.js   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.js     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
     update.js          "Update available" bar on the menu (Android only).

@@ -1,4 +1,5 @@
-// Import flow: file picker, paste (long-press Add images, or Ctrl+V), and drag & drop all funnel into importFiles().
+// Import flow: the Add images menu (file picker, paste box for pictures and links), Ctrl+V, and drag & drop all
+// funnel into importFiles(). Nothing calls navigator.clipboard, so there is never a clipboard permission prompt.
 // Pictures open in the import editor (ui/import-editor.js), one after another; addPictures() adds without it.
 import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
@@ -64,28 +65,45 @@ export async function addPictures(items, prefs = null, { before = 0, folder = nu
 }
 
 export function initImport() {
-  $('fileInput').addEventListener('change', (e) => { importFiles([...e.target.files]); e.target.value = ''; });
-  // Add images carries an empty editable layer (#pasteTarget): a tap opens the file picker, a long-press (or a
-  // right-click) shows the system's own Paste menu. Nothing calls navigator.clipboard, so no permission prompt.
-  const pt = $('pasteTarget');
-  pt.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); }); // a tap doesn't focus it
-  pt.addEventListener('click', (e) => { e.preventDefault(); pt.blur(); $('fileInput').click(); });
-  pt.addEventListener('paste', (e) => {
-    // Files are imported by the document listener below; anything else must not land in the layer.
+  const menu = $('addMenu'), box = $('pasteBox'), addBtn = $('addBtn');
+  const show = (on) => {
+    menu.classList.toggle('show', on); addBtn.setAttribute('aria-expanded', on);
+    if (!on) { box.textContent = ''; box.blur(); }
+  };
+  addBtn.addEventListener('click', () => show(!menu.classList.contains('show')));
+  document.addEventListener('pointerdown', (e) => {
+    if (menu.classList.contains('show') && !menu.contains(e.target) && !addBtn.contains(e.target)) show(false);
+  }, true);
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); show(false); addBtn.focus(); } });
+  $('fileInput').addEventListener('change', (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (files.length) { show(false); importFiles(files); }
+  });
+  // The paste box: long-press → Paste (or Ctrl+V) a picture, or paste / type a link and press Enter. Pictures arrive
+  // as files (document listener below), as HTML with an <img>, or inserted by a keyboard's clipboard suggestions.
+  box.addEventListener('paste', (e) => {
     if (clipFiles(e.clipboardData).length) return;
-    e.preventDefault(); pt.blur();
-    const src = clipImageSrc(e.clipboardData);
-    if (src) importUrl(src); else toast('No picture on the clipboard');
+    e.preventDefault();
+    const src = clipImageSrc(e.clipboardData), text = e.clipboardData ? e.clipboardData.getData('text/plain').trim() : '';
+    if (src) { show(false); importUrl(src); } else if (text) takeText(text); else toast('No picture on the clipboard');
   });
-  // Keyboards can insert an image straight into an editable element (no paste event): import it and clear.
-  pt.addEventListener('input', () => {
-    const img = pt.querySelector('img');
-    pt.textContent = ''; pt.blur();
-    if (img && img.src) importUrl(img.src);
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const text = box.textContent.trim();
+    if (text) takeText(text);
   });
+  box.addEventListener('input', () => {
+    const img = box.querySelector('img');
+    if (img && img.src) { show(false); importUrl(img.src); }
+  });
+  function takeText(text) {
+    if (!/^(https?:|data:image\/)/i.test(text)) { box.textContent = text; toast('Paste a picture, or a link to one'); return; }
+    show(false); importUrl(text);
+  }
   document.addEventListener('paste', (e) => {
     const files = clipFiles(e.clipboardData);
-    if (files.length) { e.preventDefault(); pt.blur(); if (P.game) goMenu(); importFiles(files); }
+    if (files.length) { e.preventDefault(); show(false); if (P.game) goMenu(); importFiles(files); }
   });
   // drag & drop
   let dragDepth = 0;
@@ -114,10 +132,26 @@ function clipImageSrc(data) {
   return img ? img.src : '';
 }
 
+/** Import a picture from a link (or a data:/blob: URL). Sites that don't allow cross-origin reads (CORS) can't work. */
 async function importUrl(src) {
+  let blob;
   try {
-    const blob = await (await fetch(src)).blob();
-    if (!blob.type.startsWith('image/')) throw new Error('not an image');
-    importFiles([new File([blob], 'Pasted image', { type: blob.type })]);
-  } catch { toast('Could not read the pasted picture'); }
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(res.status);
+    blob = await res.blob();
+  } catch { toast('Could not load that link. Save the picture and choose it as a file instead.', 4500); return; }
+  if (!blob.type.startsWith('image/') && !blob.type.includes('zip')) { toast('That link is not a picture', 3500); return; }
+  importFiles([new File([blob], linkName(src), { type: blob.type })]);
+}
+
+/** A board name from a link: its file name without the extension, or "Pasted image". */
+function linkName(src) {
+  try {
+    const u = new URL(src);
+    if (/^https?:$/.test(u.protocol)) {
+      const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '');
+      if (last) return last;
+    }
+  } catch {}
+  return 'Pasted image';
 }
