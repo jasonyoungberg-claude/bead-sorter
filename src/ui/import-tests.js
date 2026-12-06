@@ -1,9 +1,10 @@
-// Test imports (developer menu): the bundled test pictures (core/import-tests.js) by group. Tapping one imports it
-// like a picked file; Import all sends the group as one zip, so it opens the bulk view and lands in a folder of its name.
+// Test imports (the Add images menu's third option, in developer mode): the bundled test pictures (core/import-tests.js)
+// by group, with previews. Tapping one imports it like a picked file; Import all sends the group as one zip, so it
+// opens the bulk view and lands in a folder of its name.
 import { zipSync } from 'fflate';
 import { $, toast } from './dom.js';
-import { importFiles } from './import.js';
-import { closeDev } from './dev.js';
+import { importFiles, closeAddMenu } from './import.js';
+import { closeDev, devActive } from './dev.js';
 import { closeSettings } from './settings.js';
 import { IMPORT_TESTS, importTestPath, importTestFileName } from '../core/import-tests.js';
 import { P } from '../play/state.js';
@@ -13,7 +14,7 @@ export const isImportTestsOpen = () => $('impTests').classList.contains('show');
 export const closeImportTests = () => $('impTests').classList.remove('show');
 
 export function openImportTests() {
-  closeDev(); closeSettings();
+  closeAddMenu(); closeDev(); closeSettings();
   render();
   $('impTests').classList.add('show');
 }
@@ -60,9 +61,11 @@ function render() {
     head.append(all);
     list.append(head, el('p', 'small', g.note));
     for (const f of g.files) {
-      const b = el('button', 'build-item');
+      const b = el('button', 'build-item imp-test-item'), img = el('img', 'imp-test-thumb'), text = el('span', 'imp-test-text');
       b.dataset.file = `${g.key}/${f.file}`;
-      b.append(el('span', 'build-title', f.name), el('span', 'build-tag', f.file), el('small', null, f.note));
+      img.src = importTestPath(g, f); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      text.append(el('span', 'build-title', f.name), el('span', 'build-tag', f.file), el('small', null, f.note));
+      b.append(img, text);
       b.addEventListener('click', () => run(g, [f], false));
       list.append(b);
     }
@@ -71,6 +74,7 @@ function render() {
 
 export function initImportTests() {
   $('impTestsBtn').addEventListener('click', openImportTests);
+  $('addBtn').addEventListener('click', () => { $('impTestsBtn').hidden = !devActive(); }); // before the menu shows
   $('impTestsClose').addEventListener('click', closeImportTests);
   $('impTests').addEventListener('click', (e) => { if (e.target.id === 'impTests') closeImportTests(); });
 }

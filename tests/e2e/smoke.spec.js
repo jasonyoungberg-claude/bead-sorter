@@ -702,15 +702,29 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
 });
 
-test('developer menu: test imports open bundled pictures in the import editor', async ({ page }) => {
+test('add images: test pictures (developer mode) show previews and import', async ({ page }) => {
+  // Hidden from players: only in developer mode
+  await page.click('#addBtn');
+  await expect(page.locator('#addMenu')).toHaveClass(/show/);
+  await expect(page.locator('#impTestsBtn')).toBeHidden();
+  await page.click('#addBtn');
   await page.click('#settingsBtn');
   for (let k = 0; k < 5; k++) await page.click('#versionInfo');
-  await page.click('#devBtn');
-  await page.click('#impTestsBtn');
-  await expect(page.locator('#dev')).not.toHaveClass(/show/);
-  await expect(page.locator('#impTests')).toHaveClass(/show/);
+  await page.click('#settingsClose');
+
+  const open = async () => {
+    await page.click('#addBtn');
+    await page.click('#impTestsBtn');
+    await expect(page.locator('#addMenu')).not.toHaveClass(/show/);
+    await expect(page.locator('#impTests')).toHaveClass(/show/);
+  };
+  await open();
   const count = IMPORT_TESTS.reduce((n, g) => n + g.files.length, 0);
   await expect(page.locator('#impTestList .build-item')).toHaveCount(count);
+  // Every file has a preview that loads
+  const thumb = page.locator('#impTestList [data-file="look-alikes/ink-sheet.png"] img');
+  await thumb.scrollIntoViewIfNeeded();
+  await expect.poll(() => thumb.evaluate((img) => img.complete && img.naturalWidth)).toBe(4);
 
   // One picture opens in the editor under its listed name
   await page.click('#impTestList [data-file="upscales/exact-4x.png"]');
@@ -722,9 +736,7 @@ test('developer menu: test imports open bundled pictures in the import editor', 
   await expect(page.locator('#menu')).toHaveClass(/active/);
 
   // A whole group opens the bulk view, and lands in a folder named after the group
-  await page.click('#settingsBtn');
-  await page.click('#devBtn');
-  await page.click('#impTestsBtn');
+  await open();
   await page.click('#impTestList [data-group="look-alike-settings"]');
   await expect(page.locator('#importer')).toHaveClass(/bulk/);
   await expect(page.locator('.imp-tile')).toHaveCount(5);
@@ -732,9 +744,7 @@ test('developer menu: test imports open bundled pictures in the import editor', 
 
   // Skip the editor: every picture of a group added straight away
   await page.click('#impCancel');
-  await page.click('#settingsBtn');
-  await page.click('#devBtn');
-  await page.click('#impTestsBtn');
+  await open();
   await page.locator('#impTestsSkip').check();
   await page.click('#impTestList [data-group="upscales"]');
   await expect(page.locator('#folderName')).toHaveText('Upscales and backgrounds', { timeout: 15000 });

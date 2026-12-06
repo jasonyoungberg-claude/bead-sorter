@@ -31,6 +31,11 @@
             <div id="pasteBox" class="paste-box" contenteditable="true" spellcheck="false" autocorrect="off"
               autocapitalize="off" enterkeyhint="go" data-placeholder="Paste a picture or a link"
               aria-label="Paste a picture or a link"></div>
+            <!-- Developer mode only: the bundled test pictures (ui/import-tests.js) -->
+            <button class="btn" id="impTestsBtn" title="Import a bundled test picture" hidden>
+              <svg viewBox="0 0 24 24" data-lucide="flask-conical"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>
+              <span>Test pictures</span>
+            </button>
           </div>
           <button class="btn icon" id="settingsBtn" title="Settings">
             <svg viewBox="0 0 24 24" data-lucide="settings"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
@@ -275,10 +280,10 @@
       </div>
     </div>
 
-    <!-- Test imports (ui/import-tests.js), opened from the developer menu -->
+    <!-- Test pictures (ui/import-tests.js), opened from the Add images menu in developer mode -->
     <div id="impTests" class="modal">
       <div class="modal-card">
-        <h2>Test imports</h2>
+        <h2>Test pictures</h2>
         <p class="small">Pictures bundled with the app for testing the import. Tap one to open it in the import editor,
           or import a whole group at once.</p>
         <label class="row dev-opt"><span>Skip the editor<small class="small">Add with automatic settings</small></span>
@@ -309,8 +314,6 @@
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
-        <div class="row dev-opt"><span>Test imports<small class="small">Import bundled test pictures</small></span>
-          <button class="btn" id="impTestsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
       </div>

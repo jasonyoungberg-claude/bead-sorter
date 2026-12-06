@@ -151,6 +151,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .imp-test-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .imp-test-head h3 { margin: 0; font-size: 15px; }
 .imp-test-head + .small { margin: 0; }
+.build-item.imp-test-item { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+.imp-test-thumb { flex: none; width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; border-radius: 8px;
+  background: repeating-conic-gradient(#2a2f3d 0 25%, #1e2230 0 50%) 0 0 / 12px 12px; }
+.imp-test-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#impTestsBtn[hidden] { display: none; }
 
 /* Import editor (ui/import-editor.js) */
 #importer.active { display: flex; flex-direction: column; }

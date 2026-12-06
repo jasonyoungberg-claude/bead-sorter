@@ -64,12 +64,17 @@ export async function addPictures(items, prefs = null, { before = 0, folder = nu
   return added;
 }
 
+/** Open or close the Add images menu. */
+function showAddMenu(on) {
+  const box = $('pasteBox');
+  $('addMenu').classList.toggle('show', on); $('addBtn').setAttribute('aria-expanded', on);
+  if (!on) { box.textContent = ''; box.blur(); }
+}
+export const closeAddMenu = () => showAddMenu(false);
+
 export function initImport() {
   const menu = $('addMenu'), box = $('pasteBox'), addBtn = $('addBtn');
-  const show = (on) => {
-    menu.classList.toggle('show', on); addBtn.setAttribute('aria-expanded', on);
-    if (!on) { box.textContent = ''; box.blur(); }
-  };
+  const show = showAddMenu;
   addBtn.addEventListener('click', () => show(!menu.classList.contains('show')));
   document.addEventListener('pointerdown', (e) => {
     if (menu.classList.contains('show') && !menu.contains(e.target) && !addBtn.contains(e.target)) show(false);

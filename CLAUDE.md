@@ -47,7 +47,7 @@ src/
     folders.js         Folders and board order (in progress by %, untouched, completed), Next board, Play random.
     graphics.js        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     test-boards.js     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
-    import-tests.js    Test imports list (developer menu): bundled test pictures by group, with what each one checks.
+    import-tests.js    Test imports list (Add images menu, developer mode): bundled test pictures by group, with what each checks.
     confirm-tier.js    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.js       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     symbols.js         Look-alike colors by memory distance and the symbol each one gets: one plain color per
@@ -86,7 +86,7 @@ src/
     builds.js          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev.js             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
-    import-tests.js    Test imports (developer menu): import a bundled test picture, or a whole group as one zip.
+    import-tests.js    Test pictures (Add images menu, developer mode): previews; import one, or a whole group as one zip.
     saves.js           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
     confirm.js         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
                        tierFor() picks one (always inline in PR builds).

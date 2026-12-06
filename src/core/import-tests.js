@@ -1,4 +1,4 @@
-// Test pictures for the developer menu's Test imports list (ui/import-tests.js): which files, in which groups, and
+// Test pictures for the Test imports list (ui/import-tests.js; Add images menu in developer mode): which files, in which groups, and
 // what each one checks. The files are in public/import-tests/<group key>/, made by the scripts in scripts/import-tests/.
 
 /**
