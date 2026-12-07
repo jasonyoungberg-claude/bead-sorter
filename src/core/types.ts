@@ -6,15 +6,16 @@ import type { Layout } from './level.ts';
 
 /** A picture as a board: its size, its colors and the color each hole wants (0 = no hole). */
 export interface Level {
-  w: number;
-  h: number;
+  readonly w: number;
+  readonly h: number;
   /** RGB triples: palette.length / 3 colors, color c at (c - 1) * 3. */
-  palette: Uint8Array;
-  target: Uint16Array;
+  readonly palette: Uint8Array;
+  readonly target: Uint16Array;
 }
 
 /** Where a move's beads go, as cells or the tray (null): board to board, board to tray or tray to board. */
-export type Route = { from: Int32Array; to: Int32Array } | { from: Int32Array; to: null } | { from: null; to: Int32Array };
+export type Route =
+  | Readonly<{ from: Int32Array; to: Int32Array }> | Readonly<{ from: Int32Array; to: null }> | Readonly<{ from: null; to: Int32Array }>;
 
 /** Three numbers: an RGB color, or a color in another space (OKLab, linear RGB). */
 export type Triple = [number, number, number];
@@ -32,8 +33,8 @@ export const reverseRoute = (r: Route): Route =>
 
 /** One move as history keeps it: k beads of color c along its route. */
 export type MoveRecord = Route & {
-  c: ColorIndex;
-  k: number;
+  readonly c: ColorIndex;
+  readonly k: number;
   /** Tray slots this move unlocked by completing its color; -1 until it first completes one. */
   unlock: number;
 };
@@ -56,8 +57,8 @@ export interface GameState {
 
 /** Picked-up beads: a group on the board in flight order (with each cell's step count), or beads in the tray. */
 export type Selection =
-  | { src: 'board'; color: ColorIndex; cells: Int32Array; depth: Uint16Array | null; single: boolean }
-  | { src: 'tray'; color: ColorIndex; count: number; single: boolean };
+  | Readonly<{ src: 'board'; color: ColorIndex; cells: Int32Array; depth: Uint16Array | null; single: boolean }>
+  | Readonly<{ src: 'tray'; color: ColorIndex; count: number; single: boolean }>;
 
 export type BoardSel = Extract<Selection, { src: 'board' }>;
 export type TraySel = Extract<Selection, { src: 'tray' }>;
