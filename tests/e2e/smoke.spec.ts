@@ -387,14 +387,21 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
   await open();
   const first = await beads();
-  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('groups');
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('blobs');
 
   // The ⋯ menu opens Settings over the game.
   await page.click('#playMore');
   await page.click('#playMenu [data-a=settings]');
   await expect(page.locator('#settings')).toHaveClass(/show/);
   await expect(page.locator('#play')).toHaveClass(/active/);
+  // The bead layout picked there is used by the next shuffle (and kept in the settings).
+  await expect(page.locator('#optLayout')).toHaveValue('blobs');
+  await page.selectOption('#optLayout', 'scattered');
   await page.click('#settingsClose');
+  await page.click('#playMore');
+  await page.click('#playMenu [data-a=reset]');
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('scattered');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings') || '{}').layout)).toBe('scattered');
 
   // Untouched: Reshuffle, with no question and no Undo.
   await page.click('#playMore');

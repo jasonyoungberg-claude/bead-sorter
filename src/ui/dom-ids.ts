@@ -97,6 +97,7 @@ export interface ElementIds {
   settings: 'div';
   optSound: 'input';
   optHaptics: 'input';
+  optLayout: 'select';
   optShape: 'select';
   optSymbols: 'select';
   optVision: 'select';

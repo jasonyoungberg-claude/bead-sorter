@@ -10,7 +10,8 @@ import { store } from '../platform/storage.ts';
 import { unlockAudio } from '../platform/audio.ts';
 import { pack } from '../core/pack.ts';
 import { parseGameState, loadErrorMessage } from '../core/parse.ts';
-import { scramble, LAYOUTS } from '../core/level.ts';
+import { scramble } from '../core/level.ts';
+import { settings } from '../ui/settings.ts';
 import { Game } from '../core/game.ts';
 import { P, ensureRenderer } from './state.ts';
 import { layout, fitView } from './view.ts';
@@ -46,10 +47,10 @@ export async function openLevel(meta: Meta) {
   }
 }
 
-/** A fresh, scrambled game state for `level`, in the default layout (LAYOUTS[0]). */
+/** A fresh, scrambled game state for `level`, in the player's bead layout (Settings). */
 function newGame(level: Level): GameState {
-  const seed = (Math.random() * 2 ** 31) | 0;
-  return { ...scramble(level, seed, LAYOUTS[0]), seed, layout: LAYOUTS[0], moves: 0 };
+  const seed = (Math.random() * 2 ** 31) | 0, layout = settings.layout;
+  return { ...scramble(level, seed, layout), seed, layout, moves: 0 };
 }
 
 /** Show a game state on the play screen; `fit` resets the view to the whole board. */

@@ -44,7 +44,8 @@ src/
     env.d.ts           The few globals core may use (TextEncoder/TextDecoder, atob).
     game.ts            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
     level.ts           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
-    placement.ts       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
+    placement.ts       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill);
+                       'blobs' carves big groups into compact blobs and spills small groups into neighbours.
     pixel-art.ts       Exact upscale detection (detectScale) and level building (buildLevel).
     animation.ts       Animated GIF / APNG: frame count and exact composited frames (openAnimation), PNG unfiltering.
     import-pipeline.ts Import steps (grid → background → colors), autoSettings defaults, imageToLevel, tapBackground.
