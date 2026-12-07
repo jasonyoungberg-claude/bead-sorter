@@ -279,7 +279,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]); // the Debug folder is gone
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
-  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
+  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false, lab: false });
 });
 
 test('developer mode lasts for the session only', async ({ page, context }) => {
@@ -616,6 +616,43 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await expect(page.locator('#menu')).toHaveClass(/active/);
   const meta = await page.evaluate(() => { const m = window.__bs.metas[0]!; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
   expect(meta).toBe('Smiley 8x7 2');
+});
+
+test('import lab: the prototype pipeline fits a JPEG grid, cuts the background and adds the board', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('bs-dev', JSON.stringify({ unlocked: true, lab: true })));
+  await page.reload();
+  await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
+  // The same 10x9 face as above, enlarged 7.3x and saved as a low-quality JPEG.
+  await page.evaluate(async () => {
+    const art = ['..........', '...kkkk...', '..kyyyyk..', '.kyykykyk.', '.kyyyyyyk.', '.kyrkkryk.', '..kyyyyk..', '...kkkk...', '..........'];
+    const pal: Record<string, string> = { '.': '#f4f1ea', k: '#2b2233', y: '#ffd23f', r: '#f07090' };
+    const small = document.createElement('canvas');
+    small.width = 10; small.height = 9;
+    const c = small.getContext('2d')!;
+    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]!; c.fillRect(x, y, 1, 1); }));
+    const cv = document.createElement('canvas');
+    cv.width = 73; cv.height = 65;
+    const ctx = cv.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, cv.width, cv.height);
+    const blob = await new Promise<Blob>((r) => cv.toBlob((b) => r(b!), 'image/jpeg', 0.5));
+    await window.__bs.importFiles([new File([blob], 'face.jpg', { type: 'image/jpeg' })]);
+  });
+  await expect(page.locator('#lab')).toHaveClass(/active/);
+  await expect(page.locator('#labStats')).toHaveText(/^8×7 · 44 beads · 3 colors/);
+  await expect(page.locator('#labInfo')).toContainText('a grid of 10×9 cells');
+  await page.locator('#labBg').uncheck();
+  await expect(page.locator('#labStats')).toHaveText(/^10×9 · 90 beads · 4 colors/);
+  await page.locator('#labColors').fill('2');
+  await expect(page.locator('#labStats')).toHaveText(/· 2 colors/);
+  await page.click('#labRoute button[data-r=photo]');
+  await expect(page.locator('#labSizeRow')).toBeVisible();
+  await page.click('#labAuto');
+  await expect(page.locator('#labStats')).toHaveText(/^8×7 · 44 beads · 3 colors/);
+  await page.click('#labAdd');
+  await expect(page.locator('#menu')).toHaveClass(/active/);
+  const meta = await page.evaluate(() => { const m = window.__bs.metas[0]!; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
+  expect(meta).toBe('face 8x7 3');
 });
 
 test('import editor: tap enclosed background away, keep art in the background color', async ({ page }) => {

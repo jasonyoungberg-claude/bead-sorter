@@ -234,6 +234,40 @@
       </div>
     </section>
 
+    <!-- Import lab (ui/import-lab.ts): the prototype pixelize pipeline (core/pixelize/), behind Developer → New import -->
+    <section id="lab" class="screen">
+      <header class="imp-top">
+        <button class="btn icon ghost" id="labClose" title="Close">
+          <svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+        <div id="labTitle" class="lab-title"></div>
+        <button class="btn" id="labSkip">Skip</button>
+        <button class="btn primary" id="labAdd">Add</button>
+      </header>
+      <div class="imp-body">
+        <div class="imp-stage" id="labStage">
+          <canvas id="labCanvas"></canvas>
+          <div class="seg imp-view" id="labView"><button data-v="source">Original</button><button data-v="board" class="on">Board</button></div>
+          <div class="imp-stats" id="labStats"></div>
+        </div>
+        <div class="imp-side">
+          <div class="lab-pal" id="labPal"></div>
+          <div class="imp-panel">
+            <div class="imp-row"><span>Picture</span><div class="seg" id="labRoute"><button data-r="auto">Auto</button><button data-r="pixel">Pixel art</button><button data-r="flat">Drawing</button><button data-r="photo">Photo</button></div></div>
+            <p class="small lab-info" id="labInfo"></p>
+            <label class="imp-row" id="labSizeRow"><span>Size</span><input type="range" id="labSize" min="8" max="256" step="1" /><output id="labSizeV"></output></label>
+            <label class="imp-row"><span>Colors</span><input type="range" id="labColors" min="1" max="64" step="1" /><output id="labColorsV"></output></label>
+            <div class="imp-row"><span>Distinct colors</span><div class="seg" id="labDistinct"><button data-d="0">Off</button><button data-d="0.7">Relaxed</button><button data-d="1">Normal</button><button data-d="1.5">Strict</button></div></div>
+            <label class="imp-row"><span>Smooth areas</span><input type="range" id="labSmooth" min="0" max="1" step="0.05" /><output id="labSmoothV"></output></label>
+            <label class="imp-row"><span>Blend shades (checkerboard)</span><input type="checkbox" id="labBlend" /></label>
+            <label class="imp-row"><span>Remove background</span><input type="checkbox" id="labBg" /></label>
+            <div class="imp-row"><span class="small">Tap the board to cut an area, or to bring a cut one back.</span><button class="btn" id="labTapsReset">Reset</button></div>
+            <button class="btn lab-auto" id="labAuto">Back to automatic</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Settings -->
     <div id="settings" class="modal">
       <div class="modal-card">
@@ -313,6 +347,8 @@
           <input type="checkbox" id="devPerf" /></label>
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
+        <label class="row dev-opt"><span>New import (prototype)<small class="small">Pictures open in the import lab, the rebuilt pipeline</small></span>
+          <input type="checkbox" id="devLab" /></label>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>

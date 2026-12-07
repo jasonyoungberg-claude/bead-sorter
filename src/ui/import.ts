@@ -10,6 +10,8 @@ import { UPLOADS } from '../core/folders.ts';
 import { P } from '../play/state.ts';
 import { goMenu } from '../play/session.ts';
 import { openImporter } from './import-editor.ts';
+import { openLab } from './import-lab.ts';
+import { labImport } from './dev.ts';
 import type { PictureFile } from '../platform/image-files.ts';
 import type { ImportPrefs } from '../core/import-pipeline.ts';
 import type { Meta } from '../core/types.ts';
@@ -27,6 +29,7 @@ export async function importFiles(files: File[] | null | undefined, { review = t
     if (review) {
       const ok = items.filter(isReadable), first = items[0]!;
       if (!ok.length) { toast('error' in first ? `${first.name}: ${first.error}` : 'Could not import', 4500); return; }
+      if (labImport()) { toast('Import lab: adjust, then tap Add', 2000); await openLab(ok); return; }
       toast(ok.length > 1 ? `${ok.length} pictures: adjust each one, or add them all` : 'Adjust the import, then tap Add', 2500);
       await openImporter(ok);
       return;

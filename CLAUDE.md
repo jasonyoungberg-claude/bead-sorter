@@ -68,6 +68,17 @@ src/
                        size thresholds, color names, shade ramps); closePairs() for whole palettes.
     color-names.ts     Color-name distributions (c3 / XKCD survey data) for the memory distance's name term.
     color-names-data.ts  Generated name table (scripts/color-names-data.ts); don't edit by hand.
+    pixelize/          Prototype import pipeline (the import lab; see the research doc). Hot-loop files (kernels).
+      types.ts         Routes (pixel art, drawing, photo), PixelizeOptions, Cells, Grid, Metrics, PixelizeResult.
+      oklab.ts         sRGB ⇄ linear RGB ⇄ OKLab.
+      grid.ts          Pixel grid from edge profiles: largest well-fitting cell size, multiples check, line snapping.
+      cells.ts         One color per grid cell (dominant, else median), area resample, bilateral flatten, block means.
+      cleanup.ts       Anti-aliasing blend removal; background mask (border flood fill, tap to cut or restore).
+      palette.ts       Weighted OKLab k-means, Ward merges with look-alikes (memory distance) first or separated in
+                       lightness; every palette size kept (stepAt, autoSize).
+      assign.ts        Per-cell vote, Potts smoothing, checkerboard mixing of neighboring colors.
+      metrics.ts       Play metrics: beads, colors, closest pair, single beads, groups per color, color error.
+      pixelize.ts      analyze() picks the route; createPixelizer() runs the stages and caches them between runs.
   platform/            Browser/device services. No game rules.
     storage.ts         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
                        dumpAll/restoreAll for Undo).
@@ -95,6 +106,7 @@ src/
                        Ctrl+V and drag-and-drop entry points.
     import-editor.ts   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.ts     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
+    import-lab.ts      Import lab (Developer → New import): the pixelize pipeline with preview, settings and metrics.
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.

@@ -1,6 +1,6 @@
 // Developer menu: hidden until the version line in Settings is tapped 5 times, and always there in PR builds. Lasts
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
-// the performance overlay and the pull request builds list. The Debug folder of test boards shows whenever it's on.
+// the performance overlay, the import lab (prototype import) and the pull request builds list. The Debug folder of test boards shows whenever it's on.
 import { $, toast } from './dom.ts';
 import { syncDebugBoards } from './library.ts';
 import { buildsAvailable, openBuilds } from './builds.ts';
@@ -13,9 +13,9 @@ import { setPerfOverlay } from '../play/perf.ts';
 import type { Game } from '../core/game.ts';
 
 const KEY = 'bs-dev'; // sessionStorage: survives reloads and build switches, not a fresh start of the app or tab
-const DEFAULTS = { unlocked: false, infiniteTray: false, perf: false, anyHole: false };
+const DEFAULTS = { unlocked: false, infiniteTray: false, perf: false, anyHole: false, lab: false };
 const TAPS = 5; // taps on the version line that unlock the menu
-const SWITCHES = { devTray: 'infiniteTray', devPerf: 'perf', devAnyHole: 'anyHole' } as const;
+const SWITCHES = { devTray: 'infiniteTray', devPerf: 'perf', devAnyHole: 'anyHole', devLab: 'lab' } as const;
 const inPr = !!STORAGE_SUFFIX; // PR builds (web previews and PR builds in the app) are always in developer mode
 
 let dev = { ...DEFAULTS };
@@ -33,6 +33,9 @@ export function applyDevRules(game: Game) {
   game.rules.infiniteTray = dev.unlocked && dev.infiniteTray;
   game.rules.anyHole = dev.unlocked && dev.anyHole;
 }
+
+/** Whether pictures open in the import lab (the prototype pixelize pipeline) instead of the import editor. */
+export const labImport = () => dev.unlocked && dev.lab;
 
 /** Whether the library lists the test boards (the Debug folder): whenever developer mode is on. */
 export const showTestBoards = () => dev.unlocked;
