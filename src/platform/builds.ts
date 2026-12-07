@@ -14,11 +14,13 @@ import { BUILD } from './build-info.ts';
 import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, pathExists, cachedPr, prKeep,
   bestMain, trimSlash } from './build-cache.ts';
 import type { RemoteBuild, SavedInfo, CacheEntry } from './build-cache.ts';
+import type { BuildInfo } from './build-info.ts';
 
 /** An open PR preview in pr/index.json (scripts/pages-index.mjs). */
+/** An open PR's preview from pr/index.json (scripts/pages-index.mjs): its build.json without the file list (null
+ * before the preview was built) and whether it has a test APK. */
 export interface Preview {
-  number: number; title: string; branch: string; sha: string; updated: string; build?: number; apk?: string;
-  native?: string; commit?: string;
+  number: number; title: string; branch: string; sha: string; updated: string; build: BuildInfo | null; apk: boolean;
 }
 /** The main update to come back to: where it is and which build it is. */
 export interface MainRecord {

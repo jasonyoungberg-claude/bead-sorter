@@ -39,8 +39,11 @@ export interface GameState {
 
 /** Picked-up beads: a group on the board in flight order (with each cell's step count), or beads in the tray. */
 export type Selection =
-  | { src: 'board'; color: number; cells: Int32Array; depth: Uint16Array; single: boolean }
+  | { src: 'board'; color: number; cells: Int32Array; depth: Uint16Array | null; single: boolean }
   | { src: 'tray'; color: number; count: number; single: boolean };
+
+export type BoardSel = Extract<Selection, { src: 'board' }>;
+export type TraySel = Extract<Selection, { src: 'tray' }>;
 
 /** What applying a move changed: whether its color just completed, and tray slots unlocked (negative on undo). */
 export interface MoveEffect {

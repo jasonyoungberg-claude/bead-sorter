@@ -57,7 +57,7 @@ export const BOARD_SORTS = [
   { key: 'beads', label: 'Beads' },
   { key: 'progress', label: 'Completion' },
 ];
-export const isBoardSort = (key: unknown) => BOARD_SORTS.some((s) => s.key === key);
+export const isBoardSort = (key: unknown): key is string => BOARD_SORTS.some((s) => s.key === key);
 const byName: Compare = (a, b) => names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 /** Each sort's main key; ties then go by name. */
 const SORT_KEY: Record<string, Compare> = {

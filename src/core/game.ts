@@ -1,7 +1,7 @@
 // Core rules. Board cells hold a bead color (0 = empty). Target colors come from the image.
 // A bead in a hole of its own color is locked. Beads only move into empty holes of their color, or into the tray.
 // Two developer rules (game.rules, set by ui/dev.js, never saved) relax that: an endless tray, and drops into any hole.
-import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection } from './types.ts';
+import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection, BoardSel, TraySel } from './types.ts';
 
 type Pred = (j: number) => boolean;
 
@@ -167,7 +167,7 @@ export class Game {
 
   /** Board selection from cell i: cells in flight order (costOrder) and each one's chessboard step count from i
    * around obstacles (depth, for the rise animation). single picks just cell i. */
-  selectBoard(i: number, single: boolean): Selection | null {
+  selectBoard(i: number, single: boolean): BoardSel | null {
     const c = this.beads[i];
     if (!c || this.isLocked(i)) return null;
     if (single) return { src: 'board', color: c, cells: Int32Array.of(i), depth: Uint16Array.of(0), single: true };
@@ -180,7 +180,7 @@ export class Game {
     return { src: 'board', color: c, cells, depth, single: false };
   }
 
-  selectTray(c: number, single: boolean): Selection | null {
+  selectTray(c: number, single: boolean): TraySel | null {
     if (!this.tray[c]) return null;
     return { src: 'tray', color: c, count: single ? 1 : this.tray[c], single };
   }
@@ -204,7 +204,7 @@ export class Game {
     return this.commit(rec);
   }
 
-  moveToTray(sel: Selection | null, single: boolean): MoveResult | { full: true } | null {
+  moveToTray(sel: Selection | null, single: boolean): (MoveResult & { full?: never }) | { full: true } | null {
     if (!sel || sel.src !== 'board') return null;
     const free = this.trayFree();
     if (free <= 0) return { full: true };
