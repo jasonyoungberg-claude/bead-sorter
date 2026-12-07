@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.js';
-import { sampleGrid } from '../../src/core/grid-fit.js';
+import { sampleGrid } from '../../src/core/grid-fit.ts';
 import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.js';
 
 const PAL = { w: [250, 250, 250], r: [220, 40, 40], k: [10, 10, 10], y: [240, 220, 40], b: [40, 60, 220] };

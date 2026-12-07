@@ -1,5 +1,5 @@
 // Starting layout: every bead begins in a hole of a different color.
-import { groupFill } from './placement.js';
+import { groupFill } from './placement.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
 export const LAYOUTS = ['groups', 'patches', 'swap', 'clumpy', 'scattered'];

@@ -1,7 +1,7 @@
 // Import pipeline: picture pixels → level, in three adjustable steps (grid, background, colors).
 // autoSettings() picks the defaults that batch imports use as-is and the import editor starts from.
-import { detectScale, buildLevel } from './pixel-art.js';
-import { fitGrid, sampleGrid } from './grid-fit.js';
+import { detectScale, buildLevel } from './pixel-art.ts';
+import { fitGrid, sampleGrid } from './grid-fit.ts';
 import { guessBackground, backgroundMask, backgroundCells, areaAt, isBackgroundColor, CUT } from './background.js';
 import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.js';
 

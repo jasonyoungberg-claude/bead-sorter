@@ -8,7 +8,7 @@ import { openLevel } from '../play/session.js';
 import { renderSortButton, closeSortMenu } from './board-sort.js';
 import {
   folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG, hasProgress,
-} from '../core/folders.js';
+} from '../core/folders.ts';
 
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1' +
   '-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';

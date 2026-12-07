@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectScale, buildLevel } from '../../src/core/pixel-art.js';
+import { detectScale, buildLevel } from '../../src/core/pixel-art.ts';
 import { imageToLevel } from '../../src/core/import-pipeline.js';
 import { px, pixelsFromAscii, upscale, rgba } from './helpers.js';
 

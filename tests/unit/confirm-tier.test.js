@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { confirmTier } from '../../src/core/confirm-tier.js';
+import { confirmTier } from '../../src/core/confirm-tier.ts';
 
 describe('confirmation tiers', () => {
   it('asks inline for PR saves and Debug boards, a popover for one save, a popup for several', () => {

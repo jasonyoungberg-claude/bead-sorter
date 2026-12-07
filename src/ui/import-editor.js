@@ -4,12 +4,12 @@
 import { $, toast, showScreen } from './dom.js';
 import { addLevel } from './library.js';
 import { showFolder, pickFolder, bulkFolderName } from './folders.js';
-import { UPLOADS } from '../core/folders.js';
+import { UPLOADS } from '../core/folders.ts';
 import { settings, saveSettings } from './settings.js';
 import { decodePicture } from '../platform/image-files.js';
 import { autoSettings, applyBackground, applyColors, tapBackground, sameBgCache, PIXELS } from '../core/import-pipeline.js';
-import { sampleGrid } from '../core/grid-fit.js';
-import { buildLevel } from '../core/pixel-art.js';
+import { sampleGrid } from '../core/grid-fit.ts';
+import { buildLevel } from '../core/pixel-art.ts';
 import { ENCLOSED } from '../core/background.js';
 import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll, setItemFrame } from './import-bulk.js';
 

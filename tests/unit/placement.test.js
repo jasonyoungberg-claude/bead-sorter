@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { holeUnits, groupFill } from '../../src/core/placement.js';
+import { holeUnits, groupFill } from '../../src/core/placement.ts';
 import { rng } from '../../src/core/level.js';
 import { sampleLevels } from '../../src/core/samples.js';
 import { makeLevel } from './helpers.js';

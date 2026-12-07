@@ -3,7 +3,7 @@ import {
   UPLOADS, STARTERS, folderOf, boardGroup, compareBoards, boardsIn, folderList, nextBoard, randomBoard,
   uniqueFolderName, cleanFolderName, isProtectedFolder, isProtectedBoard, starterId, debugId, splitBuiltins, DEBUG, hasProgress,
   BOARD_SORTS, isBoardSort, boardComparer, completion,
-} from '../../src/core/folders.js';
+} from '../../src/core/folders.ts';
 
 let n = 0;
 const board = (name, o = {}) => ({ id: 'b' + n++, name, folder: 'F', progress: 0, done: false, started: false, created: n, ...o });

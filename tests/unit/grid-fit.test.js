@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitGrid, gridSpans, sampleGrid } from '../../src/core/grid-fit.js';
+import { fitGrid, gridSpans, sampleGrid } from '../../src/core/grid-fit.ts';
 import { px, upscale, randomArt, addNoise, resizeSmooth } from './helpers.js';
 
 const PAL = [[230, 40, 50], [40, 190, 70], [40, 70, 220], [245, 215, 40], [20, 20, 25], [240, 240, 240]];

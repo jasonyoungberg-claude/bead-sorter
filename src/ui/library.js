@@ -3,13 +3,13 @@
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast, longPressMenu } from './dom.js';
 import { store } from '../platform/storage.js';
-import { pack, unpack } from '../core/pack.js';
+import { pack, unpack } from '../core/pack.ts';
 import { sampleLevels } from '../core/samples.js';
 import { openLevel } from '../play/session.js';
 import {
   UPLOADS, STARTERS, DEBUG, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, debugId, splitBuiltins,
   hasProgress,
-} from '../core/folders.js';
+} from '../core/folders.ts';
 import { TEST_BOARDS } from '../core/test-boards.js';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 import { showTestBoards } from './dev.js';

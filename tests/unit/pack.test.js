@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pack, unpack } from '../../src/core/pack.js';
+import { pack, unpack } from '../../src/core/pack.ts';
 
 describe('pack / unpack', () => {
   it('round-trips JSON and every typed-array kind, including odd lengths', () => {

@@ -1,6 +1,6 @@
 // Animated GIF / APNG decoding: frame counts, compositing (disposal, transparency, blending) and PNG unfiltering.
 import { describe, it, expect } from 'vitest';
-import { openAnimation, decodePngPixels, lzwDecode } from '../../src/core/animation.js';
+import { openAnimation, decodePngPixels, lzwDecode } from '../../src/core/animation.ts';
 import { px } from './helpers.js';
 import { gif, apng, lzwEncode, subBlocks } from './anim-encode.js';
 

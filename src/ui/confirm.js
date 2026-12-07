@@ -5,7 +5,7 @@
 // In a PR build everything is tier 1 (tierFor). Each returns a promise of true (confirmed) or false. Undo afterwards is
 // ui/undo.js.
 import { $ } from './dom.js';
-import { confirmTier as tierOf } from '../core/confirm-tier.js';
+import { confirmTier as tierOf } from '../core/confirm-tier.ts';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" data-lucide="check"><path d="M20 6 9 17l-5-5"/></svg>';

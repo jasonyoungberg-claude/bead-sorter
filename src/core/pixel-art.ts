@@ -2,12 +2,17 @@
 // The full import pipeline (grid fitting, background, colors) is core/import-pipeline.js.
 // No DOM access, so everything here runs (and is tested) in Node.
 // Pixels are Uint32 values in ABGR order (little-endian view of canvas RGBA bytes).
+import type { Level } from './types.ts';
 
+type Same = (a: number, b: number) => boolean;
+interface AxisScale { s: number; o: number; strong: boolean; pos: number[] }
+/** An exact upscale: scale and offset per axis. */
+export interface Scale { sx: number; ox: number; sy: number; oy: number }
 export const MAX_COLORS = 65535;
 
-const gcd = (a, b) => { while (b) { const t = a % b; a = b; b = t; } return a; };
+const gcd = (a: number, b: number) => { while (b) { const t = a % b; a = b; b = t; } return a; };
 
-function makeSame(tol) {
+function makeSame(tol: number): Same {
   if (tol === 0) {
     return (a, b) => a === b || ((a >>> 24) < 128 && (b >>> 24) < 128);
   }
@@ -21,7 +26,7 @@ function makeSame(tol) {
 }
 
 /** Find every position along one axis where some row/column changes color. */
-function axisBoundaries(w, h, px, same, horizontal) {
+function axisBoundaries(w: number, h: number, px: ArrayLike<number>, same: Same, horizontal: boolean) {
   const len = horizontal ? w : h;
   const mark = new Uint8Array(len);
   if (horizontal) {
@@ -35,13 +40,13 @@ function axisBoundaries(w, h, px, same, horizontal) {
       for (let x = 0; x < w; x++) if (!same(px[a + x], px[b + x])) { mark[y] = 1; break; }
     }
   }
-  const pos = [];
+  const pos: number[] = [];
   for (let i = 1; i < len; i++) if (mark[i]) pos.push(i);
   return pos;
 }
 
 /** Best scale for one axis. strong=true only with real evidence (2+ distinct boundaries). */
-function axisScale(pos, len) {
+function axisScale(pos: number[], len: number): AxisScale {
   if (pos.length === 0) return { s: 0, o: 0, strong: false, pos };
   let gEdge = len;
   for (const p of pos) gEdge = gcd(gEdge, p);
@@ -52,7 +57,7 @@ function axisScale(pos, len) {
   return { s: 1, o: 0, strong: pos.length >= 2, pos };
 }
 
-function fits(axis, s) {
+function fits(axis: AxisScale, s: number): { ok: true; o: number } | { ok: false; o?: undefined } {
   // Does this axis's evidence agree with scale s (some offset)?
   if (axis.pos.length === 0) return { ok: true, o: 0 };
   const o = axis.pos[0] % s;
@@ -64,7 +69,7 @@ function fits(axis, s) {
  * Detect integer upscaling. Returns {sx, ox, sy, oy}. Returns scale 1 unless every
  * color edge in the image lands on a block grid — real pixel art is never downscaled.
  */
-export function detectScale(w, h, px, tol = 0) {
+export function detectScale(w: number, h: number, px: ArrayLike<number>, tol = 0): Scale {
   const same = makeSame(tol);
   const ax = axisScale(axisBoundaries(w, h, px, same, true), w);
   const ay = axisScale(axisBoundaries(w, h, px, same, false), h);
@@ -85,7 +90,7 @@ export function detectScale(w, h, px, tol = 0) {
   return { sx, ox, sy, oy };
 }
 
-function hueKey(rgb) {
+function hueKey(rgb: number) {
   const r = (rgb & 255) / 255, g = ((rgb >>> 8) & 255) / 255, b = ((rgb >>> 16) & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
   const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
@@ -96,9 +101,9 @@ function hueKey(rgb) {
 }
 
 /** Build level data from a 2D grid of ABGR pixels. */
-export function buildLevel(W, H, cells, mergeTol = 0) {
-  const map = new Map();
-  let colors = [];
+export function buildLevel(W: number, H: number, cells: ArrayLike<number>, mergeTol = 0): Level {
+  const map = new Map<number, number>();
+  let colors: number[] = [];
   let target = new Uint16Array(W * H);
   for (let i = 0; i < cells.length; i++) {
     const p = cells[i];
@@ -112,13 +117,13 @@ export function buildLevel(W, H, cells, mergeTol = 0) {
     target[i] = idx + 1;
   }
   if (!colors.length) throw new Error('The image is fully transparent');
-  let remap = null;
+  let remap: Int32Array | null = null;
   if (mergeTol > 0) {
     // Greedy cluster of near-identical colors (only for noisy upscaled images)
     const counts = new Uint32Array(colors.length);
     for (let i = 0; i < target.length; i++) if (target[i]) counts[target[i] - 1]++;
     const order = colors.map((_, i) => i).sort((a, b) => counts[b] - counts[a]);
-    const reps = []; remap = new Int32Array(colors.length);
+    const reps: number[] = []; remap = new Int32Array(colors.length);
     const same = makeSame(mergeTol);
     for (const ci of order) {
       const c = colors[ci] | 0xff000000;
@@ -127,7 +132,8 @@ export function buildLevel(W, H, cells, mergeTol = 0) {
       if (found < 0) { found = reps.length; reps.push(colors[ci]); }
       remap[ci] = found;
     }
-    for (let i = 0; i < target.length; i++) if (target[i]) target[i] = remap[target[i] - 1] + 1;
+    for (let i = 0; i < target.length; i++) if (target[i]) target[i] = remap![target[i] - 1] + 1;
+
     colors = reps;
   }
   // Order the palette by hue so the tray reads like a rainbow

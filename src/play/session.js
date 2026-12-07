@@ -2,15 +2,15 @@
 import { $, toast, showScreen } from '../ui/dom.js';
 import { metas, saveMetas, renderLibrary, loadLevel } from '../ui/library.js';
 import { showFolder } from '../ui/folders.js';
-import { folderOf, nextBoard, DEBUG } from '../core/folders.js';
+import { folderOf, nextBoard, DEBUG } from '../core/folders.ts';
 import { boardSort, boardSortReverse } from '../ui/board-sort.js';
 import { confirmTier as ask, tierFor } from '../ui/confirm.js';
 import { offerUndo, placeUndo } from '../ui/undo.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
-import { pack, unpack } from '../core/pack.js';
+import { pack, unpack } from '../core/pack.ts';
 import { scramble, LAYOUTS } from '../core/level.js';
-import { Game, decodeHistory, stateFitsLevel } from '../core/game.js';
+import { Game, decodeHistory, stateFitsLevel } from '../core/game.ts';
 import { P, ensureRenderer } from './state.js';
 import { layout, fitView } from './view.js';
 import { refreshTray } from './tray.js';

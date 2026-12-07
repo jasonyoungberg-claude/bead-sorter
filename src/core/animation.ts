@@ -2,8 +2,27 @@
 // the import editor can let the player pick which frame becomes the board. Pure: bytes in, ABGR pixels out.
 import { unzlibSync } from 'fflate';
 
-const u16 = (b, o) => b[o] | (b[o + 1] << 8);
-const u32be = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+type Dispose = 'none' | 'bg' | 'prev';
+interface Frame { x: number; y: number; w: number; h: number; dispose: Dispose }
+interface GifFrame extends Frame {
+  interlace: boolean; pal: Uint8Array | null; minCode: number; start: number; end: number; trans: number;
+}
+interface ApngFrame extends Frame { blend: 'over' | 'source'; parts: Uint8Array[] }
+interface Parsed<F extends Frame> {
+  type: 'gif' | 'apng'; w: number; h: number; frames: F[];
+  draw(f: F, canvas: Uint32Array): void; // a method, so a parser of one frame type passes as a Parsed<Frame>
+}
+/** PNG header fields the decoder needs. */
+export interface PngHeader { w: number; h: number; depth: number; color: number; interlace: number }
+/** An open animation: frame(i) returns frame i composited, as w×h ABGR pixels. */
+export interface Animation {
+  type: 'gif' | 'apng'; w: number; h: number; count: number;
+  copy(): Animation;
+  frame(i: number): Uint32Array;
+}
+
+const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
+const u32be = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 
 /**
@@ -12,21 +31,22 @@ const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
  * the way browsers play them and returns a new Uint32Array of w×h ABGR pixels. Stepping forward is incremental; stepping
  * back replays from the first frame. frame() throws if that frame's data is damaged.
  */
-export function openAnimation(bytes) {
+export function openAnimation(bytes: Uint8Array | ArrayBuffer): Animation | null {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const p = b.length >= 6 && b[0] === 71 && b[1] === 73 && b[2] === 70 ? parseGif(b)
     : b.length >= 8 && PNG_SIG.every((v, i) => b[i] === v) ? parseApng(b) : null;
   if (!p || p.frames.length < 2) return null;
-  return player(p);
+  return player<Frame>(p);
+
 }
 
 /** Wraps parsed frames with an incremental compositor. */
-function player(parsed) {
+function player<F extends Frame>(parsed: Parsed<F>): Animation {
   const { type, w, h, frames, draw } = parsed;
-  let canvas, saved, pending, next;
+  let canvas: Uint32Array, saved: Uint32Array | null, pending: { f: F; dispose: Dispose } | null, next: number;
   const reset = () => { canvas = new Uint32Array(w * h); saved = null; pending = null; next = 0; };
   reset();
-  const clearRect = (f) => {
+  const clearRect = (f: Frame) => {
     const x1 = Math.min(w, f.x + f.w), y1 = Math.min(h, f.y + f.h);
     for (let y = f.y; y < y1; y++) canvas.fill(0, y * w + f.x, y * w + Math.max(f.x, x1));
   };
@@ -56,16 +76,16 @@ function player(parsed) {
 
 // ---- GIF ----
 
-const GIF_DISPOSE = ['none', 'none', 'bg', 'prev'];
+const GIF_DISPOSE: Dispose[] = ['none', 'none', 'bg', 'prev'];
 
-function parseGif(b) {
+function parseGif(b: Uint8Array): Parsed<GifFrame> | null {
   if (b[3] !== 56 || (b[4] !== 55 && b[4] !== 57) || b[5] !== 97) return null; // "89a" / "87a"
   const w = u16(b, 6), h = u16(b, 8), flags = b[10];
   if (!w || !h) return null;
   let o = 13, gct = null;
   if (flags & 0x80) { const n = 3 << ((flags & 7) + 1); gct = b.subarray(o, o + n); o += n; }
-  const frames = [];
-  let gce = null;
+  const frames: GifFrame[] = [];
+  let gce: { dispose: Dispose; trans: number } | null = null;
   const skipBlocks = () => { while (o < b.length && b[o]) o += b[o] + 1; o++; };
   while (o < b.length) {
     const t = b[o++];
@@ -95,8 +115,8 @@ function parseGif(b) {
 }
 
 /** LZW-decode a frame's sub-blocks (b[start…end)) into n palette indices. */
-export function lzwDecode(b, start, end, minCode, n) {
-  const data = [];
+export function lzwDecode(b: Uint8Array, start: number, end: number, minCode: number, n: number) {
+  const data: Uint8Array[] = [];
   for (let o = start; o < end && b[o]; o += b[o] + 1) data.push(b.subarray(o + 1, o + 1 + b[o]));
   let len = 0;
   for (const d of data) len += d.length;
@@ -136,7 +156,7 @@ export function lzwDecode(b, start, end, minCode, n) {
   return out;
 }
 
-function drawGif(b, f, canvas, w, h) {
+function drawGif(b: Uint8Array, f: GifFrame, canvas: Uint32Array, w: number, h: number) {
   const idx = lzwDecode(b, f.start, f.end, f.minCode, f.w * f.h), pal = f.pal;
   if (!pal) return;
   const ncol = pal.length / 3;
@@ -159,11 +179,12 @@ function drawGif(b, f, canvas, w, h) {
 
 // ---- APNG ----
 
-const APNG_DISPOSE = ['none', 'bg', 'prev'];
+const APNG_DISPOSE: Dispose[] = ['none', 'bg', 'prev'];
 
-function parseApng(b) {
-  let o = 8, hdr = null, plte = null, trns = null, actl = false, cur = null, sawIdat = false, idatFrame = null;
-  const frames = [];
+function parseApng(b: Uint8Array): Parsed<ApngFrame> | null {
+  let o = 8, hdr: PngHeader | null = null, plte: Uint8Array | null = null, trns: Uint8Array | null = null, actl = false;
+  let cur: ApngFrame | null = null, sawIdat = false, idatFrame: ApngFrame | null = null;
+  const frames: ApngFrame[] = [];
   while (o + 8 <= b.length) {
     const len = u32be(b, o), type = String.fromCharCode(b[o + 4], b[o + 5], b[o + 6], b[o + 7]), d = o + 8;
     if (d + len > b.length) break;
@@ -186,10 +207,11 @@ function parseApng(b) {
   // The first frame can't restore a previous one; it clears instead (APNG spec)
   if (list.length && list[0].dispose === 'prev') list[0].dispose = 'bg';
   const { w, h } = hdr;
-  return { type: 'apng', w, h, frames: list, draw: (f, canvas) => drawApng(f, canvas, w, h, hdr, plte, trns) };
+  return { type: 'apng', w, h, frames: list, draw: (f, canvas) => drawApng(f, canvas, w, h, hdr!, plte, trns) };
 }
 
-function drawApng(f, canvas, w, h, hdr, plte, trns) {
+function drawApng(f: ApngFrame, canvas: Uint32Array, w: number, h: number, hdr: PngHeader, plte: Uint8Array | null,
+  trns: Uint8Array | null) {
   let len = 0;
   for (const p of f.parts) len += p.length;
   const z = new Uint8Array(len);
@@ -207,7 +229,7 @@ function drawApng(f, canvas, w, h, hdr, plte, trns) {
 }
 
 /** Source-over of two ABGR pixels (straight alpha), rounded to 8 bits. */
-function over(s, d) {
+function over(s: number, d: number) {
   const sa = (s >>> 24) / 255, da = (d >>> 24) / 255, a = sa + da * (1 - sa);
   if (a <= 0) return 0;
   let out = Math.round(a * 255) << 24;
@@ -218,11 +240,13 @@ function over(s, d) {
   return out >>> 0;
 }
 
-const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
 
 /** Unfilter inflated PNG image data (any color type and bit depth, Adam7 too) into w×h ABGR pixels. */
-export function decodePngPixels(raw, w, h, { depth, color, interlace }, plte = null, trns = null) {
+export function decodePngPixels(raw: Uint8Array, w: number, h: number,
+  { depth, color, interlace }: Pick<PngHeader, 'depth' | 'color' | 'interlace'>,
+  plte: Uint8Array | null = null, trns: Uint8Array | null = null) {
   const ch = CHANNELS[color];
   if (!ch || ![1, 2, 4, 8, 16].includes(depth)) throw new Error('Unsupported PNG format');
   const out = new Uint32Array(w * h), bpp = Math.max(1, (ch * depth) >> 3), max = (1 << depth) - 1;
@@ -253,13 +277,14 @@ export function decodePngPixels(raw, w, h, { depth, color, interlace }, plte = n
         row[i] = v & 255;
       }
       pos += stride;
-      const sample = (x, k) => {
+      const sample = (x: number, k: number) => {
         if (depth === 8) return row[x * ch + k];
         if (depth === 16) return (row[(x * ch + k) * 2] << 8) | row[(x * ch + k) * 2 + 1];
         const bit = (x * ch + k) * depth;
         return (row[bit >> 3] >> (8 - depth - (bit & 7))) & max;
       };
-      const to8 = (v) => (depth === 16 ? v >> 8 : depth === 8 ? v : Math.round((v * 255) / max));
+      const to8 = (v: number) =>
+ (depth === 16 ? v >> 8 : depth === 8 ? v : Math.round((v * 255) / max));
       const oy = y0 + y * dy;
       for (let x = 0; x < pw; x++) {
         let r, g, bl, al = 255;

@@ -2,9 +2,17 @@
 // included) and sample one color per cell. A grid is {px, ox, py, oy}: cell size and line offset per axis, in pixels.
 // Pixels are Uint32 ABGR, as everywhere in core/.
 
+/** Cell size and line offset per axis, in pixels. */
+export interface Grid { px: number; ox: number; py: number; oy: number }
+/** A pitch tried along one axis: size p, offset o, coherence c and its score. */
+interface Pitch { p: number; o: number; c: number; score: number }
+/** A fitted axis, with the number of distinct grid lines that carry a real edge. */
+export interface AxisFit extends Pitch { lines: number }
+/** Sampled cells: W × H colors and each cell's span [start, end) per axis (pairs in xs and ys). */
+export interface Sampled { W: number; H: number; cells: Uint32Array; xs: Float64Array; ys: Float64Array }
 const NOISE = 24; // per-pixel color change (|dr|+|dg|+|db|+|da|) at or below this is never an edge
 
-function diff(a, b) {
+function diff(a: number, b: number) {
   if (a === b) return 0;
   const aa = a >>> 24, ab = b >>> 24;
   if (aa < 128 && ab < 128) return 0;
@@ -17,10 +25,10 @@ function diff(a, b) {
  * Changes up to the noise level are ignored: 3× the median change (most neighbours sit inside the same cell, so the
  * median measures compression noise), and at least NOISE.
  */
-export function edgeProfile(w, h, px, horizontal) {
+export function edgeProfile(w: number, h: number, px: Uint32Array, horizontal: boolean) {
   const len = horizontal ? w : h, E = new Float64Array(len);
   const other = horizontal ? h : w, step = Math.max(1, Math.floor(other / 1024)); // sample at most ~1024 lines
-  const d = (t, x) => horizontal ? diff(px[t * w + x - 1], px[t * w + x]) : diff(px[(x - 1) * w + t], px[x * w + t]);
+  const d = (t: number, x: number) => horizontal ? diff(px[t * w + x - 1], px[t * w + x]) : diff(px[(x - 1) * w + t], px[x * w + t]);
   const hist = new Uint32Array(1021);
   let n = 0;
   for (let t = 0; t < other; t += step) for (let x = 1; x < len; x++) { hist[d(t, x)]++; n++; }
@@ -41,9 +49,9 @@ export function edgeProfile(w, h, px, horizontal) {
  * slightly wrong size, lose weight. Score c²·p peaks at the true size: half the size catches the same edges but has
  * twice the lines (score p/2), double the size misses half the edges (score ≤ p/2).
  */
-function evalPitch(xs, vs, T, p, fold) {
+function evalPitch(xs: number[], vs: number[], T: number, p: number, fold: Float64Array): Pitch {
   const B = Math.max(8, Math.ceil(p * 4)), bin = p / B, k = Math.min(Math.floor(B / 2), Math.floor(1 / bin));
-  const wt = [];
+  const wt: number[] = [];
   let wsum = 0;
   for (let j = -k; j <= k; j++) { const v = Math.max(0, Math.min(1, (1 - Math.abs(j) * bin) / 0.5)); wt.push(v); wsum += v; }
   fold.fill(0, 0, B);
@@ -70,11 +78,11 @@ function evalPitch(xs, vs, T, p, fold) {
  * three columns, so each peak takes in its direct neighbours and sits at their weighted center (sub-pixel).
  * Columns under 10% of a typical strong edge are noise (summed over many rows, noise never quite vanishes).
  */
-function sparse(E) {
-  const xs = [], vs = [], len = E.length;
+function sparse(E: Float64Array) {
+  const xs: number[] = [], vs: number[] = [], len = E.length;
   let T = 0;
   const sorted = Float64Array.from(E).sort(), thr = 0.1 * sorted[Math.floor(len * 0.95)];
-  const at = (x) => (x > 0 && x < len && E[x] > thr ? E[x] : 0);
+  const at = (x: number) => (x > 0 && x < len && E[x] > thr ? E[x] : 0);
   for (let x = 1; x < len; x++) {
     const e = at(x);
     if (!e || e < at(x - 1) || e <= at(x + 1)) continue;
@@ -85,7 +93,7 @@ function sparse(E) {
 }
 
 /** Count distinct grid lines that carry a real edge, so a couple of stray edges can't make a grid. */
-function linesHit(xs, vs, fit) {
+function linesHit(xs: number[], vs: number[], fit: Pitch) {
   let vmax = 0;
   for (const v of vs) vmax = Math.max(vmax, v);
   const hit = new Set();
@@ -98,14 +106,14 @@ function linesHit(xs, vs, fit) {
 }
 
 /** Best cell size and offset along one axis, or null. With `fixedP`, only the offset is fitted. */
-export function fitAxis(E, fixedP = 0) {
+export function fitAxis(E: Float64Array, fixedP = 0): AxisFit | null {
   const len = E.length, { xs, vs, T } = sparse(E);
   if (T === 0 || xs.length < 2) return null;
   const fold = new Float64Array(Math.ceil(Math.max(fixedP, len) * 4) + 16);
-  const done = (f) => ({ ...f, lines: linesHit(xs, vs, f) });
+  const done = (f: Pitch) => ({ ...f, lines: linesHit(xs, vs, f) });
   if (fixedP) return done(refine(xs, vs, evalPitch(xs, vs, T, fixedP, fold), true));
   const maxP = Math.min(len / 3, 160);
-  let best = null;
+  let best: Pitch | null = null;
   // Coarse scan: steps small enough that the grid drifts under 1/4 px across the image
   for (let p = 2; p <= maxP; p += Math.max(0.002, 0.25 * p / len)) {
     const f = evalPitch(xs, vs, T, p, fold);
@@ -123,7 +131,7 @@ export function fitAxis(E, fixedP = 0) {
  * Least-squares fit of the lines to the edges near them: x ≈ o + k·p, weighted by edge strength. The scan only
  * finds p to within the drift its window tolerates; this pins it down (and the offset) to a fraction of a pixel.
  */
-function refine(xs, vs, f, fixed) {
+function refine(xs: number[], vs: number[], f: Pitch, fixed: boolean): Pitch {
   let { p, o } = f;
   for (let it = 0; it < 3; it++) {
     let sw = 0, sk = 0, skk = 0, sx = 0, skx = 0, kmin = Infinity, kmax = -Infinity;
@@ -142,26 +150,29 @@ function refine(xs, vs, f, fixed) {
   return { ...f, p, o: ((o % p) + p) % p };
 }
 
-const round2 = (v) => Math.round(v * 100) / 100;
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Fit a grid to a noisy or smoothly resized upscale. Returns {px, ox, py, oy, confidence} or null when the edges
  * don't line up on a grid (then every pixel is its own cell).
  */
-export function fitGrid(w, h, px) {
+export function fitGrid(w: number, h: number, px: Uint32Array): (Grid & { confidence: number }) | null {
   const Ex = edgeProfile(w, h, px, true), Ey = edgeProfile(w, h, px, false);
-  const ok = (f) => f && f.c >= 0.5 && f.lines >= 3;
-  let fx = fitAxis(Ex), fy = fitAxis(Ey);
+  // fitAxis may return null; ok() rules that out before any field is read.
+  type Fit = Pick<Pitch, 'p' | 'o' | 'c'> & { lines?: number };
+  const ok = (f: Fit) => f && f.c >= 0.5 && f.lines! >= 3;
+  let fx = fitAxis(Ex) as Fit, fy = fitAxis(Ey) as Fit;
   if (!ok(fx) && !ok(fy)) return null;
   if (!ok(fx)) fx = fitAxis(Ex, fy.p) || { p: fy.p, o: 0, c: 0 };
   else if (!ok(fy)) fy = fitAxis(Ey, fx.p) || { p: fx.p, o: 0, c: 0 };
+
   if (Math.max(fx.p, fy.p) / Math.min(fx.p, fy.p) > 4) return null;
   // Nearly square cells are square: one axis with few edges shouldn't skew the other.
   if (Math.abs(fx.p - fy.p) / Math.min(fx.p, fy.p) < 0.02 && Number.isInteger(fx.p) !== Number.isInteger(fy.p)) {
     const p = Number.isInteger(fx.p) ? fx.p : fy.p;
     fx = fitAxis(Ex, p) || fx; fy = fitAxis(Ey, p) || fy;
   }
-  const phase = (o, p) => { const r = round2(((o % p) + p) % p); return r >= round2(p) ? 0 : r; };
+  const phase = (o: number, p: number) => { const r = round2(((o % p) + p) % p); return r >= round2(p) ? 0 : r; };
   return { px: round2(fx.p), ox: phase(fx.o, fx.p), py: round2(fy.p), oy: phase(fy.o, fy.p),
     confidence: Math.max(0, Math.min(1, Math.min(fx.c, fy.c))) };
 }
@@ -170,8 +181,8 @@ export function fitGrid(w, h, px) {
  * Cell spans [start, end) along one axis for size p and line offset o. Edge cells cut off by the image border are
  * kept when at least a quarter of the cell (and at least one pixel) is visible.
  */
-export function gridSpans(len, p, o) {
-  const out = [];
+export function gridSpans(len: number, p: number, o: number) {
+  const out: number[] = [];
   o = ((o % p) + p) % p;
   for (let s = o > 0 ? o - p : 0; s < len - 1e-9; s += p) {
     const a = Math.max(0, s), b = Math.min(len, s + p);
@@ -185,12 +196,12 @@ export function gridSpans(len, p, o) {
  * that covers half the samples wins, otherwise the per-channel median (robust to JPEG ringing).
  * Returns {W, H, cells, xs, ys} where xs/ys are the cell spans.
  */
-export function sampleGrid(w, h, px, g) {
+export function sampleGrid(w: number, h: number, px: Uint32Array, g: Grid): Sampled {
   const xs = gridSpans(w, g.px, g.ox), ys = gridSpans(h, g.py, g.oy);
   const W = xs.length / 2, H = ys.length / 2, cells = new Uint32Array(W * H);
   if (g.px === 1 && g.py === 1 && W === w && H === h) { cells.set(px); return { W, H, cells, xs, ys }; }
   const ix0 = new Int32Array(W), ix1 = new Int32Array(W), iy0 = new Int32Array(H), iy1 = new Int32Array(H);
-  const inner = (spans, i, lo, hi, len) => {
+  const inner = (spans: Float64Array, i: number, lo: Int32Array, hi: Int32Array, len: number) => {
     const a = spans[2 * i], b = spans[2 * i + 1], m = (b - a) * 0.2;
     let s = Math.ceil(a + m - 0.5), e = Math.floor(b - m - 0.5); // pixels whose centers are inside
     if (e < s) s = e = Math.min(len - 1, Math.max(0, Math.floor((a + b) / 2)));
@@ -211,7 +222,8 @@ export function sampleGrid(w, h, px, g) {
   return { W, H, cells, xs, ys };
 }
 
-function cellColor(buf, n, ch) {
+function cellColor(buf: Uint32Array, n: number, ch: Uint8Array) {
+
   // Majority: sort and find the longest run
   const s = buf.subarray(0, n).sort();
   let bestV = s[0], bestN = 1, run = 1;

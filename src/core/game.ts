@@ -1,9 +1,30 @@
 // Core rules. Board cells hold a bead color (0 = empty). Target colors come from the image.
 // A bead in a hole of its own color is locked. Beads only move into empty holes of their color, or into the tray.
 // Two developer rules (game.rules, set by ui/dev.js, never saved) relax that: an endless tray, and drops into any hole.
+import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection } from './types.ts';
+
+type Pred = (j: number) => boolean;
 
 export class Game {
-  constructor(level, st) {
+  declare w: number; declare h: number;
+  /** Colors in the palette. */
+  declare n: number;
+  declare target: Uint16Array;
+  declare beads: Uint16Array;
+  declare tray: Uint32Array;
+  declare capacity: number; declare step: number; declare maxCap: number;
+  declare undoStack: MoveRecord[]; declare redoStack: MoveRecord[];
+  declare moves: number;
+  declare rules: { infiniteTray: boolean; anyHole: boolean };
+  /** Holes and correctly placed beads per color, and their totals. */
+  declare total: Uint32Array; declare correct: Uint32Array;
+  declare N: number; declare correctTotal: number;
+  declare trayCount: number; declare doneColors: number; declare colorCount: number;
+  /** Scratch space for flood and costOrder. */
+  declare mark: Uint32Array; declare gen: number; declare queue: Int32Array;
+  declare depthAt?: Uint16Array; declare dist?: Float64Array;
+
+  constructor(level: Level, st: GameState) {
     this.w = level.w; this.h = level.h;
     this.n = level.palette.length / 3;
     this.target = level.target;
@@ -37,8 +58,8 @@ export class Game {
   }
 
   get won() { return this.correctTotal === this.N; }
-  isLocked(i) { const b = this.beads[i]; return b !== 0 && b === this.target[i]; }
-  isDone(c) { return this.correct[c] === this.total[c]; }
+  isLocked(i: number) { const b = this.beads[i]; return b !== 0 && b === this.target[i]; }
+  isDone(c: number) { return this.correct[c] === this.total[c]; }
   /** Beads the tray can hold now: the unlocked slots, or Infinity with the infinite-tray rule. */
   get trayCap() { return this.rules.infiniteTray ? Infinity : this.capacity; }
   trayFree() { return this.trayCap - this.trayCount; }
@@ -50,12 +71,12 @@ export class Game {
 
   // BFS over 8-neighbours (edges and corners) accepting cells where pred(j) is true. Returns cells in BFS order.
   // With withDepth, this.depthAt[cell] gets each reached cell's step count from start (capped at 65535).
-  flood(start, pred, limit = Infinity, withDepth = false) {
+  flood(start: number, pred: Pred, limit = Infinity, withDepth = false) {
     const { w, h, queue, mark } = this;
     const g = this.nextGen();
     let head = 0, tail = 0;
     if (withDepth && !this.depthAt) this.depthAt = new Uint16Array(w * h);
-    const depthAt = this.depthAt;
+    const depthAt = this.depthAt!;
     queue[tail++] = start; mark[start] = g;
     if (withDepth) depthAt[start] = 0;
     scan: while (head < tail && tail < limit) {
@@ -81,7 +102,7 @@ export class Game {
   // straight up from start, then by discovery order. Stops after `limit` cells.
   // Dijkstra with unit-wide buckets: every step costs at least 1, so once the search reaches bucket b (costs in
   // [b, b+1)) nothing can still lower a cost inside it. Each bucket is sorted once, so the work is about n log(ring).
-  costOrder(start, pred, limit = Infinity) {
+  costOrder(start: number, pred: Pred, limit = Infinity) {
     const { w, h, mark, queue: out } = this;
     const size = w * h;
     if (!this.dist) this.dist = new Float64Array(size);
@@ -146,32 +167,32 @@ export class Game {
 
   /** Board selection from cell i: cells in flight order (costOrder) and each one's chessboard step count from i
    * around obstacles (depth, for the rise animation). single picks just cell i. */
-  selectBoard(i, single) {
+  selectBoard(i: number, single: boolean): Selection | null {
     const c = this.beads[i];
     if (!c || this.isLocked(i)) return null;
     if (single) return { src: 'board', color: c, cells: Int32Array.of(i), depth: Uint16Array.of(0), single: true };
     const { beads, target } = this;
-    const pred = (j) => beads[j] === c && target[j] !== c;
+    const pred = (j: number) => beads[j] === c && target[j] !== c;
     this.flood(i, pred, Infinity, true);
     const cells = this.costOrder(i, pred);
     const depth = new Uint16Array(cells.length);
-    for (let k = 0; k < cells.length; k++) depth[k] = this.depthAt[cells[k]];
+    for (let k = 0; k < cells.length; k++) depth[k] = this.depthAt![cells[k]];
     return { src: 'board', color: c, cells, depth, single: false };
   }
 
-  selectTray(c, single) {
+  selectTray(c: number, single: boolean): Selection | null {
     if (!this.tray[c]) return null;
     return { src: 'tray', color: c, count: single ? 1 : this.tray[c], single };
   }
 
-  selCount(sel) { return sel ? (sel.src === 'board' ? sel.cells.length : sel.count) : 0; }
+  selCount(sel: Selection | null) { return sel ? (sel.src === 'board' ? sel.cells.length : sel.count) : 0; }
 
   /** An empty hole of the selection's color, or with the any-hole rule any empty hole. */
-  canDrop(sel, t) {
+  canDrop(sel: Selection | null, t: number): sel is Selection {
     return !!sel && this.beads[t] === 0 && this.target[t] !== 0 && (this.rules.anyHole || this.target[t] === sel.color);
   }
 
-  moveToBoard(sel, t, single) {
+  moveToBoard(sel: Selection | null, t: number, single: boolean) {
     if (!this.canDrop(sel, t)) return null;
     const c = sel.color;
     const want = single ? 1 : this.selCount(sel);
@@ -179,20 +200,20 @@ export class Game {
     const tc = target[t]; // the tapped hole's color: the drop fills it and its empty neighbours of that color
     const to = this.costOrder(t, (j) => beads[j] === 0 && target[j] === tc, want);
     const k = to.length;
-    const rec = { c, k, from: sel.src === 'board' ? sel.cells.slice(0, k) : null, to, unlock: -1 };
+    const rec: MoveRecord = { c, k, from: sel.src === 'board' ? sel.cells.slice(0, k) : null, to, unlock: -1 };
     return this.commit(rec);
   }
 
-  moveToTray(sel, single) {
+  moveToTray(sel: Selection | null, single: boolean): MoveResult | { full: true } | null {
     if (!sel || sel.src !== 'board') return null;
     const free = this.trayFree();
     if (free <= 0) return { full: true };
     const k = Math.min(single ? 1 : sel.cells.length, free);
-    const rec = { c: sel.color, k, from: sel.cells.slice(0, k), to: null, unlock: -1 };
+    const rec: MoveRecord = { c: sel.color, k, from: sel.cells.slice(0, k), to: null, unlock: -1 };
     return this.commit(rec);
   }
 
-  commit(rec) {
+  commit(rec: MoveRecord): MoveResult {
     const res = this.apply(rec, false);
     this.undoStack.push(rec);
     if (this.undoStack.length > 2000) this.undoStack.splice(0, this.undoStack.length - 2000);
@@ -201,7 +222,7 @@ export class Game {
     return { rec, ...res };
   }
 
-  undo() {
+  undo(): MoveResult | null {
     const rec = this.undoStack.pop();
     if (!rec) return null;
     const res = this.apply(rec, true);
@@ -210,7 +231,7 @@ export class Game {
     return { rec, reverse: true, ...res };
   }
 
-  redo() {
+  redo(): MoveResult | null {
     const rec = this.redoStack.pop();
     if (!rec) return null;
     const res = this.apply(rec, false);
@@ -219,7 +240,7 @@ export class Game {
     return { rec, reverse: false, ...res };
   }
 
-  apply(rec, reverse) {
+  apply(rec: MoveRecord, reverse: boolean): MoveEffect {
     const { c, k } = rec;
     const from = reverse ? rec.to : rec.from;
     const to = reverse ? rec.from : rec.to;
@@ -255,7 +276,7 @@ export class Game {
   }
 
   /** Empty holes for color c, nearest to (x,y) first — for the "find" button. */
-  findEmpty(c, startIndex = 0) {
+  findEmpty(c: number, startIndex = 0) {
     const { beads, target } = this;
     const L = target.length;
     for (let s = 0; s < L; s++) {
@@ -266,8 +287,8 @@ export class Game {
   }
 
   serializeHistory() {
-    const enc = (stack) => {
-      const out = [];
+    const enc = (stack: MoveRecord[]) => {
+      const out: number[] = [];
       for (const r of stack) {
         out.push(r.c, r.k, r.unlock, r.from ? 1 : 0, r.to ? 1 : 0);
         if (r.from) for (let i = 0; i < r.k; i++) out.push(r.from[i]);
@@ -283,8 +304,8 @@ export class Game {
   }
 }
 
-export function decodeHistory(arr) {
-  const out = [];
+export function decodeHistory(arr: Int32Array | null | undefined): MoveRecord[] {
+  const out: MoveRecord[] = [];
   if (!arr) return out;
   let p = 0;
   while (p < arr.length) {
@@ -301,10 +322,11 @@ export function decodeHistory(arr) {
  * color's beads (board + tray) matching its hole count. A state that doesn't fit (a broken or mismatched save) is
  * replaced by a fresh shuffle instead of being played.
  */
-export function stateFitsLevel(level, st) {
-  const n = level.palette.length / 3, size = level.w * level.h, { beads, tray } = st || {};
+export function stateFitsLevel(level: Level, st: GameState | null | undefined) {
+  const n = level.palette.length / 3, size = level.w * level.h, { beads, tray } = st || ({} as Partial<GameState>);
   if (!beads || !tray || beads.length !== size || level.target.length !== size || tray.length !== n + 1) return false;
-  if (!(st.capacity > 0)) return false;
+  if (!(st!.capacity > 0)) return false;
+
   const left = new Int32Array(n + 1);
   for (let i = 0; i < size; i++) {
     const t = level.target[i], b = beads[i];

@@ -5,7 +5,9 @@
  * Debug boards, which never need more than the inline confirm. `pr`: running as a PR build, where every save is
  * throwaway test data and resets are frequent, so everything asks inline.
  */
-export function confirmTier({ count = 1, light = false, pr = false } = {}) {
+export function confirmTier({ count = 1, light = false, pr = false }: { count?: number; light?: boolean; pr?: boolean } = {}):
+  1 | 2 | 3 {
+
   if (light || pr) return 1;
   return count > 1 ? 3 : 2;
 }

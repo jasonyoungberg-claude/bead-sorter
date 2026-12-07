@@ -1,7 +1,7 @@
 // Browser side of importing: expand files and zips into image blobs, decode blobs to raw RGBA (and animated frames).
 // Turning those pixels into a level is core/import-pipeline.js.
 import { unzipSync } from 'fflate';
-import { openAnimation } from '../core/animation.js';
+import { openAnimation } from '../core/animation.ts';
 
 const IMG_EXT = /\.(png|gif|bmp|webp|jpe?g|avif|ico)$/i;
 const MIME = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', jpg: 'image/jpeg',

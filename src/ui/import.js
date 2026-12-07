@@ -6,7 +6,7 @@ import { expandFiles, decodeBlob } from '../platform/image-files.js';
 import { imageToLevel } from '../core/import-pipeline.js';
 import { addLevel, renderLibrary } from './library.js';
 import { showFolder, bulkFolderName } from './folders.js';
-import { UPLOADS } from '../core/folders.js';
+import { UPLOADS } from '../core/folders.ts';
 import { P } from '../play/state.js';
 import { goMenu } from '../play/session.js';
 import { openImporter } from './import-editor.js';

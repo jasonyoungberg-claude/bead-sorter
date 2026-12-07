@@ -3,7 +3,7 @@
 import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { renderLibrary } from './library.js';
-import { BOARD_SORTS, isBoardSort } from '../core/folders.js';
+import { BOARD_SORTS, isBoardSort } from '../core/folders.ts';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" data-lucide="check"><path d="M20 6 9 17l-5-5"/></svg>';
 

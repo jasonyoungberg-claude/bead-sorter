@@ -1,5 +1,10 @@
 // Group-based starting layouts: each group of same-color holes (or each patch of one) starts filled with one color.
+import type { Level } from './types.ts';
 
+/** Random numbers in [0, 1). */
+export type Rand = () => number;
+/** Hole units: unit u owns cells[start[u] .. start[u+1]) and wants color[u]. */
+export interface HoleUnits { count: number; start: Uint32Array; cells: Int32Array; color: Uint16Array }
 const DX = [-1, 0, 1, -1, 1, -1, 0, 1], DY = [-1, -1, -1, 0, 0, 1, 1, 1];
 
 /**
@@ -8,12 +13,12 @@ const DX = [-1, 0, 1, -1, 1, -1, 0, 1], DY = [-1, -1, -1, 0, 0, 1, 1, 1];
  * unit u owns cells[start[u] .. start[u+1]), listed in breadth-first order from its seed, and color[u] is its
  * target color.
  */
-export function holeUnits(level, rand, patch = Infinity) {
+export function holeUnits(level: Level, rand: Rand, patch = Infinity): HoleUnits {
   const { w, h, target } = level, WH = w * h;
   const comp = new Int32Array(WH).fill(-1);
   const queue = new Int32Array(WH);
   // 1) Connected groups, listed group by group in `queue` (gStart marks where each begins).
-  const gStart = [];
+  const gStart: number[] = [];
   let qn = 0;
   for (let s = 0; s < WH; s++) {
     if (!target[s] || comp[s] >= 0) continue;
@@ -71,7 +76,7 @@ export function holeUnits(level, rand, patch = Infinity) {
  * Units in a random order where bigger ones tend to come first (they need the most beads of one color, and
  * filling the biggest group early keeps a dominant color from being left with nowhere to go).
  */
-function unitOrder(units, rand) {
+function unitOrder(units: HoleUnits, rand: Rand) {
   const { count, start } = units;
   const keys = new Float64Array(count);
   for (let u = 0; u < count; u++) {
@@ -89,11 +94,11 @@ function unitOrder(units, rand) {
  * A derangement of the colors that pairs colors of similar counts, so one color's holes can mostly be filled
  * by the other's beads: map[c] is the bead color for holes of color c.
  */
-function colorSwap(counts, rand) {
-  const used = [];
+function colorSwap(counts: Float64Array, rand: Rand) {
+  const used: number[] = [];
   for (let c = 1; c < counts.length; c++) if (counts[c]) used.push(c);
   const key = new Map(used.map((c) => [c, -counts[c] * (0.8 + 0.4 * rand())]));
-  used.sort((a, b) => key.get(a) - key.get(b));
+  used.sort((a, b) => key.get(a)! - key.get(b)!);
   const map = new Uint16Array(counts.length);
   // Neighbours in count order, cycled in short runs so it doesn't become one long chain.
   for (let a = 0; a < used.length;) {
@@ -111,7 +116,7 @@ function colorSwap(counts, rand) {
  * mode: 'groups' (whole groups), 'patches' (groups cut into patches) or 'swap' (every group of a color prefers
  * the same other color, so the picture shows up with its colors swapped).
  */
-export function groupFill(level, rand, mode = 'groups') {
+export function groupFill(level: Level, rand: Rand, mode = 'groups') {
   const { w, h, target } = level;
   const n = level.palette.length / 3;
   const supply = new Float64Array(n + 1), holes = new Float64Array(n + 1);
@@ -125,11 +130,11 @@ export function groupFill(level, rand, mode = 'groups') {
 
   // Remaining beads per color in a Fenwick tree, so a weighted pick costs O(log n) even with many colors.
   const tree = new Float64Array(n + 1);
-  const add = (c, d) => { for (; c <= n; c += c & -c) tree[c] += d; };
-  const below = (c) => { let s = 0; for (; c > 0; c -= c & -c) s += tree[c]; return s; }; // supply of colors 1..c
+  const add = (c: number, d: number) => { for (; c <= n; c += c & -c) tree[c] += d; };
+  const below = (c: number) => { let s = 0; for (; c > 0; c -= c & -c) s += tree[c]; return s; }; // supply of colors 1..c
   let top = 1;
   while (top * 2 <= n) top *= 2;
-  const find = (r) => { // the color holding bead number r (0-based) in color order
+  const find = (r: number) => { // the color holding bead number r (0-based) in color order
     let c = 0;
     for (let b = top; b; b >>= 1) if (c + b <= n && tree[c + b] <= r) { c += b; r -= tree[c]; }
     return c + 1;
@@ -142,7 +147,8 @@ export function groupFill(level, rand, mode = 'groups') {
 
   const beads = new Uint16Array(w * h);
   let cap = 0; // how many beads of the picked color to place (only less than the unit when forced)
-  function pick(t, need) {
+  function pick(t: number, need: number) {
+
     // Feasibility: color c can only go into holes of other colors. If filling this unit with something else
     // would leave c fewer free holes than beads, that many beads of c have to go here (just those: two colors
     // can be short at once).

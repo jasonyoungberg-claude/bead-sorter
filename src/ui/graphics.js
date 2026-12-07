@@ -3,7 +3,7 @@ import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { kick } from '../play/loop.js';
 import { RES_STEPS, resStep, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics }
-  from '../core/graphics.js';
+  from '../core/graphics.ts';
 
 let hz = 60; // display refresh rate, measured from requestAnimationFrame
 let advOpen = false;

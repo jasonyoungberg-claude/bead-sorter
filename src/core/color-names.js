@@ -1,5 +1,5 @@
 // Color names (XKCD survey, Heer & Stone 2012): which names people give a color, and how likely two colors share one.
-import { TERMS, K, PRESENT, TOP } from './color-names-data.js';
+import { TERMS, K, PRESENT, TOP } from './color-names-data.ts';
 
 const NL = 21, NA = 38, NB = 42, A0 = -85, B0 = -110;
 let rank = null, top = null; // grid slot → row in `top` (or -1), and the decoded name table

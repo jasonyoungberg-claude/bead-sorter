@@ -5,7 +5,7 @@ import { slotPos } from './tray.js';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.js';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.js';
 import { fpsCap, pixelRatio } from '../ui/graphics.js';
-import { frameLimiter } from '../core/graphics.js';
+import { frameLimiter } from '../core/graphics.ts';
 import { perfFrame } from './perf.js';
 import { applyBeadLook } from '../ui/beads.js';
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Game, decodeHistory, stateFitsLevel } from '../../src/core/game.js';
+import { Game, decodeHistory, stateFitsLevel } from '../../src/core/game.ts';
 import { makeLevel, makeState } from './helpers.js';
 
 // 4x1 board: holes want [1,1,2,2]; beads start swapped as [2,2,1,1].

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetValues, resolveGraphics, frameLimiter,
   RES_STEPS, resStep }
-  from '../../src/core/graphics.js';
+  from '../../src/core/graphics.ts';
 
 // Feed the limiter a display's vsync timestamps for `seconds` and count the frames it lets through.
 function drawn(displayHz, fps, seconds = 2, jitter = 0) {

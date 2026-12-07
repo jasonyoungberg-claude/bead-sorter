@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { encodeSave, decodeSave } from '../../src/core/save-file.js';
-import { pack } from '../../src/core/pack.js';
+import { pack } from '../../src/core/pack.ts';
 
 const data = () => ({
   metas: [{ id: 'a', name: 'One', progress: 0.5 }, { id: 'b', name: 'Two', progress: 0 }, { id: 'gone', name: 'Lost' }],

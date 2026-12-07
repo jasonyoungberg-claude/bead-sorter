@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TEST_BOARDS } from '../../src/core/test-boards.js';
 import { scramble } from '../../src/core/level.js';
-import { Game } from '../../src/core/game.js';
+import { Game } from '../../src/core/game.ts';
 import { assignSymbols, SIMILARITY, NO_SYMBOL } from '../../src/core/symbols.js';
 import { memoryDistanceRGB } from '../../src/core/memory-distance.js';
 
