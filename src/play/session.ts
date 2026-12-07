@@ -8,9 +8,10 @@ import { confirmTier as ask, tierFor } from '../ui/confirm.ts';
 import { offerUndo, placeUndo } from '../ui/undo.ts';
 import { store } from '../platform/storage.ts';
 import { unlockAudio } from '../platform/audio.ts';
-import { pack, unpack } from '../core/pack.ts';
+import { pack } from '../core/pack.ts';
+import { parseGameState, loadErrorMessage } from '../core/parse.ts';
 import { scramble, LAYOUTS } from '../core/level.ts';
-import { Game, decodeHistory, stateFitsLevel } from '../core/game.ts';
+import { Game } from '../core/game.ts';
 import { P, ensureRenderer } from './state.ts';
 import { layout, fitView } from './view.ts';
 import { refreshTray } from './tray.ts';
@@ -26,16 +27,15 @@ export async function openLevel(meta: Meta) {
   const t0 = performance.now();
   try {
     const level = await loadLevel(meta);
-    let st: GameState | null | undefined;
-    try {
-      const sb = await store.getBytes('S_' + meta.id);
-      if (sb) {
-        const S = unpack(sb);
-        st = { ...S.json, beads: S.arrays['beads'], tray: S.arrays['tray'], undo: decodeHistory(S.arrays['undo'] as Int32Array), redo: decodeHistory(S.arrays['redo'] as Int32Array) };
-      }
-    } catch (e) { console.warn('Unreadable game state, shuffling a fresh board', e); st = null; }
-    // A broken or mismatched save starts over rather than breaking the board.
-    if (st && !stateFitsLevel(level, st)) { console.warn('Saved game does not fit the picture, shuffling a fresh board'); st = null; }
+    let st: GameState | null = null;
+    let sb: Uint8Array | null = null;
+    try { sb = await store.getBytes('S_' + meta.id); } catch (e) { console.warn('Unreadable game state, shuffling a fresh board', e); }
+    if (sb) {
+      // A broken or mismatched save starts over rather than breaking the board.
+      const parsed = parseGameState(sb, level);
+      if (parsed.ok) st = parsed.value;
+      else console.warn(`Saved game: ${loadErrorMessage(parsed.error)}; shuffling a fresh board`);
+    }
     // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
     if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);

@@ -1,15 +1,21 @@
 // Save file format for export and import: the whole library (levels and game states as stored) plus settings, in
 // one pack() container. ui/saves.ts gzips it for files and base64 text.
-import { pack, unpack } from './pack.ts';
+import { pack } from './pack.ts';
 import type { PackedArray } from './pack.ts';
+import { unpackBytes, asRecord, parseMetas } from './parse.ts';
+import type { LoadError } from './parse.ts';
+import { ok, err } from './result.ts';
+import type { Result } from './result.ts';
+import { parseSettings } from './settings.ts';
+import type { Settings } from './settings.ts';
 import type { Meta } from './types.ts';
 
-/** A whole library: metas, stored level and game-state bytes by board id, and the settings object. */
+/** A whole library: metas, stored level and game-state bytes by board id, and the settings. */
 export interface SaveData {
   metas: Meta[];
   levels: Record<string, Uint8Array>;
   states: Record<string, Uint8Array>;
-  settings: Record<string, unknown>;
+  settings: Settings;
 }
 
 export const SAVE_FORMAT = 'bead-sorter-save';
@@ -28,27 +34,26 @@ export function encodeSave({ metas, levels, states, settings }: SaveData) {
     if (levels[m.id]) arrays['L_' + m.id] = levels[m.id];
     if (states[m.id]) arrays['S_' + m.id] = states[m.id];
   }
-  return pack({ format: SAVE_FORMAT, version: SAVE_VERSION, created: Date.now(), metas: kept, settings: settings || {} },
+  return pack({ format: SAVE_FORMAT, version: SAVE_VERSION, created: Date.now(), metas: kept, settings },
     arrays);
 }
 
-/** The inverse of encodeSave. Throws an Error with a readable message for anything that isn't a save. */
-export function decodeSave(bytes: Uint8Array): SaveData {
-  let u;
-  try { u = unpack(bytes); } catch { throw new Error("That isn't a Bead Sorter save"); }
-  const j = u.json;
-  if (!j || j.format !== SAVE_FORMAT || !Array.isArray(j.metas)) throw new Error("That isn't a Bead Sorter save");
-  if (!(j.version <= SAVE_VERSION)) throw new Error('That save comes from a newer version of the game');
+/** The inverse of encodeSave. Broken library entries are dropped; anything that isn't a save is an error. */
+export function decodeSave(bytes: Uint8Array): Result<SaveData, LoadError> {
+  const u = unpackBytes(bytes);
+  const j = u.ok ? asRecord(u.value.json) : null;
+  if (!u.ok || !j || j['format'] !== SAVE_FORMAT || !Array.isArray(j['metas'])) return err({ kind: 'not-a-save' });
+  const version = j['version'];
+  if (typeof version !== 'number') return err({ kind: 'not-a-save' });
+  if (version > SAVE_VERSION) return err({ kind: 'newer', version });
   const levels: Record<string, Uint8Array> = {}, states: Record<string, Uint8Array> = {}, metas: Meta[] = [];
-
-  for (const m of j.metas) {
-    if (!m || typeof m.id !== 'string') continue;
-    const l = u.arrays['L_' + m.id];
+  for (const m of parseMetas(j['metas']).metas) {
+    const l = u.value.arrays['L_' + m.id];
     if (!(l instanceof Uint8Array) && !m.builtin) continue;
     metas.push(m);
     if (l instanceof Uint8Array) levels[m.id] = l.slice();
-    const s = u.arrays['S_' + m.id];
+    const s = u.value.arrays['S_' + m.id];
     if (s instanceof Uint8Array) states[m.id] = s.slice();
   }
-  return { metas, levels, states, settings: j.settings && typeof j.settings === 'object' ? j.settings : {} };
+  return ok({ metas, levels, states, settings: parseSettings(j['settings']) });
 }

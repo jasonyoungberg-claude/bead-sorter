@@ -8,6 +8,7 @@
   "include": ["src/core/**/*"],
   "exclude": [
     "src/core/types.ts",
+    "src/core/brand.ts",
     "src/core/game.*",
     "src/core/level.*",
     "src/core/placement.*",

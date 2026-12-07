@@ -18,6 +18,10 @@ import { snapshotBoards, restoreBoards } from './library.ts';
 import { goMenu } from '../play/session.ts';
 import { P } from '../play/state.ts';
 import type { SaveData } from '../core/save-file.ts';
+import { attempt, err } from '../core/result.ts';
+import type { Result } from '../core/result.ts';
+import { loadErrorMessage } from '../core/parse.ts';
+import type { LoadError } from '../core/parse.ts';
 
 const inPr = !!STORAGE_SUFFIX;
 let busy = false;
@@ -78,11 +82,11 @@ async function download() {
   toast(`Saved to ${where}`, 3000);
 }
 
-/** Bytes of a save (gzipped or not) → its contents; throws a readable message for anything else. */
-function readSave(bytes: Uint8Array) {
-  try { return decodeSave(decompress(bytes)); } catch (e) {
-    throw new Error(/newer version/.test((e as Error).message) ? (e as Error).message : "That isn't a Bead Sorter save");
-  }
+/** Bytes of a save (gzipped or not) → its contents, or a message for the player. */
+function readSave(bytes: Uint8Array): Result<SaveData, string> {
+  const raw = attempt(() => decompress(bytes));
+  const save = raw.ok ? decodeSave(raw.value) : err<LoadError>({ kind: 'not-a-save' });
+  return save.ok ? save : err(loadErrorMessage(save.error));
 }
 
 /** Replace this build's saves and settings with an imported save, then reload (Undo is offered after it). */
@@ -111,10 +115,11 @@ function initImport() {
   const check = () => {
     const text = $('saveText').value.trim();
     if (!text) { toast('Paste save text into the box first', 2200); return false; }
-    try { pending = readSave(fromBase64(text)); return true; } catch (e) {
-      toast((e as Error).message.includes('newer') ? (e as Error).message : "That isn't a Bead Sorter save", 2600);
-      return false;
-    }
+    const bytes = attempt(() => fromBase64(text));
+    const save = bytes.ok ? readSave(bytes.value) : err(loadErrorMessage({ kind: 'not-a-save' }));
+    if (!save.ok) { toast(save.error, 2600); return false; }
+    pending = save.value;
+    return true;
   };
   guarded($('saveImportText'), { ...IMPORT_ASK, text: () => importText(pending), check }, () => replaceWith(pending));
   // File: asks once it has been read (popup, or inline on the Upload button in a PR build).
@@ -123,7 +128,9 @@ function initImport() {
     (e.target as HTMLInputElement).value = '';
     if (!f || busy) return;
     await run(async () => {
-      const save = readSave(new Uint8Array(await f.arrayBuffer()));
+      const read = readSave(new Uint8Array(await f.arrayBuffer()));
+      if (!read.ok) throw new Error(read.error);
+      const save = read.value;
       if (await confirmTier(inPr ? 1 : 3, $('saveFile').closest('label')!, { ...IMPORT_ASK, text: importText(save) })) {
         leaveGame();
         await replaceWith(save);

@@ -15,14 +15,14 @@ describe('pack / unpack', () => {
     expect(out.json).toEqual(json);
     for (const [k, a] of Object.entries(arrays)) {
       expect(out.arrays[k]).toBeInstanceOf(a.constructor);
-      expect([...out.arrays[k]]).toEqual([...a]);
+      expect([...out.arrays[k]!]).toEqual([...a]);
     }
   });
 
   it('skips missing arrays and handles subarray views', () => {
     const big = Uint16Array.of(9, 8, 7, 6);
     const out = unpack(pack({}, { part: big.subarray(1, 3), none: null }));
-    expect([...out.arrays['part']]).toEqual([8, 7]);
+    expect([...out.arrays['part']!]).toEqual([8, 7]);
     expect('none' in out.arrays).toBe(false);
   });
 

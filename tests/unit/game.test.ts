@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Game, decodeHistory, stateFitsLevel } from '../../src/core/game.ts';
+import { Game, stateFitsLevel } from '../../src/core/game.ts';
+import { parseHistory } from '../../src/core/parse.ts';
 import { makeLevel, makeState } from './helpers.ts';
 import type { MoveRecord, MoveResult } from '../../src/core/types.ts';
 import { asCell, asColor } from '../../src/core/brand.ts';
@@ -151,16 +152,18 @@ describe('undo / redo', () => {
     expect(g.redoStack.length).toBe(0);
   });
 
-  it('history survives serialize → decode', () => {
+  it('history survives serialize → parse', () => {
     const g = swapped({ capacity: 2, step: 1, maxCap: 4 });
+    const level = makeLevel(g.w, g.h, [...g.target]);
     g.moveToTray(g.selectBoard(asCell(0), false), false);
     g.moveToBoard(g.selectBoard(asCell(2), false), asCell(0), false);
     g.undo();
     const h = g.serializeHistory();
     const norm = (stack: MoveRecord[]) => stack.map((r) => ({ ...r, from: r.from && [...r.from], to: r.to && [...r.to] }));
-    expect(norm(decodeHistory(h.undo))).toEqual(norm(g.undoStack));
-    expect(norm(decodeHistory(h.redo))).toEqual(norm(g.redoStack));
-    expect(decodeHistory(null)).toEqual([]);
+    const parse = (a: Int32Array | null) => { const r = parseHistory(a, level); if (!r.ok) throw new Error(r.error.kind); return r.value; };
+    expect(norm(parse(h.undo))).toEqual(norm(g.undoStack));
+    expect(norm(parse(h.redo))).toEqual(norm(g.redoStack));
+    expect(parse(null)).toEqual([]);
   });
 });
 

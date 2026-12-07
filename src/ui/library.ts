@@ -3,7 +3,8 @@
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast, longPressMenu } from './dom.ts';
 import { store } from '../platform/storage.ts';
-import { pack, unpack } from '../core/pack.ts';
+import { pack } from '../core/pack.ts';
+import { parseLevel, parseMetas, loadErrorMessage } from '../core/parse.ts';
 import { sampleLevels } from '../core/samples.ts';
 import { openLevel } from '../play/session.ts';
 import {
@@ -112,8 +113,9 @@ export async function loadLevel(meta: Meta): Promise<Level> {
   }
   const lb = await store.getBytes('L_' + meta.id);
   if (!lb) throw new Error('Level data missing');
-  const L = unpack(lb);
-  return { w: L.json.w, h: L.json.h, palette: L.arrays['palette'] as Uint8Array, target: L.arrays['target'] as Uint16Array };
+  const level = parseLevel(lb);
+  if (!level.ok) throw new Error(loadErrorMessage(level.error));
+  return level.value;
 }
 
 function levelThumb(level: Level) {
@@ -161,7 +163,9 @@ export async function loadLibrary() {
   try { stored = await store.getJSON('meta'); } catch (e) { console.warn('Unreadable library, starting fresh', e); }
   const builtin = [...starterBoards().values()].map((s) => s.meta);
   const tests = TEST_BOARDS.map((b) => ({ id: debugId(b.key), name: b.name, test: b.key }));
-  const { own, progress, moved } = splitBuiltins(stored, [...builtin, ...tests]);
+  const parsed = parseMetas(stored);
+  if (parsed.dropped) console.warn(`Dropped ${parsed.dropped} unreadable library entries`);
+  const { own, progress, moved } = splitBuiltins(parsed.metas, [...builtin, ...tests]);
   for (const [from, to] of moved) {
     try {
       const st = to && await store.getBytes('S_' + from);

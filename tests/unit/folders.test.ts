@@ -6,6 +6,8 @@ import {
 } from '../../src/core/folders.ts';
 import type { Meta } from '../../src/core/types.ts';
 import type { BoardSort } from '../../src/core/folders.ts';
+import { parseMetas } from '../../src/core/parse.ts';
+import { asBoardId } from '../../src/core/brand.ts';
 
 let n = 0;
 const board = (name: string, o: { [K in keyof Meta]?: Meta[K] | undefined } = {}) => ({ id: 'b' + n++, name, folder: 'F', progress: 0, done: false, started: false, created: n, ...o }) as Meta;
@@ -103,13 +105,15 @@ describe('folders', () => {
       { id: 't2', name: 'Old test', test: 'removed', created: 7 }, // a test board the code no longer has
       null, 'junk', { name: 'no id' },
     ];
-    const { own, progress, moved } = splitBuiltins(stored, builtins);
+    const parsed = parseMetas(stored);
+    expect(parsed.dropped).toBe(3);
+    const { own, progress, moved } = splitBuiltins(parsed.metas, builtins);
     expect(own.map((m) => `${m.id} ${m.folder}`)).toEqual(['u1 Art', 'u2 Uploads', 'u3 Uploads', 'u4 Uploads', 'old2 Uploads']);
-    expect(progress.get('starter-cactus')!.progress).toBe(0.7);
-    expect(progress.get('starter-little-heart')!.started).toBe(true);
-    expect(progress.get('debug-pair')!.done).toBe(true);
+    expect(progress.get(asBoardId('starter-cactus'))!.progress).toBe(0.7);
+    expect(progress.get(asBoardId('starter-little-heart'))!.started).toBe(true);
+    expect(progress.get(asBoardId('debug-pair'))!.done).toBe(true);
     expect(moved).toEqual([['t2', null], ['old1', 'starter-cactus'], ['t1', 'debug-pair']]);
-    expect(splitBuiltins(null, builtins)).toEqual({ own: [], progress: new Map(), moved: [] });
+    expect(splitBuiltins(parseMetas(null).metas, builtins)).toEqual({ own: [], progress: new Map(), moved: [] });
   });
 });
 

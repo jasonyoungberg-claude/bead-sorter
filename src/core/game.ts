@@ -306,19 +306,6 @@ export class Game {
   }
 }
 
-export function decodeHistory(arr: Int32Array | null | undefined): MoveRecord[] {
-  const out: MoveRecord[] = [];
-  if (!arr) return out;
-  let p = 0;
-  while (p < arr.length) {
-    const c = asColor(arr[p++]), k = arr[p++], unlock = arr[p++], hf = arr[p++], ht = arr[p++];
-    const from = hf ? arr.slice(p, p + k) : null; if (hf) p += k;
-    const to = ht ? arr.slice(p, p + k) : null; if (ht) p += k;
-    out.push({ c, k, unlock, from, to });
-  }
-  return out;
-}
-
 /**
  * Whether a saved game state belongs to `level`: same board size, a tray per color, only beads in holes, and every
  * color's beads (board + tray) matching its hole count. A state that doesn't fit (a broken or mismatched save) is

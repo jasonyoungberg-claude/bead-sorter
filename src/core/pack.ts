@@ -27,15 +27,31 @@ export function pack(json: unknown, arrays: Record<string, PackedArray | null | 
   }
   return out;
 }
-/** The inverse of pack. The JSON and the arrays are as stored: callers check them (see core/save-file.ts). */
-export function unpack(bytes: Uint8Array): { json: any; arrays: Record<string, PackedArray> } {
-  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+export interface Unpacked { json: unknown; arrays: Partial<Record<string, PackedArray>> }
 
+/**
+ * The inverse of pack. Throws on bytes that aren't a pack container. The JSON and the arrays are as stored: callers
+ * parse them (core/parse.ts).
+ */
+export function unpack(bytes: Uint8Array): Unpacked {
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  if (buf.byteLength < 4) throw new Error('Too short');
   const len = new DataView(buf).getUint32(0, true);
-  const meta: { json: unknown; arrays: ArrayEntry[] } = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
+  if (len > buf.byteLength - 4) throw new Error('Header runs past the end');
+  const meta: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
+  if (!isHeader(meta)) throw new Error('Not a pack header');
   const base = 4 + Math.ceil(len / 4) * 4;
   const arrays: Record<string, PackedArray> = {};
-
+  // A typed array view throws RangeError if an entry runs past the end.
   for (const m of meta.arrays) arrays[m.k] = new TYPES[m.type](buf, base + m.off, m.len);
   return { json: meta.json, arrays };
 }
+
+const isEntry = (e: unknown): e is ArrayEntry => {
+  if (e === null || typeof e !== 'object') return false;
+  const { k, type, off, len } = e as Record<string, unknown>;
+  return typeof k === 'string' && typeof type === 'string' && Object.hasOwn(TYPES, type) &&
+    Number.isSafeInteger(off) && Number.isSafeInteger(len) && (off as number) >= 0 && (len as number) >= 0;
+};
+const isHeader = (h: unknown): h is { json: unknown; arrays: ArrayEntry[] } =>
+  h !== null && typeof h === 'object' && 'arrays' in h && Array.isArray(h.arrays) && h.arrays.every(isEntry);

@@ -2,6 +2,7 @@
 // Boards are library metas ({id, name, folder, progress, done, started, created}); folders are just names on them.
 import type { Meta } from './types.ts';
 import { asBoardId } from './brand.ts';
+import type { BoardId } from './brand.ts';
 
 /** The fields of a library meta that folders and sorting read: tests and old saves may have only some of them. */
 export type Board = Pick<Meta, 'id' | 'name'> &
@@ -149,17 +150,16 @@ export const STARTER_SAVED = ['progress', 'done', 'started', 'played'] as const;
  * [{id, name, test?}], starters and test boards). An entry is a built-in's if it has its id or, in older saves that
  * stored them like imports: a test board with the same `test` key, or an entry in a starter folder (or no folder)
  * with a starter's name (the oldest such entry per name). Every other entry is the player's own and ends up in a
- * folder that isn't protected; broken entries are dropped.
+ * folder that isn't protected. `stored` is the parsed list (core/parse.ts parseMetas).
  * Returns {own, progress: Map(built-in id → stored entry), moved: [[old id, built-in id]] for game states to carry over}.
  */
-export function splitBuiltins(stored: unknown, builtins: { id: string; name: string; test?: string }[]) {
+export function splitBuiltins(stored: readonly Meta[], builtins: { id: BoardId; name: string; test?: string }[]) {
   const ids = new Set(builtins.map((s) => s.id));
   const byName = new Map(builtins.filter((s) => !s.test).map((s) => [s.name, s.id]));
   const byTest = new Map(builtins.filter((s) => s.test).map((s) => [s.test, s.id]));
-  const own: Meta[] = [], progress = new Map<string, Meta>(), moved: [string, string | null][] = [];
-  const legacy: [Meta, string][] = [];
-  for (const m of (Array.isArray(stored) ? stored : []) as Meta[]) {
-    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !m.id) continue;
+  const own: Meta[] = [], progress = new Map<BoardId, Meta>(), moved: [BoardId, BoardId | null][] = [];
+  const legacy: [Meta, BoardId][] = [];
+  for (const m of stored) {
     const inStarters = !m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS;
     if (ids.has(m.id)) { if (!progress.has(m.id)) progress.set(m.id, m); }
     else if (m.test) { if (byTest.has(m.test)) legacy.push([m, byTest.get(m.test)!]); else moved.push([m.id, null]); }
@@ -174,7 +174,6 @@ export function splitBuiltins(stored: unknown, builtins: { id: string; name: str
     else moved.push([m.id, null]); // a duplicate test board: just remove it
   }
   for (const m of own) {
-    if (typeof m.name !== 'string') m.name = 'Untitled';
     if (!m.folder || isProtectedFolder(m.folder) || m.folder === OLD_STARTERS) m.folder = UPLOADS;
   }
   return { own, progress, moved };
