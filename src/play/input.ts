@@ -15,7 +15,6 @@ import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
 import type { PlaySel, View } from './state.ts';
 import { asCell, cellAt } from '../core/brand.ts';
-import type { CellIndex } from '../core/brand.ts';
 import { assertNever } from '../core/result.ts';
 
 type Point = { x: number; y: number };
@@ -34,7 +33,10 @@ type Gesture =
 
 const LONG_MS = 420, MOVE_TOL = 9;
 
-
+/** A tap the selection can't be used for: the selection wiggles, with a soft knock and a matching soft tick. */
+function errorFx() { wiggle(); sfx.mistake(); haptic.mistake(); }
+/** Putting the selection back down. */
+function deselect() { setSel(null); sfx.deselect(); haptic.deselect(); }
 
 /** A tap or long-press at screen point (x, y), timed for the performance overlay. */
 function handleTap(x: number, y: number, long: boolean) {
@@ -52,21 +54,15 @@ function tapAt(x: number, y: number, long: boolean) {
   if (y < P.boardRect.y) return;
   const v = P.view;
   const bx = Math.floor((x - v.tx) / v.scale), by = Math.floor((y - v.ty) / v.scale);
-  const near = P.sel ? nearDrop(bx, by) : null; // a near miss next to a hole the selection fits goes there
   if (bx < 0 || by < 0 || bx >= g.w || by >= g.h || !g.target[by * g.w + bx]) {
-    if (near !== null) return dropAt(near, long);
-    if (P.sel) { setSel(null); sfx.deselect(); }
+    if (P.sel) { deselect(); }
     return;
   }
   const i = cellAt(g.w, bx, by);
   const b = g.beads[i];
   if (b) {
-    if (g.isLocked(i)) {
-      if (near !== null) return dropAt(near, long);
-      if (P.sel) { setSel(null); sfx.deselect(); }
-      return;
-    }
-    if (!long && selHas(i)) { setSel(null); sfx.deselect(); return; }
+    if (g.isLocked(i)) { if (P.sel) { deselect(); } return; }
+    if (!long && selHas(i)) { deselect(); return; }
     const sel: PlaySel | null = g.selectBoard(i, long);
     if (!sel) return;
     sel.id = newSelId();
@@ -75,32 +71,8 @@ function tapAt(x: number, y: number, long: boolean) {
   }
   // empty hole
   if (!P.sel) return;
-  if (!g.canDrop(P.sel, i)) { if (near !== null) dropAt(near, long); else wiggle(); return; }
-  dropAt(i, long);
-}
-
-/** Within about a fingertip (24 CSS px, at most 3 cells) of board cell (bx, by), the closest empty hole the selection
- * can drop into, or null. Makes small beads forgiving to hit. */
-function nearDrop(bx: number, by: number): CellIndex | null {
-  const g = P.game, sel = P.sel;
-  if (!sel) return null;
-  const r = Math.min(3, Math.ceil(24 / P.view.scale));
-  let best: CellIndex | null = null, bd = Infinity;
-  for (let y = Math.max(0, by - r); y <= Math.min(g.h - 1, by + r); y++) {
-    for (let x = Math.max(0, bx - r); x <= Math.min(g.w - 1, bx + r); x++) {
-      const d = (x - bx) ** 2 + (y - by) ** 2;
-      if (d >= bd || d > r * r) continue;
-      const j = cellAt(g.w, x, y);
-      if (!g.beads[j] && g.canDrop(sel, j)) { best = j; bd = d; }
-    }
-  }
-  return best;
-}
-
-/** Drop the selection into empty hole i (and the touching holes the rules fill). */
-function dropAt(i: CellIndex, long: boolean) {
-  const g = P.game, sel = P.sel;
-  if (!sel) return;
+  if (!g.canDrop(P.sel, i)) { errorFx(); return; }
+  const sel = P.sel;
   const res = g.moveToBoard(sel, i, long);
   if (!res) return;
   // remaining selection
@@ -124,7 +96,7 @@ function tapTray(x: number, y: number, long: boolean) {
     const res = g.moveToTray(sel, long);
     if (!res) return;
     if (res.full) {
-      wiggle(); sfx.blocked();
+      errorFx();
       toast(g.capacity < g.maxCap ? 'Tray is full. Finish a color to unlock more slots' : 'Tray is full', 2000);
       return;
     }
@@ -135,8 +107,8 @@ function tapTray(x: number, y: number, long: boolean) {
   }
   const k = slotAt(x, y);
   const hit = k >= 0 && k < g.trayCount ? slotColor(k) : null;
-  if (!hit) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
-  if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { setSel(null); sfx.deselect(); return; }
+  if (!hit) { if (P.sel) { deselect(); } return; }
+  if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { deselect(); return; }
   const sel: PlaySel | null = g.selectTray(hit.c, long);
   if (!sel) return; // a slot whose beads are already on their way out
   sel.id = newSelId();

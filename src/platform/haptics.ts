@@ -70,7 +70,7 @@ function pauses(times: number[], len: number) {
   return times.map((at) => { const d = Math.max(0, at - end); end += d + len; return d; });
 }
 
-let lastBeat = 0;
+let lastBeat = 0, lastMistake = 0;
 /** A soft tick for frequent events, at most one per 50 ms however many beads land. */
 function beat(scale: number) {
   const t = performance.now();
@@ -90,6 +90,17 @@ export const haptic = {
     const rich = pauses(ms, len('lowTick')).map((d, k): [string, number, number] => [k ? 'lowTick' : 'tick', scale(k), d]);
     const plain = pauses(ms, len('tick')).map((d, k): [string, number, number] => ['tick', scale(k) * (k ? 0.5 : 1), d]);
     play([prims(...rich), prims(...plain), predefined('tick')], 'touch');
+  },
+  /** Putting a selection back down: a soft tick, like the click it pairs with. */
+  deselect() { beat(0.2); },
+  /** Undo or redo: beads picked back up. */
+  undo() { play(FX.tap, 'touch'); },
+  /** A tap that can't be used: one soft, low tick that matches the dull knock (never a buzz). */
+  mistake() {
+    const t = performance.now();
+    if (t - lastMistake < 150) return;
+    lastMistake = t;
+    play([prims(['lowTick', 0.35]), prims(['tick', 0.15])], 'touch');
   },
   /** A bead landing: a soft tick that grows a little as its color nears done (progress 0..1). */
   land(progress: number, tray = false) { beat(tray ? 0.15 : landingTick(progress)); },

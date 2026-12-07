@@ -1,8 +1,9 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGaps, nextGap, landScale, noteSemitones, landingNote,
-  landingTick, flattenAt, PENTATONIC, NOTE_COUNT, FLIGHT_TOTAL, WIN_FLATTEN_AT, WIN_FLATTEN,
+  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_HOLD,
+  LAUNCH_CAP, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
 
 describe('lift and fall', () => {
@@ -34,12 +35,22 @@ describe('flights', () => {
     expect(flightArc(400, true)).toBe(0);
     expect(flightArc(1e4)).toBeLessThanOrEqual(44);
   });
-  it('launch gaps speed up and a whole stream launches within FLIGHT_TOTAL', () => {
-    for (const n of [1, 3, 10, 40, 500, 4_000_000]) {
-      let { gap, min } = launchGaps(n), total = 0;
-      for (let k = 1; k < n && k < 100_000; k++) { total += gap; const g2 = nextGap(gap, min); expect(g2).toBeLessThanOrEqual(gap); gap = g2; }
-      expect(total).toBeLessThanOrEqual(FLIGHT_TOTAL + 1e-9);
+  it('launches start slow, ease to a steady pace, then speed up, without steps', () => {
+    expect(launchGap(0)).toBeCloseTo(LAUNCH_START);
+    expect(launchGap(LAUNCH_HOLD)).toBeCloseTo(LAUNCH_STEADY, 2);
+    for (let k = 1; k < 2000; k++) {
+      expect(launchGap(k)).toBeLessThanOrEqual(launchGap(k - 1));
+      expect(launchGap(k - 1) - launchGap(k)).toBeLessThan(0.015); // no visible jump in pace
     }
+  });
+  it('even a huge move launches within LAUNCH_CAP', () => {
+    let total = 0;
+    for (let k = 0; k < 4_200_000; k++) total += launchGap(k);
+    expect(total).toBeLessThan(LAUNCH_CAP);
+    let ten = 0;
+    for (let k = 0; k < 9; k++) ten += launchGap(k);
+    expect(ten).toBeGreaterThan(0.6); // a small move is easy to follow
+    expect(ten).toBeLessThan(1.1);
   });
 });
 
@@ -58,11 +69,19 @@ describe('landing', () => {
     expect(noteSemitones(-3)).toBe(0);
     expect(noteSemitones(99)).toBe(noteSemitones(NOTE_COUNT - 1));
   });
-  it('a run climbs, and starts higher the fuller its color is', () => {
+  it('a run climbs below the home note, starts higher the fuller its color is, and ends on the home note', () => {
     expect(landingNote(0, 1)).toBeGreaterThan(landingNote(0, 0));
     expect(landingNote(0.9, 0)).toBeGreaterThan(landingNote(0.1, 0));
-    expect(landingNote(1, 100)).toBe(NOTE_COUNT - 1);
+    expect(landingNote(0.99, 100)).toBe(HOME_NOTE - 1);
+    expect(landingNote(1, 0)).toBe(HOME_NOTE);
     expect(landingNote(-1, -1)).toBe(0);
+    expect(CHORD_NOTES[CHORD_NOTES.length - 1]).toBe(HOME_NOTE); // the chord is built up to the last bead's note
+    expect(HOME_NOTE).toBeLessThan(NOTE_COUNT);
+  });
+  it('clicks get quieter as more land at once', () => {
+    expect(clickGain(1)).toBe(1);
+    expect(clickGain(200)).toBeLessThan(clickGain(20));
+    expect(clickGain(200) * 200).toBeGreaterThan(clickGain(20) * 20); // denser, though not louder per click
   });
   it('haptic ticks stay soft', () => {
     expect(landingTick(0)).toBeCloseTo(0.2);
@@ -71,10 +90,10 @@ describe('landing', () => {
 });
 
 describe('win', () => {
-  it('flattens from 0 to 1 over WIN_FLATTEN s after WIN_FLATTEN_AT', () => {
-    expect(flattenAt(0)).toBe(0);
-    expect(flattenAt(WIN_FLATTEN_AT + WIN_FLATTEN / 2)).toBeCloseTo(0.5);
-    expect(flattenAt(WIN_FLATTEN_AT + WIN_FLATTEN)).toBe(1);
-    expect(flattenAt(1e9)).toBe(1);
+  it('fades the top bar and tray away, then back once the panel shows', () => {
+    expect(presentAt(0, -1)).toBe(0);
+    expect(presentAt(WIN_PRESENT_AT + WIN_FADE, -1)).toBe(1);
+    expect(presentAt(5, 0)).toBe(1);
+    expect(presentAt(10, WIN_FADE)).toBe(0);
   });
 });

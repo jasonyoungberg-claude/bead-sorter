@@ -10,7 +10,7 @@ import { updateHud } from './hud.ts';
 import { setSel } from './selection.ts';
 import { kick } from './loop.ts';
 import { startMove, onSettled, flushAll } from './flights.ts';
-import { startFlash, burst, celebrateWin } from './effects.ts';
+import { startFlash, burst, celebrateWin, skipWin } from './effects.ts';
 import { scheduleSave } from './session.ts';
 import type { PlaySel } from './state.ts';
 import type { MoveResult } from '../core/types.ts';
@@ -62,7 +62,8 @@ export function doUndo(redo = false) {
   flushAll(); // land everything still moving, so the undo starts from the board as the game sees it
   const res = redo ? g.redo() : g.undo();
   if (!res) return;
-  sfx.undo();
+  skipWin(); // an undo during the win celebration brings the top bar and tray straight back
+  sfx.undo(); haptic.undo();
   $('winPanel').classList.remove('show');
   afterMove(res);
 }

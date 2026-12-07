@@ -209,8 +209,8 @@ float flashGlow(ivec2 c, uint t, bool fused){
   float w = (uFlashR - d) / uFlashW;
   return 0.45 * exp(-w * w * 2.0);
 }
-// How far the close-up look has replaced the flat one at this zoom (and, after a win, before it flattens).
-float detail(){ return smoothstep(2.5, 6.0, uScale) * (1.0 - uFlatten); }
+// How far the close-up look has replaced the flat one at this zoom.
+float detail(){ return smoothstep(2.5, 6.0, uScale); }
 
 // lifted: the bead is drawn as a sprite above its hole (play/lift.ts), so the cell shows its empty hole.
 vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float arr){
@@ -229,13 +229,14 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   } else {
     // A landing bead squashes to 0.92 on contact, overshoots a little and rests (core/feel.ts landScale) with a
     // brief glint; one landing in its own hole fades toward its plain color and a highlight sweeps across it. The
-    // color-complete ripple swells each bead a little as it passes.
+    // color-complete ripple (and the win's wave) makes each bead hop and swell a little as it passes.
     float tau = uTime - arr;
     bool landing = arr > 0.0 && tau >= 0.0 && tau < 0.3;
     float sc = (landing ? 1.0 - 0.08 * exp(-tau * 14.0) * cos(tau * 38.0) : 1.0) * (1.0 + 0.25 * g);
     float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, tau) : 1.0) : 0.0;
     float sheen = fused && arr > 0.0 ? (tau - 0.06) / 0.3 : -1.0;
-    col = beadCell(f / sc, tc, bc, aa / sc, settle, sel && !fused, palSymbol(bd), sheen) + g * vec3(1.0, 0.95, 0.85);
+    vec2 fh = (f + vec2(0.0, 0.16 * g)) / sc; // hop: up by up to 0.07 cells at the ripple's crest
+    col = beadCell(fh, tc, bc, aa / sc, settle, sel && !fused, palSymbol(bd), sheen) + g * vec3(1.0, 0.95, 0.85);
     if (landing) col += vec3(0.08) * exp(-tau * 30.0);
   }
   return mix(flatCol, col, k);

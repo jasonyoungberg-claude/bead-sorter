@@ -12,17 +12,18 @@ import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.ts';
 import { setArrival } from './loop.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
-import { flightTime, flightArc, launchGaps, nextGap, FLIGHT_TOTAL, FLIGHT_GAP } from '../core/feel.ts';
+import { flightTime, flightArc, launchGap } from '../core/feel.ts';
 
 const MAX_SPRITES = 2500; // longer streams only draw some of their flights; the rest land instantly
 
 /** Where a stream's beads go: board cells (filled from `next`) or the tray; `left` still to launch there. */
 type Dest = { kind: 'cell'; cells: Int32Array; next: number; left: number } | { kind: 'tray'; left: number };
-/** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. The gap between
- * launches shrinks from `gap` toward `min`, so a few beads are easy to follow and a big move still ends quickly. */
+/** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. The gaps
+ * follow core/feel.ts launchGap: slow at first, then a steady pace, then faster, so a few beads are easy to follow,
+ * a big move still ends within a few seconds, and quick players can have several streams in the air at once. */
 interface Stream {
   id: number | null | undefined; c: number; cells: Int32Array | null; n: number; next: number; dests: Dest[];
-  rr: number; at: number; gap: number; min: number; sparse: number;
+  rr: number; at: number; sparse: number;
 }
 type Point = { x: number; y: number; r: number };
 
@@ -53,6 +54,7 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
   const c = res.rec.c, k = res.rec.k, from = res.from, to = res.to, t = now();
   // Finish everything first when the screen is behind the game for this move: a destination still holds a bead
   // waiting to leave, or a source bead hasn't arrived yet (e.g. moving beads an undo is still putting back).
+  if (to) launchWaiting(to, k, t); // a destination still holds a bead waiting to leave: send it now
   if (clash(from, to, c, k, t)) flushAll();
   const dest: Dest = to ? { kind: 'cell', cells: to, next: 0, left: k } : { kind: 'tray', left: k };
   if (to) { const tg = P.game.target; let own = 0; for (let n = 0; n < k; n++) if (tg[to[n]!] === c) own++; incoming[c]! += own; }
@@ -78,12 +80,9 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
     joined.cells = concat(joined.cells!, from, joined.n);
     joined.n += k;
     joined.dests.push(dest);
-    const left = joined.n - joined.next;
-    joined.gap = Math.min(joined.gap, FLIGHT_GAP, FLIGHT_TOTAL / left); joined.min = Math.min(joined.min, launchGaps(left).min);
     return;
   }
-  const gaps = launchGaps(n);
-  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, gap: gaps.gap, min: gaps.min,
+  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t,
     sparse: Math.max(1, Math.ceil(n / MAX_SPRITES)) });
 }
 
@@ -95,6 +94,27 @@ function clash(from: Int32Array | null, to: Int32Array | null, c: number, k: num
     if ((r.cells[i * 4 + 2]! | (r.cells[i * 4 + 3]! << 8)) !== c || r.anim[i]! > t) return true;
   }
   return false;
+}
+
+/** Launch, out of turn, any bead still waiting to leave one of the k cells in `to`, so a new move can land there
+ * while slower streams are still going (instead of landing everything at once). */
+function launchWaiting(to: Int32Array, k: number, t: number) {
+  const f = renderer.flags;
+  let any = false;
+  for (let n = 0; n < k && !any; n++) any = f[to[n]!] === WAITING;
+  if (!any) return;
+  const want = new Set<number>();
+  for (let n = 0; n < k; n++) if (f[to[n]!] === WAITING) want.add(to[n]!);
+  for (const s of streams) {
+    if (!s.cells) continue;
+    for (let j = s.next; j < s.n && want.size; j++) {
+      const i = s.cells[j]!;
+      if (!want.has(i)) continue;
+      want.delete(i);
+      s.cells[j] = s.cells[s.next]!; s.cells[s.next] = i; // swap it to the front, then launch it
+      launch(s, t);
+    }
+  }
 }
 
 function concat(a: Int32Array, b: Int32Array, len: number) { const out = new Int32Array(len + b.length); out.set(a.subarray(0, len)); out.set(b, len); return out; }
@@ -221,7 +241,7 @@ function flightPos(f: Flight, t: number, arriving: Point | null = null) {
  * after the tray was drawn would stay invisible until something else redraws.) */
 export function updateFlights(t: number) {
   ensure();
-  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += s.gap; s.gap = nextGap(s.gap, s.min); }
+  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += launchGap(s.next - 1); }
   streams = streams.filter((s) => s.next < s.n);
   const keep = [];
   for (const f of P.flights) {

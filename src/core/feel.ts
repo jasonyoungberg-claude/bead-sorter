@@ -9,15 +9,20 @@ export const LIFT_DIP = 0.22;
 export const FALL_TIME = 0.14;
 /** Seconds between rings of a rising selection, and the cap on the whole wave. */
 export const RING_STEP = 0.02, RING_SPREAD = 0.3;
-/** A move's beads all take off within FLIGHT_TOTAL s; the first leave FLIGHT_GAP apart, then speed up. */
-export const FLIGHT_TOTAL = 1.4, FLIGHT_GAP = 0.045, FLIGHT_ACCEL = 0.93, FLIGHT_MIN_GAP = 0.012;
+/** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing smoothly to a
+ * steady LAUNCH_STEADY; after LAUNCH_HOLD beads the gaps shrink smoothly, so even a huge move has launched within
+ * LAUNCH_CAP s. A steady pace lets fast players have several colors in the air at once. */
+export const LAUNCH_START = 0.12, LAUNCH_STEADY = 0.06, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_RAMP = 20, LAUNCH_CAP = 5;
+/** Seconds a landing melody note rings (chords ring longer), and how long notes stay quiet after a chord. */
+export const NOTE_RING = 0.4, CHORD_HUSH = 0.5;
 /** Pause between the last bead of a color landing and its ripple, chord and haptic (a beat of stillness). */
 export const COMPLETE_PAUSE = 0.08;
 /** Tray slots a color unlocks open this long after its chord. */
 export const UNLOCK_DELAY = 0.3;
-/** The win: the board starts flattening into pixel art after WIN_FLATTEN_AT s, over WIN_FLATTEN s; the panel
- * shows at WIN_PANEL_AT s (or at the next tap). */
-export const WIN_FLATTEN_AT = 0.5, WIN_FLATTEN = 1.2, WIN_PANEL_AT = 2.0;
+/** The win: a wave of hops and a glint run through every bead while the board eases out to fit, the top bar and
+ * tray fade away from WIN_PRESENT_AT s (over WIN_FADE s) so the picture sits alone, and the panel shows at
+ * WIN_PANEL_AT s (or at the next tap), when they fade back. */
+export const WIN_PRESENT_AT = 0.3, WIN_FADE = 0.5, WIN_PANEL_AT = 2.6;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -44,13 +49,14 @@ export function flightTime(dist: number, reduced = false) {
 /** Height of a flight's arc at its middle, in CSS px: a shallow throw. */
 export const flightArc = (dist: number, reduced = false) => (reduced ? 0 : Math.min(44, Math.max(0, dist) * 0.16));
 
-/** The first gap between launches for a stream of n beads, and the floor it speeds up to. */
-export function launchGaps(n: number) {
-  const fit = FLIGHT_TOTAL / Math.max(1, n);
-  return { gap: Math.min(FLIGHT_GAP, fit), min: Math.min(FLIGHT_MIN_GAP, fit) };
+/** Seconds between the launch of bead k of a move and bead k + 1. One smooth curve: slow at first, easing to a
+ * steady pace, then shrinking past LAUNCH_HOLD beads (the shrink starts with zero slope, so there is no visible
+ * step). The sum over any number of beads stays under LAUNCH_CAP (tests/unit/feel.test.ts). */
+export function launchGap(k: number) {
+  const ease = LAUNCH_STEADY + (LAUNCH_START - LAUNCH_STEADY) * Math.exp(-Math.max(0, k) / LAUNCH_EASE);
+  const over = Math.max(0, k - LAUNCH_HOLD) / LAUNCH_RAMP;
+  return ease / (1 + over * over);
 }
-/** The gap after one launch: each is a little shorter than the last, down to min. */
-export const nextGap = (gap: number, min: number) => Math.max(min, gap * FLIGHT_ACCEL);
 
 /** Scale of a bead that landed tau s ago: squashes to 0.92 on contact, overshoots a little, rests at 1. */
 export function landScale(tau: number) {
@@ -67,18 +73,27 @@ export function noteSemitones(k: number) {
   const j = Math.min(NOTE_COUNT - 1, Math.max(0, Math.floor(k)));
   return 12 * Math.floor(j / 5) + PENTATONIC[j % 5]!;
 }
-/** Which note a landing plays: it starts higher the fuller its color already is (progress 0..1), and climbs one
- * note per landing within a run, so the last beads of a color sound near the top. */
+/** The home note: a color's last bead lands on it, and its completion chord is built up to it. */
+export const HOME_NOTE = 10;
+/** The completion chord (major triad below the home note, then the home note on top). */
+export const CHORD_NOTES = [5, 7, 8, HOME_NOTE] as const;
+/** Which note a landing plays: it starts higher the fuller its color already is (progress 0..1) and climbs one note
+ * per landing within a run, staying below the home note; the bead that finishes the color lands on the home note. */
 export function landingNote(progress: number, run: number) {
-  const base = Math.floor(clamp01(progress) * 7);
-  return Math.min(NOTE_COUNT - 1, base + Math.min(Math.max(0, Math.floor(run)), 4));
+  if (progress >= 1) return HOME_NOTE;
+  const base = Math.floor(clamp01(progress) * 6);
+  return Math.min(HOME_NOTE - 1, base + Math.min(Math.max(0, Math.floor(run)), 4));
 }
+/** Gain for one landing click when `rate` landings a second are playing: stacked clicks add up roughly with the
+ * square root of their number, so a big move sounds denser, not louder. */
+export const clickGain = (rate: number) => 1 / Math.sqrt(Math.max(1, rate / 8));
 
 /** Haptic strength (primitive scale) for a landing: soft, a little stronger as the color nears done. */
 export const landingTick = (progress: number) => 0.2 + 0.15 * clamp01(progress);
 
-/** How far the finished board has flattened into plain pixel art, t s after the win (0 before, 1 when done). */
-export function flattenAt(t: number) {
-  const p = clamp01((t - WIN_FLATTEN_AT) / WIN_FLATTEN);
-  return p * p * (3 - 2 * p);
+/** How far the top bar and tray have faded away for the win, t s after it started; panelT s after the panel
+ * showed (negative: not yet). 0: all there, 1: gone. */
+export function presentAt(t: number, panelT: number) {
+  const smooth = (p: number) => { const q = clamp01(p); return q * q * (3 - 2 * q); };
+  return smooth((t - WIN_PRESENT_AT) / WIN_FADE) * (1 - smooth(panelT / WIN_FADE * 1.5));
 }

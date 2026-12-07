@@ -34,7 +34,7 @@ export interface PlayState {
   boardRect: Rect; tray: TrayLayout; t0: number;
   vel: { vx: number; vy: number } | null; viewAnim: ViewAnim | null;
   findCursor: CellIndex; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: Layout | '';
-  winT: number | null; winPanelTimer: number;
+  winT: number | null; winPanelAt: number | null; winPanelTimer: number;
 }
 
 export const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -63,7 +63,8 @@ export const P: PlayState = {
   vel: null, viewAnim: null, // pan inertia and animated view moves
   findCursor: asCell(0), seed: 0, dirtyFrame: true, raf: 0, winShown: false,
   layout: '',        // starting layout of the open game (core/level.ts LAYOUTS), '' for saves made before it was kept
-  winT: null,        // when the win celebration started (now() clock); the board flattens into pixel art after it
+  winT: null,        // when the win celebration started (now() clock): the top bar and tray fade away after it
+  winPanelAt: null,  // when the win panel showed (now() clock), and the top bar and tray faded back
   winPanelTimer: 0,  // pending setTimeout that shows the win panel (0: none)
 };
 

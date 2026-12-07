@@ -4,7 +4,7 @@ import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';
-import { flatten } from './effects.ts';
+import { presenting } from './effects.ts';
 import { fpsCap, pixelRatio } from '../ui/graphics.ts';
 import { frameLimiter } from '../core/graphics.ts';
 import { perfFrame } from './perf.ts';
@@ -51,6 +51,7 @@ function frame(ts: number) {
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
   applyBeadLook(r);
   r.beginSprites();
+  const pr = presenting(t), ta = 1 - pr; // the tray fades away while the finished picture is presented
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
   const boardSel = P.sel && P.sel.src === 'board';
@@ -63,14 +64,14 @@ function frame(ts: number) {
     for (let o = 0; o < cnt; o++, k++) {
       if (k >= vis) break slots;
       const p = slotPos(k);
-      if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0); continue; }
+      if (o >= hiddenFrom) { r.sprite(p.x, p.y, rad, [0, 0, 0], 1, boardSel ? 1 : 0, ta); continue; }
       const sel = o < out || (selTray && selTray.color === c && o - out < selTray.count) ? 1 : 0;
-      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.symbols[c]);
+      r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, ta, r.symbols[c]);
     }
   }
   for (; k < vis; k++) {
     const p = slotPos(k);
-    r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0);
+    r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0, ta);
   }
   drawLifted(r, t);
   drawFlights(r, t);
@@ -84,13 +85,12 @@ function frame(ts: number) {
     r.sprite(s.x, s.y, s.r * (1 - a * 0.5), s.rgb, 3, 0, 1 - a);
   }
   P.sparkles = sk;
-  const fl = flatten(t);
   r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0,
-    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE, flatten: fl });
+    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE });
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) ||
-    (fl > 0 && fl < 1) || (P.winT !== null && P.game.won && fl === 0);
+    (P.winT !== null && (P.winPanelAt === null || t - P.winPanelAt < 0.5));
   const more = !!(anim || P.dirtyFrame);
   if (more) kick();
   perfFrame(ts, performance.now() - cpu0, more);
