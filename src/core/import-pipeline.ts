@@ -2,17 +2,35 @@
 // autoSettings() picks the defaults that batch imports use as-is and the import editor starts from.
 import { detectScale, buildLevel } from './pixel-art.ts';
 import { fitGrid, sampleGrid } from './grid-fit.ts';
-import { guessBackground, backgroundMask, backgroundCells, areaAt, isBackgroundColor, CUT } from './background.js';
-import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.js';
+import { guessBackground, backgroundMask, backgroundCells, areaAt, isBackgroundColor, CUT } from './background.ts';
+import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.ts';
+import type { Grid, Sampled } from './grid-fit.ts';
+import type { BgCache } from './background.ts';
+import type { ReduceOptions } from './palette-reduce.ts';
+import type { Level } from './types.ts';
+
+/** A point in source pixels. */
+export type Point = [number, number];
+/** The background step's settings (see background.ts), with hand-picked areas as source-pixel points. */
+export interface ImportBg { mode: string; colors: number[]; tol: number; cut?: Point[]; keep?: Point[] }
+export interface ImportSettings { grid: Grid; bg: ImportBg; colors: ReduceOptions }
+/** Choices carried over from another picture (bulk imports). */
+export interface ImportPrefs { bg?: Pick<ImportBg, 'mode' | 'tol' | 'colors'>; colors?: ReduceOptions }
+/** How the grid was found: an exact upscale, a fitted grid, or one cell per pixel. */
+export interface Detected { grid: Grid; how: 'exact' | 'fit' | 'pixels'; confidence: number }
+/** Cells with the transparent margins cropped off, and where the crop starts. */
+export interface Trimmed { W: number; H: number; cells: Uint32Array; x0: number; y0: number }
+/** The background step's result: cropped cells, the sampled grid's mask (null when off) and the cache to reuse. */
+export interface BgResult extends Trimmed { mask: Uint8Array | null; enclosed: number; cache: BgCache }
 
 /**
  * Settings shape: {grid: {px, ox, py, oy}, bg: {mode, colors, tol, cut, keep},
  * colors: {merge, rare, max, pick, alike, alikeFirst, outlines}} (see reduceColors). bg.cut and bg.keep (optional)
  * are areas picked by hand, each as an [x, y] point in source pixels so they survive grid changes (see tapBackground).
  */
-export const PIXELS = { px: 1, ox: 0, py: 1, oy: 0 };
+export const PIXELS: Grid = { px: 1, ox: 0, py: 1, oy: 0 };
 
-function countColorsUpTo(px, limit) {
+function countColorsUpTo(px: Uint32Array, limit: number) {
   const set = new Set();
   for (let i = 0; i < px.length; i++) {
     const p = px[i];
@@ -28,7 +46,7 @@ function countColorsUpTo(px, limit) {
  * with many colors (JPEG, smooth resizes), a fitted grid. Clean art with few colors is kept 1:1.
  * Returns {grid, how: 'exact'|'fit'|'pixels', confidence}.
  */
-export function detectGrid(w, h, px) {
+export function detectGrid(w: number, h: number, px: Uint32Array): Detected {
   const sc = detectScale(w, h, px, 0);
   if (sc.sx > 1 || sc.sy > 1) return { grid: { px: sc.sx, ox: sc.ox, py: sc.sy, oy: sc.oy }, how: 'exact', confidence: 1 };
   if (w * h > 64 && countColorsUpTo(px, 64) > 64) {
@@ -43,11 +61,11 @@ export function detectGrid(w, h, px) {
  * another picture (bulk imports): {bg: {mode, tol, colors}, colors}. The grid is always detected per picture, and so
  * is the background color unless this picture's border gives no guess (then prefs.bg.colors are used).
  */
-export function autoSettings(w, h, px, prefs = null) {
+export function autoSettings(w: number, h: number, px: Uint32Array, prefs: ImportPrefs | null = null) {
   const detect = detectGrid(w, h, px);
   const s = sampleGrid(w, h, px, detect.grid);
   const bgGuess = guessBackground(s.W, s.H, s.cells);
-  const settings = {
+  const settings: ImportSettings = {
     grid: { ...detect.grid },
     bg: { mode: 'off', colors: bgGuess, tol: 6 },
     // A fitted (noisy) grid leaves near-duplicates and specks of blended color; clean those up by default.
@@ -64,7 +82,7 @@ export function autoSettings(w, h, px, prefs = null) {
 }
 
 /** Crop fully transparent rows and columns off the edges. */
-export function trimGaps(W, H, cells) {
+export function trimGaps(W: number, H: number, cells: Uint32Array): Trimmed {
   let x0 = W, x1 = -1, y0 = H, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if ((cells[y * W + x] >>> 24) < 128) continue;
@@ -78,16 +96,16 @@ export function trimGaps(W, H, cells) {
 }
 
 /** The sampled cell under a source-pixel point (clamped to the grid), or -1 outside the picture. */
-export function cellAt(sampled, sx, sy) {
+export function cellAt(sampled: Pick<Sampled, 'xs' | 'ys' | 'W'>, sx: number, sy: number) {
   const { xs, ys, W } = sampled;
   if (!(sx >= 0 && sy >= 0 && sx < xs[xs.length - 1] && sy < ys[ys.length - 1])) return -1;
-  const find = (spans, v) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]) return i / 2; return spans.length / 2 - 1; };
+  const find = (spans: Float64Array, v: number) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]) return i / 2; return spans.length / 2 - 1; };
   return find(ys, sy) * W + find(xs, sx);
 }
 
 /** bg.cut / bg.keep points as cell indices of a sampled grid. */
-function areaCells(sampled, bg) {
-  const at = (pts) => (pts || []).map(([x, y]) => cellAt(sampled, x, y)).filter((i) => i >= 0);
+function areaCells(sampled: Sampled, bg: ImportBg) {
+  const at = (pts: Point[] | undefined) => (pts || []).map(([x, y]) => cellAt(sampled, x, y)).filter((i) => i >= 0);
   return { cut: at(bg.cut), keep: at(bg.keep) };
 }
 
@@ -97,7 +115,7 @@ function areaCells(sampled, bg) {
  * background-colored beads (see backgroundMask). `cache` (returned too) can be passed back while the sampled grid
  * and the mode, colors and tolerance stay the same (sameBgCache), so picking areas doesn't redo the whole picture.
  */
-export function applyBackground(sampled, bg, cache = {}) {
+export function applyBackground(sampled: Sampled, bg: ImportBg, cache: BgCache = {}): BgResult {
   const { W, H } = sampled;
   if (bg.mode === 'off') return { ...trimGaps(W, H, sampled.cells), mask: null, enclosed: 0, cache };
   const { mask, enclosed } = backgroundMask(W, H, sampled.cells, bg, areaCells(sampled, bg), cache);
@@ -116,18 +134,19 @@ export function applyBackground(sampled, bg, cache = {}) {
  * `cur`: applyBackground's result for these settings ({mask, cache}), to skip recomputing them.
  * Returns the new bg settings, or null when the tap changes nothing (a gap in the picture, or outside it).
  */
-export function tapBackground(sampled, bg, sx, sy, cur = null) {
+export function tapBackground(sampled: Sampled, bg: ImportBg, sx: number, sy: number,
+  cur: Pick<BgResult, 'mask' | 'cache'> | null = null): ImportBg | null {
   const { W, H, cells } = sampled, i = cellAt(sampled, sx, sy);
   if (i < 0 || (cells[i] >>> 24) < 128) return null;
-  const pt = [Math.round(sx * 100) / 100, Math.round(sy * 100) / 100];
+  const pt: Point = [Math.round(sx * 100) / 100, Math.round(sy * 100) / 100];
   const cut = bg.cut || [], keep = bg.keep || [];
-  const cache = cur && cur.cache && cur.cache.bgc ? cur.cache : {}, bgc = cache.bgc || (cache.bgc = backgroundCells(cells, bg));
+  const cache: BgCache = cur && cur.cache && cur.cache.bgc ? cur.cache : {}, bgc = cache.bgc || (cache.bgc = backgroundCells(cells, bg));
   const mask = cur && cur.mask;
-  const removed = (b) => b.mode !== 'off' &&
+  const removed = (b: ImportBg) => b.mode !== 'off' &&
     backgroundMask(W, H, cells, b, areaCells(sampled, b), sameBg(b, bg) ? cache : {}).mask[i] === CUT;
   // Hand-picked areas that hold the tapped cell
-  let area = null;
-  const inArea = ([x, y]) => {
+  let area: Uint8Array | null = null;
+  const inArea = ([x, y]: Point) => {
     area = area || areaAt(W, H, cells, bg, i, bgc);
     const j = cellAt(sampled, x, y);
     return j >= 0 && area[j] === 1;
@@ -154,19 +173,19 @@ export function tapBackground(sampled, bg, sx, sy, cur = null) {
 }
 
 /** Do two background settings give the same backgroundMask cache (same mode, colors and tolerance)? */
-export const sameBgCache = (a, b) => a.mode === b.mode && a.tol === b.tol && a.colors.length === b.colors.length &&
+export const sameBgCache = (a: ImportBg, b: ImportBg) => a.mode === b.mode && a.tol === b.tol && a.colors.length === b.colors.length &&
   a.colors.every((c, k) => c === b.colors[k]);
 const sameBg = sameBgCache;
 
 /** Colors step (W: grid width, for the outlines option): returns {cells, sourceColors, colorMap}. */
-export function applyColors(cells, opts, W = 0) {
+export function applyColors(cells: Uint32Array, opts: ReduceOptions, W = 0) {
   const counts = countColors(cells);
   const map = reduceColors(counts, opts, opts.outlines && W ? countEdges(cells, W) : null);
   return { cells: recolor(cells, map), sourceColors: counts.size, colorMap: map };
 }
 
 /** Run all three steps. Returns {level, sampled, cut, sourceColors}. Throws if nothing is left. */
-export function processImage(w, h, px, settings) {
+export function processImage(w: number, h: number, px: Uint32Array, settings: ImportSettings) {
   const sampled = sampleGrid(w, h, px, settings.grid);
   const cut = applyBackground(sampled, settings.bg);
   const col = applyColors(cut.cells, settings.colors, cut.W);
@@ -174,7 +193,9 @@ export function processImage(w, h, px, settings) {
 }
 
 /** Import without the editor: automatic settings (plus `prefs`, see autoSettings). Returns {level, scale, tolerant}. */
-export function imageToLevel(w, h, data, prefs = null) {
+export function imageToLevel(w: number, h: number, data: Uint8Array | Uint8ClampedArray, prefs: ImportPrefs | null = null):
+  { level: Level; scale: { sx: number; ox: number; sy: number; oy: number }; tolerant: boolean } {
+
   const px = new Uint32Array(data.buffer, data.byteOffset, w * h);
   const auto = autoSettings(w, h, px, prefs);
   const g = auto.settings.grid;

@@ -1,11 +1,17 @@
 // Look-alike colors: which palette colors get a symbol, and which one, judged by memory distance (core/memory-distance.js).
-import { seen, closePairs, simulateLinear } from './memory-distance.js';
+import { seen, closePairs, simulateLinear } from './memory-distance.ts';
+
+/** A look-alike rule: colors closer than `mark` get symbols, and symbols stay apart within `share`. */
+export interface SymbolRule { mark: number; share: number }
+type Graph = Map<number, Map<number, number>>;
+type PickClass = (v: number, taken: Set<number>, given: Map<number, number>) => number;
 
 /**
  * Symbol settings. `mark`: colors closer than this (memory distance) must look different, so at most one of them
  * stays plain. `share`: colors closer than this never get the same symbol (they may both stay plain).
  */
-export const SIMILARITY = { off: 0, close: { mark: 1.5, share: 3 }, similar: { mark: 2.5, share: 4.5 } };
+export const SIMILARITY: Record<string, SymbolRule | 0> =
+  { off: 0, close: { mark: 1.5, share: 3 }, similar: { mark: 2.5, share: 4.5 } };
 export const DEFAULT_SIMILARITY = 'close';
 /** Color vision for judging similarity. */
 export const VISIONS = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
@@ -14,18 +20,20 @@ export const SYMBOLS = 17;
 /** Symbol ids in the order they are handed out; render/bead-styles.js draws them, most distinct first. */
 export const SYMBOL_IDS = Array.from({ length: SYMBOLS }, (_, i) => i);
 
-const toSrgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** An sRGB color (0..255) as someone with the given color vision sees it. */
-export function simulate(r, g, b, vision) {
+export function simulate(r: number, g: number, b: number, vision: string) {
   if (vision === 'typical' || !VISIONS.includes(vision)) return [r, g, b];
   return simulateLinear(r, g, b, vision).map(toSrgb);
 }
 
 /** DSatur graph coloring: each node gets the smallest class none of its neighbors has, most constrained first. */
-function dsatur(nodes, adj, pick) {
-  const m = nodes.length, at = new Map(nodes.map((v, k) => [v, k])), cls = new Map(), seenBy = nodes.map(() => new Set());
-  const sat = new Int32Array(m), deg = Int32Array.from(nodes, (v) => adj.get(v).size), done = new Uint8Array(m);
+function dsatur(nodes: number[], adj: Graph, pick: PickClass) {
+
+  const m = nodes.length, at = new Map(nodes.map((v, k) => [v, k])), cls = new Map<number, number>();
+  const seenBy = nodes.map(() => new Set<number>());
+  const sat = new Int32Array(m), deg = Int32Array.from(nodes, (v) => adj.get(v)!.size), done = new Uint8Array(m);
   for (let left = m; left > 0; left--) {
     let b = -1;
     for (let k = 0; k < m; k++) {
@@ -34,7 +42,7 @@ function dsatur(nodes, adj, pick) {
     }
     const c = pick(nodes[b], seenBy[b], cls);
     cls.set(nodes[b], c); done[b] = 1;
-    for (const u of adj.get(nodes[b]).keys()) {
+    for (const u of adj.get(nodes[b])!.keys()) {
       const k = at.get(u);
       if (k !== undefined && !done[k] && !seenBy[k].has(c)) { seenBy[k].add(c); sat[k]++; }
     }
@@ -49,33 +57,38 @@ function dsatur(nodes, adj, pick) {
  * - Colors with symbols never share one with a color closer than rule.share, so even fairly close colors don't
  *   look like a match. When there are more such neighbors than symbols, the farthest ones share.
  */
-export function assignSymbols(palette, rule = SIMILARITY[DEFAULT_SIMILARITY], vision = 'typical', counts = null) {
+export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null | undefined = SIMILARITY[DEFAULT_SIMILARITY],
+  vision = 'typical', counts: ArrayLike<number> | null = null) {
   const n = palette.length / 3, out = new Uint8Array(n + 1).fill(NO_SYMBOL);
   if (!rule || !(rule.mark > 0) || n > 4096) return out;
   const cols = Array.from({ length: n }, (_, i) => seen(palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2], vision));
   const pairs = closePairs(cols, Math.max(rule.mark, rule.share));
-  const weight = (i) => (counts ? counts[i + 1] || 0 : 1);
+  const weight = (i: number) => (counts ? counts[i + 1] || 0 : 1);
 
   // 1. Look-alike groups: color the "must differ" graph; the heaviest class of each group stays plain.
-  const adj = new Map();
-  const link = (g, i, j, M) => { if (!g.has(i)) g.set(i, new Map()); if (!g.has(j)) g.set(j, new Map()); g.get(i).set(j, M); g.get(j).set(i, M); };
+  const adj: Graph = new Map();
+  const link = (g: Graph, i: number, j: number, M: number) => {
+    if (!g.has(i)) g.set(i, new Map()); if (!g.has(j)) g.set(j, new Map()); g.get(i)!.set(j, M); g.get(j)!.set(i, M);
+  };
   for (const e of pairs) if (e.M < rule.mark) link(adj, e.i, e.j, e.M);
   const nodes = [...adj.keys()].sort((a, b) => a - b);
   const cls = dsatur(nodes, adj, (v, taken) => { let c = 0; while (taken.has(c)) c++; return c; });
-  const plain = new Set(), done = new Set();
+  const plain = new Set<number>(), done = new Set<number>();
   for (const s of nodes) {
     if (done.has(s)) continue;
-    const group = [s], w = new Map();
+    const group = [s], w = new Map<number, number>();
     done.add(s);
-    for (let k = 0; k < group.length; k++) for (const u of adj.get(group[k]).keys()) if (!done.has(u)) { done.add(u); group.push(u); }
-    for (const v of group) w.set(cls.get(v), (w.get(cls.get(v)) || 0) + weight(v));
+    for (let k = 0; k < group.length; k++) {
+      for (const u of adj.get(group[k])!.keys()) if (!done.has(u)) { done.add(u); group.push(u); }
+    }
+    for (const v of group) w.set(cls.get(v)!, (w.get(cls.get(v)!) || 0) + weight(v));
     let best = -1;
-    for (const [c, x] of w) if (best < 0 || x > w.get(best) || (x === w.get(best) && c < best)) best = c;
+    for (const [c, x] of w) if (best < 0 || x > w.get(best)! || (x === w.get(best) && c < best)) best = c;
     for (const v of group) if (cls.get(v) === best) plain.add(v);
   }
 
   // 2. Symbols: colors that need one, kept apart from every color with a symbol closer than rule.share.
-  const marked = nodes.filter((v) => !plain.has(v)), apart = new Map(marked.map((v) => [v, new Map()]));
+  const marked = nodes.filter((v) => !plain.has(v)), apart: Graph = new Map(marked.map((v) => [v, new Map()]));
   for (const e of pairs) if (e.M < rule.share && apart.has(e.i) && apart.has(e.j)) link(apart, e.i, e.j, e.M);
   const ids = dsatur(marked, apart, (v, taken, given) => {
     const free = SYMBOL_IDS.find((id) => !taken.has(id));
@@ -84,7 +97,8 @@ export function assignSymbols(palette, rule = SIMILARITY[DEFAULT_SIMILARITY], vi
     let best = SYMBOL_IDS[0], bestD = -1;
     for (const id of SYMBOL_IDS) {
       let d = Infinity;
-      for (const [u, M] of apart.get(v)) if (given.get(u) === id) d = Math.min(d, M);
+      for (const [u, M] of apart.get(v)!) if (given.get(u) === id) d = Math.min(d, M);
+
       if (d > bestD) { bestD = d; best = id; }
     }
     return best;

@@ -7,10 +7,10 @@ import { showFolder, pickFolder, bulkFolderName } from './folders.js';
 import { UPLOADS } from '../core/folders.ts';
 import { settings, saveSettings } from './settings.js';
 import { decodePicture } from '../platform/image-files.js';
-import { autoSettings, applyBackground, applyColors, tapBackground, sameBgCache, PIXELS } from '../core/import-pipeline.js';
+import { autoSettings, applyBackground, applyColors, tapBackground, sameBgCache, PIXELS } from '../core/import-pipeline.ts';
 import { sampleGrid } from '../core/grid-fit.ts';
 import { buildLevel } from '../core/pixel-art.ts';
-import { ENCLOSED } from '../core/background.js';
+import { ENCLOSED } from '../core/background.ts';
 import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll, setItemFrame } from './import-bulk.js';
 
 const MAX_SLIDER = 128; // the max-colors slider tops out here ("All" past it)

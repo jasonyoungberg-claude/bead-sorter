@@ -1,7 +1,7 @@
 // WebGL2 renderer. The board is one full-screen fragment shader that reads per-cell data from
 // integer textures, so cost depends on screen pixels, not board size. Tray and flying beads are instanced sprites.
 import { STYLE_COMMON, BOARD_STYLED, shapeIndex } from './bead-styles.js';
-import { assignSymbols, NO_SYMBOL } from '../core/symbols.js';
+import { assignSymbols, NO_SYMBOL } from '../core/symbols.ts';
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);

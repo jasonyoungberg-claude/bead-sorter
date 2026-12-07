@@ -1,12 +1,13 @@
 // A few original starter pictures so the game is playable before importing anything.
 import { buildLevel } from './pixel-art.ts';
+import type { Level } from './types.ts';
 
-const hex = (h) => {
+const hex = (h: string) => {
   const n = parseInt(h.slice(1), 16);
   return (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; // ABGR
 };
 
-function fromAscii(rows, pal) {
+function fromAscii(rows: string[], pal: Record<string, string>) {
   const H = rows.length, W = rows[0].length, px = new Uint32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = rows[y][x];
@@ -105,7 +106,8 @@ function planet() {
   return buildLevel(W, H, px);
 }
 
-export function sampleLevels() {
+export function sampleLevels(): { name: string; level: Level }[] {
+
   return [
     { name: 'Little heart', level: heart() },
     { name: 'Cactus', level: cactus() },

@@ -4,13 +4,13 @@
 import { $, toast, longPressMenu } from './dom.js';
 import { store } from '../platform/storage.js';
 import { pack, unpack } from '../core/pack.ts';
-import { sampleLevels } from '../core/samples.js';
+import { sampleLevels } from '../core/samples.ts';
 import { openLevel } from '../play/session.js';
 import {
   UPLOADS, STARTERS, DEBUG, STARTER_SAVED, boardsIn, isStarted, isProtectedBoard, starterId, debugId, splitBuiltins,
   hasProgress,
 } from '../core/folders.ts';
-import { TEST_BOARDS } from '../core/test-boards.js';
+import { TEST_BOARDS } from '../core/test-boards.ts';
 import { currentFolder, renderFolderBar, renderFolderCards, moveBoard } from './folders.js';
 import { showTestBoards } from './dev.js';
 import { boardSort, boardSortReverse } from './board-sort.js';

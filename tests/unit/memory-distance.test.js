@@ -1,7 +1,7 @@
 // Memory distance (core/memory-distance.js) and color names (core/color-names.js).
 import { describe, it, expect } from 'vitest';
-import { memoryDistanceRGB as M, memoryDistance, seen, closePairs, confusion, noticeable } from '../../src/core/memory-distance.js';
-import { nameDistribution, nameOverlap, topName } from '../../src/core/color-names.js';
+import { memoryDistanceRGB as M, memoryDistance, seen, closePairs, confusion, noticeable } from '../../src/core/memory-distance.ts';
+import { nameDistribution, nameOverlap, topName } from '../../src/core/color-names.ts';
 
 const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 const m = (a, b, v) => M(hex(a), hex(b), v);

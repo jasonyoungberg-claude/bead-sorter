@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.js';
+import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.ts';
 import { sampleGrid } from '../../src/core/grid-fit.ts';
 import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.js';
 

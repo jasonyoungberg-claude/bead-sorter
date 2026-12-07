@@ -1,7 +1,7 @@
 // Look-alike colors and their symbols (core/symbols.js), and bead shape names (render/bead-styles.js).
 import { describe, it, expect } from 'vitest';
-import { assignSymbols, simulate, SIMILARITY, SYMBOL_IDS, NO_SYMBOL } from '../../src/core/symbols.js';
-import { memoryDistanceRGB } from '../../src/core/memory-distance.js';
+import { assignSymbols, simulate, SIMILARITY, SYMBOL_IDS, NO_SYMBOL } from '../../src/core/symbols.ts';
+import { memoryDistanceRGB } from '../../src/core/memory-distance.ts';
 import { shapeIndex, BEAD_SHAPES } from '../../src/render/bead-styles.js';
 
 const hexes = (...h) => new Uint8Array(h.flatMap((x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16))));

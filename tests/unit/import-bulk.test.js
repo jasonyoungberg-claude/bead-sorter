@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sharedDefaults, applyShared, bulkWarnings } from '../../src/core/import-bulk.js';
+import { sharedDefaults, applyShared, bulkWarnings } from '../../src/core/import-bulk.ts';
 
 const auto = (how, bg = [0xffffff], merge = how === 'fit' ? 8 : 0) => ({
   detect: { how, grid: how === 'pixels' ? { px: 1, ox: 0, py: 1, oy: 0 } : { px: 4, ox: 1, py: 4, oy: 2 } },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { scramble, trayPlan, rng, LAYOUTS } from '../../src/core/level.js';
-import { sampleLevels } from '../../src/core/samples.js';
+import { scramble, trayPlan, rng, LAYOUTS } from '../../src/core/level.ts';
+import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
 
 const counts = (arr, n) => {

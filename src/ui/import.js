@@ -3,7 +3,7 @@
 // Pictures open in the import editor (ui/import-editor.js), one after another; addPictures() adds without it.
 import { $, toast } from './dom.js';
 import { expandFiles, decodeBlob } from '../platform/image-files.js';
-import { imageToLevel } from '../core/import-pipeline.js';
+import { imageToLevel } from '../core/import-pipeline.ts';
 import { addLevel, renderLibrary } from './library.js';
 import { showFolder, bulkFolderName } from './folders.js';
 import { UPLOADS } from '../core/folders.ts';

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { holeUnits, groupFill } from '../../src/core/placement.ts';
-import { rng } from '../../src/core/level.js';
-import { sampleLevels } from '../../src/core/samples.js';
+import { rng } from '../../src/core/level.ts';
+import { sampleLevels } from '../../src/core/samples.ts';
 import { makeLevel } from './helpers.js';
 
 const DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];

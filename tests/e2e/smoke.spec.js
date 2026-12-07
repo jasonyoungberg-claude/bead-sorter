@@ -1,7 +1,7 @@
 // End-to-end smoke test: boots the built app in Chromium and plays a few moves through the real UI.
 // It reads game state through the `window.__bs` debug handle that main.js exposes.
 import { test, expect } from '@playwright/test';
-import { TEST_BOARDS } from '../../src/core/test-boards.js';
+import { TEST_BOARDS } from '../../src/core/test-boards.ts';
 import { gif } from '../unit/anim-encode.js';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical

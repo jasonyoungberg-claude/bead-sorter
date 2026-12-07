@@ -4,8 +4,8 @@ import { $, toast } from './dom.js';
 import { addLevel } from './library.js';
 import { showFolder } from './folders.js';
 import { decodePicture } from '../platform/image-files.js';
-import { autoSettings, processImage } from '../core/import-pipeline.js';
-import { sharedDefaults, applyShared, bulkWarnings } from '../core/import-bulk.js';
+import { autoSettings, processImage } from '../core/import-pipeline.ts';
+import { sharedDefaults, applyShared, bulkWarnings } from '../core/import-bulk.ts';
 import { tunePicture, refreshPanel, viewMode, closeImporter } from './import-editor.js';
 
 /** items: [{name, w, h, px, thumb, auto, own, include, level, crop, sourceColors, err, warn, el, anim, frame}] */

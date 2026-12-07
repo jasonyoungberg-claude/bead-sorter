@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toOklab, fromOklab, colorDistance, countColors, countEdges, reduceColors, recolor } from '../../src/core/palette-reduce.js';
+import { toOklab, fromOklab, colorDistance, countColors, countEdges, reduceColors, recolor } from '../../src/core/palette-reduce.ts';
 import { px } from './helpers.js';
 
 const rgb = (r, g, b) => (b << 16) | (g << 8) | r;

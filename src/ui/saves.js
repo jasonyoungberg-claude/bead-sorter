@@ -11,7 +11,7 @@ import { store } from '../platform/storage.js';
 import { reloadApp } from '../platform/builds.js';
 import { STORAGE_SUFFIX } from '../platform/build-info.js';
 import { compress, decompress, toBase64, fromBase64, writeFile } from '../platform/save-files.js';
-import { encodeSave, decodeSave } from '../core/save-file.js';
+import { encodeSave, decodeSave } from '../core/save-file.ts';
 import { confirmTier } from './confirm.js';
 import { offerUndo, withUndoAfterReload } from './undo.js';
 import { snapshotBoards, restoreBoards } from './library.js';

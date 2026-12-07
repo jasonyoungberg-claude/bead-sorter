@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { guessBackground, removeBackground, backgroundMask, areaAt, isBackgroundColor, KEEP, CUT, ENCLOSED } from '../../src/core/background.js';
+import { guessBackground, removeBackground, backgroundMask, areaAt, isBackgroundColor, KEEP, CUT, ENCLOSED } from '../../src/core/background.ts';
 import { pixelsFromAscii } from './helpers.js';
 
 const PAL = { w: [250, 250, 250], v: [246, 248, 247], r: [220, 40, 40], k: [10, 10, 10],

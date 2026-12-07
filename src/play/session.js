@@ -9,7 +9,7 @@ import { offerUndo, placeUndo } from '../ui/undo.js';
 import { store } from '../platform/storage.js';
 import { unlockAudio } from '../platform/audio.js';
 import { pack, unpack } from '../core/pack.ts';
-import { scramble, LAYOUTS } from '../core/level.js';
+import { scramble, LAYOUTS } from '../core/level.ts';
 import { Game, decodeHistory, stateFitsLevel } from '../core/game.ts';
 import { P, ensureRenderer } from './state.js';
 import { layout, fitView } from './view.js';

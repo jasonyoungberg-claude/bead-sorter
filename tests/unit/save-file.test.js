@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encodeSave, decodeSave } from '../../src/core/save-file.js';
+import { encodeSave, decodeSave } from '../../src/core/save-file.ts';
 import { pack } from '../../src/core/pack.ts';
 
 const data = () => ({
