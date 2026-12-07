@@ -2,6 +2,7 @@
 // The bridge (android/.../HapticsPlugin.java) plays the first effect in each list the phone supports, so effects can
 // be retuned or added here in a web update without a new APK. The web Vibration API is never used.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { COMPLETE_PAUSE, UNLOCK_DELAY, landingTick } from '../core/feel.ts';
 
 /** One effect for the bridge to try; it plays the first in a list that the phone supports. */
 type Effect =
@@ -50,22 +51,17 @@ function play(effects: Effect[], usage: string) {
 const prims = (...steps: [string, number, number?][]): Effect =>
   ({ type: 'primitives', steps: steps.map(([p, scale, delay = 0]) => ({ p, scale, delay })) });
 const predefined = (id: string): Effect => ({ type: 'predefined', id });
-const oneShot = (ms: number, amplitude: number): Effect => ({ type: 'oneShot', ms, amplitude });
 
-// Each effect lists the richest version first, then fallbacks for older phones.
+// Each effect lists the richest version first, then fallbacks for older phones. Routine effects have no one-shot
+// vibration fallback on purpose: a buzzy haptic is worse than none, so phones without primitives stay quiet for them.
+const UNLOCK_MS = Math.round(UNLOCK_DELAY * 1000);
 const FX = {
-  tap: [prims(['click', 0.45]), predefined('tick'), oneShot(12, 70)],
-  long: [prims(['click', 0.8]), predefined('click'), oneShot(18, 130)],
-  complete: [prims(['quickRise', 0.3], ['click', 0.6]), predefined('click'), oneShot(20, 140)],
-  unlock: [prims(['quickRise', 0.3], ['click', 0.6], ['tick', 0.5, 90], ['tick', 0.7, 70]), predefined('doubleClick'),
-    oneShot(20, 140)],
-  error: [prims(['thud', 0.5]), prims(['click', 0.5], ['click', 0.4, 60]), predefined('doubleClick'), oneShot(25, 110)],
-  win: [
-    { type: 'envelope', sharpness: 0.2, points: [[0.5, 0.3, 280], [0.8, 0.7, 120], [0.3, 0.5, 120], [0, 0.4, 260]] },
-    prims(['slowRise', 0.4], ['click', 0.8], ['tick', 0.5, 110], ['tick', 0.3, 110]),
-    predefined('heavyClick'),
-    { type: 'waveform', timings: [0, 30, 90, 15], amplitudes: [0, 160, 0, 80] },
-  ],
+  tap: [prims(['tick', 0.4]), predefined('tick')],
+  long: [prims(['tick', 0.55]), predefined('tick')],
+  complete: [prims(['quickRise', 0.25], ['click', 0.7]), predefined('click')],
+  unlock: [prims(['quickRise', 0.25], ['click', 0.7], ['click', 0.5, UNLOCK_MS - 150]),
+    prims(['click', 0.7], ['click', 0.5, UNLOCK_MS]), predefined('doubleClick')],
+  win: [prims(['slowRise', 0.45], ['thud', 0.8, 40]), prims(['slowRise', 0.45], ['click', 0.9, 40]), predefined('heavyClick')],
 } satisfies Record<string, Effect[]>;
 
 /** Pulses at the given times (ms from now), each `len` ms long: [pause before each, ...]. */
@@ -75,32 +71,33 @@ function pauses(times: number[], len: number) {
 }
 
 let lastBeat = 0;
-function beat(scale: number, amp: number) {
+/** A soft tick for frequent events, at most one per 50 ms however many beads land. */
+function beat(scale: number) {
   const t = performance.now();
-  if (t - lastBeat < 60) return;
+  if (t - lastBeat < 50) return;
   lastBeat = t;
-  play([prims(['tick', scale]), oneShot(6, amp)], 'media');
+  play([prims(['lowTick', scale]), prims(['tick', scale * 0.5])], 'touch');
 }
 
 export const haptic = {
   tap() { const t = performance.now(); if (t - lastTap < 40) return; lastTap = t; play(FX.tap, 'touch'); },
   long() { play(FX.long, 'touch'); },
-  /** Selection rising in waves (seconds from now): a tick per wave, fading after the first few. */
+  /** Selection rising in rings (seconds from now): a tick for the tapped bead, then a soft tick per ring, fading. */
   rise(waves: number[]) {
-    const ms = waves.slice(0, 8).map((d) => Math.round(d * 1000));
-    const tick = Math.max(0, hapticsInfo()?.primitives?.['tick'] ?? 10);
-    const scale = (k: number) => (k < 2 ? 0.45 : 0.45 * Math.pow(0.65, k - 1));
-    const steps = pauses(ms, tick).map((d, k): [string, number, number] => ['tick', scale(k), d]);
-    const wave = pauses(ms, 6), timings: number[] = [], amplitudes: number[] = [];
-    wave.forEach((d, k) => { timings.push(d, 6); amplitudes.push(0, Math.round(80 * scale(k) / 0.45)); });
-    play([prims(...steps), { type: 'waveform', timings, amplitudes }], 'touch');
+    const ms = waves.slice(0, 6).map((d) => Math.round(d * 1000));
+    const len = (p: string) => Math.max(0, hapticsInfo()?.primitives?.[p] ?? 10);
+    const scale = (k: number) => (k ? 0.24 * Math.pow(0.8, k - 1) : 0.4);
+    const rich = pauses(ms, len('lowTick')).map((d, k): [string, number, number] => [k ? 'lowTick' : 'tick', scale(k), d]);
+    const plain = pauses(ms, len('tick')).map((d, k): [string, number, number] => ['tick', scale(k) * (k ? 0.5 : 1), d]);
+    play([prims(...rich), prims(...plain), predefined('tick')], 'touch');
   },
-  /** A bead taking off or landing: a very light tick, throttled so long runs stay a gentle patter. */
-  lift() { beat(0.06, 10); },
-  drop() { beat(0.1, 16); },
-  /** A color is finished; unlocked adds the tray-slot flourish (one effect, so neither cuts the other off). */
-  complete(unlocked: number | boolean) {
- play(unlocked ? FX.unlock : FX.complete, 'media'); },
-  error() { play(FX.error, 'touch'); },
+  /** A bead landing: a soft tick that grows a little as its color nears done (progress 0..1). */
+  land(progress: number, tray = false) { beat(tray ? 0.15 : landingTick(progress)); },
+  /** A color is finished (after the same pause as its chord); unlocked adds the tray-slot click, in one effect so
+   * neither cuts the other off. */
+  complete(unlocked: boolean) {
+    const fx = unlocked ? FX.unlock : FX.complete;
+    window.setTimeout(() => play(fx, 'media'), COMPLETE_PAUSE * 1000);
+  },
   win() { play(FX.win, 'media'); },
 };

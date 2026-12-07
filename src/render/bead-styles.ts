@@ -178,8 +178,8 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
 
 // A cell holding a bead (no hole shows). The bead sits flush with the cell, so instead of a drop shadow there is
 // only a thin seam around it, darker on the side away from the light. settle: 0 = loose, 1 = placed in its own
-// hole, faded toward its plain color.
-vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym){
+// hole, faded toward its plain color. sheen: 0..1 while a highlight sweeps across a bead that just fused (else < 0).
+vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym, float sheen){
   float d = sdBead(f, BEAD_R);
   float away = dot(sdGrad(f, BEAD_R, d, 0.0), -normalize(LIGHT.xy));
   float seam = smoothstep(0.028 + 0.8 * cssPx(aa), 0.0, d) * (0.5 + 0.5 * away);
@@ -188,7 +188,12 @@ vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sy
   bb.rgb = withSymbol(bb.rgb, f, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
   col = mix(col, bb.rgb, bb.a);
   if (sel) col = mix(col, vec3(1.0), 0.9 * smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f, BEAD_R + 0.04))));
-  return mix(col, mix(tc, bc, bb.a), FUSED_FADE * settle);
+  col = mix(col, mix(tc, bc, bb.a), FUSED_FADE * settle);
+  if (sheen >= 0.0 && sheen <= 1.0) { // a diagonal glint crossing the bead, top left to bottom right
+    float x = (f.x + f.y) * 0.7071 - mix(-0.55, 0.55, sheen);
+    col = mix(col, vec3(1.0), 0.3 * exp(-x * x / 0.006) * bb.a * sin(3.14159 * sheen));
+  }
+  return col;
 }
 
 // The cell seen from afar: one flat color (the board shows this when zoomed out).
@@ -202,10 +207,10 @@ float flashGlow(ivec2 c, uint t, bool fused){
   if (uFlash == 0 || !fused || (uFlash > 0 && int(t) != uFlash)) return 0.0;
   float d = length(vec2(c) + 0.5 - uFlashP);
   float w = (uFlashR - d) / uFlashW;
-  return 0.4 * exp(-w * w * 2.0);
+  return 0.45 * exp(-w * w * 2.0);
 }
-// How far the close-up look has replaced the flat one at this zoom.
-float detail(){ return smoothstep(2.5, 6.0, uScale); }
+// How far the close-up look has replaced the flat one at this zoom (and, after a win, before it flattens).
+float detail(){ return smoothstep(2.5, 6.0, uScale) * (1.0 - uFlatten); }
 
 // lifted: the bead is drawn as a sprite above its hole (play/lift.ts), so the cell shows its empty hole.
 vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float arr){
@@ -222,9 +227,16 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   if (empty) {
     col = prismHole(f, tc, aa, want, pulse, palSymbol(t));
   } else {
-    // A bead landing in its own hole fades toward its plain color over 0.35 s (no squash).
-    float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, uTime - arr) : 1.0) : 0.0;
-    col = beadCell(f, tc, bc, aa, settle, sel && !fused, palSymbol(bd)) + g * vec3(1.0, 0.97, 0.9);
+    // A landing bead squashes to 0.92 on contact, overshoots a little and rests (core/feel.ts landScale) with a
+    // brief glint; one landing in its own hole fades toward its plain color and a highlight sweeps across it. The
+    // color-complete ripple swells each bead a little as it passes.
+    float tau = uTime - arr;
+    bool landing = arr > 0.0 && tau >= 0.0 && tau < 0.3;
+    float sc = (landing ? 1.0 - 0.08 * exp(-tau * 14.0) * cos(tau * 38.0) : 1.0) * (1.0 + 0.25 * g);
+    float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, tau) : 1.0) : 0.0;
+    float sheen = fused && arr > 0.0 ? (tau - 0.06) / 0.3 : -1.0;
+    col = beadCell(f / sc, tc, bc, aa / sc, settle, sel && !fused, palSymbol(bd), sheen) + g * vec3(1.0, 0.95, 0.85);
+    if (landing) col += vec3(0.08) * exp(-tau * 30.0);
   }
   return mix(flatCol, col, k);
 }

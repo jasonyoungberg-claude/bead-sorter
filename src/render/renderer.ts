@@ -31,6 +31,7 @@ uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvas
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
+uniform float uFlatten; // 0..1: the finished board flattening into plain pixel art (play/effects.ts)
 uniform bool uSmooth; // anti-alias the borders between cells (off only for boards at the GPU's texture size limit)
 // Each cell's border color for that blend, close up (its pixel color) and zoomed out (its flat color). Bilinear
 // filtered, with a one-cell border of background around the board; uEdgeSize is their size in texels (w+2, h+2).
@@ -145,7 +146,7 @@ type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
 type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat';
 /** Uniforms the shaders declare (bead-styles.ts); each program has the ones it uses. */
 type Uniform = 'uAnim' | 'uBg' | 'uCanvasH' | 'uCells' | 'uDpr' | 'uEdgeSize' | 'uFlags' | 'uFlash' | 'uFlashP' | 'uFlashR' |
-  'uFlashW' | 'uFlat' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
+  'uFlashW' | 'uFlat' | 'uFlatten' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
 interface Program { p: WebGLProgram; u: Record<Uniform, WebGLUniformLocation | null> }
 /** The open board's textures; edge (border colors: target and flat) only where they fit on this GPU (edgeOk). */
 interface BoardTex {
@@ -162,6 +163,8 @@ export interface DrawState {
   selColor?: number;
   flash?: { color: number; r: number; x: number; y: number; w: number } | null;
   liftMin?: number;
+  /** 0..1: how far the finished picture has turned into plain pixel art (no holes, no bead shading). */
+  flatten?: number;
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
@@ -433,6 +436,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
       gl.uniform3f(u.uBg, BG[0]!, BG[1]!, BG[2]!);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
+      gl.uniform1f(u.uFlatten, s.flatten || 0);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
       bind(4, tex.edge?.tgt ?? null, u.uTgt); bind(5, tex.edge?.flat ?? null, u.uFlat); // own units even when unused

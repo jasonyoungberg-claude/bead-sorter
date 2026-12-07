@@ -58,6 +58,8 @@ function startGame(meta: Meta, level: Level, st: GameState, fit: boolean) {
   renderer.setLevel(level, st.beads);
   const game = new Game(level, st);
   applyDevRules(game);
+  if (P.winPanelTimer) { clearTimeout(P.winPanelTimer); P.winPanelTimer = 0; }
+  P.winT = game.won ? -1e9 : null; // a finished picture opens already flattened into pixel art
   Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
     pending: new Uint32Array(game.n + 1), findCursor: asCell(0), winShown: game.won, vel: null, viewAnim: null });
   P.layout = st.layout || '';

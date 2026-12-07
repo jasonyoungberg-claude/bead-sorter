@@ -2,7 +2,7 @@
 // order, from their lifted spots (or tray slots) into their holes (or tray slots). A move made from the same selection
 // while its stream is still launching joins that stream, and the beads alternate between the destinations.
 // Also tracks tray beads still waiting to leave (outgoing) next to P.pending (tray beads still arriving).
-import { P, renderer, now } from './state.ts';
+import { P, renderer, now, reducedMotion } from './state.ts';
 import type { Flight, FlightSrc, FlightDst, PlaySel } from './state.ts';
 import type { Renderer } from '../render/renderer.ts';
 import type { Game } from '../core/game.ts';
@@ -12,25 +12,28 @@ import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.ts';
 import { setArrival } from './loop.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
+import { flightTime, flightArc, launchGaps, nextGap, FLIGHT_TOTAL, FLIGHT_GAP } from '../core/feel.ts';
 
-const TOTAL = 1.6;       // a whole stream launches within about this long...
-const GAP = 0.05;        // ...with at most this between two beads
 const MAX_SPRITES = 2500; // longer streams only draw some of their flights; the rest land instantly
 
 /** Where a stream's beads go: board cells (filled from `next`) or the tray; `left` still to launch there. */
 type Dest = { kind: 'cell'; cells: Int32Array; next: number; left: number } | { kind: 'tray'; left: number };
-/** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. */
+/** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. The gap between
+ * launches shrinks from `gap` toward `min`, so a few beads are easy to follow and a big move still ends quickly. */
 interface Stream {
   id: number | null | undefined; c: number; cells: Int32Array | null; n: number; next: number; dests: Dest[];
-  rr: number; at: number; gap: number; sparse: number;
+  rr: number; at: number; gap: number; min: number; sparse: number;
 }
 type Point = { x: number; y: number; r: number };
 
 let game: Game | null = null, streams: Stream[] = [], outgoing: Uint32Array = null!, settle: { c: number; fn: () => void }[] = [], nextId = 1;
+/** Per color: beads on their way into holes of their own color (counted by the game already, not yet landed). */
+let incoming: Uint32Array = null!;
 function ensure() {
   if (game === P.game) return;
   game = P.game; streams = []; settle = [];
   outgoing = new Uint32Array(game ? game.n + 1 : 1);
+  incoming = new Uint32Array(game ? game.n + 1 : 1);
 }
 
 /** Tray beads of color c that a move has taken but that haven't taken off yet (still drawn in the tray). */
@@ -38,7 +41,7 @@ export function outgoingCount(c: number) { ensure(); return outgoing[c] || 0; }
 /** A fresh id for a new selection; moves from selections with the same id share a stream. */
 export function newSelId() { return nextId++; }
 
-const flightDur = (dist: number) => 0.17 + 0.11 * Math.min(1, dist / 500);
+const flightDur = (dist: number) => flightTime(dist, reducedMotion());
 const cellScreen = (i: number, lift = 0) => {
   const w = P.game.w, v = P.view, x = i % w, y = (i - x) / w;
   return { x: v.tx + (x + 0.5) * v.scale, y: v.ty + (y + 0.5 - LIFT * lift) * v.scale };
@@ -52,6 +55,7 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
   // waiting to leave, or a source bead hasn't arrived yet (e.g. moving beads an undo is still putting back).
   if (clash(from, to, c, k, t)) flushAll();
   const dest: Dest = to ? { kind: 'cell', cells: to, next: 0, left: k } : { kind: 'tray', left: k };
+  if (to) { const tg = P.game.target; let own = 0; for (let n = 0; n < k; n++) if (tg[to[n]!] === c) own++; incoming[c]! += own; }
   if (!to) P.pending[c]! += k;
   let n = k;
   if (res.from) holdCells(res.from);
@@ -74,10 +78,12 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
     joined.cells = concat(joined.cells!, from, joined.n);
     joined.n += k;
     joined.dests.push(dest);
-    joined.gap = Math.min(GAP, TOTAL / (joined.n - joined.next));
+    const left = joined.n - joined.next;
+    joined.gap = Math.min(joined.gap, FLIGHT_GAP, FLIGHT_TOTAL / left); joined.min = Math.min(joined.min, launchGaps(left).min);
     return;
   }
-  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, gap: Math.min(GAP, TOTAL / n),
+  const gaps = launchGaps(n);
+  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, gap: gaps.gap, min: gaps.min,
     sparse: Math.max(1, Math.ceil(n / MAX_SPRITES)) });
 }
 
@@ -166,14 +172,25 @@ function launch(s: Stream, t0: number, instant = false) {
   const f: Flight = { c, src, dst, t0, dur: flightDur(Math.hypot(dp.x - sp.x, dp.y - sp.y)) };
   if (dst.kind === 'cell') { renderer.setBead(dst.i, c); setArrival(dst.i, instant ? 0 : t0 + f.dur); }
   if (instant || k % s.sparse) { land(f, t0, true); return; }
-  P.flights.push(f);
-  sfx.lift(); haptic.lift();
+  P.flights.push(f); // no sound on take-off: the pickup already had one, and the landing gets the next
 }
 
 function land(f: Flight, t: number, silent = false) {
-  if (f.dst.kind === 'tray') P.pending[f.c] = Math.max(0, P.pending[f.c]! - 1);
-  else if (silent) setArrival(f.dst.i, Math.min(t, f.t0 + f.dur));
-  if (!silent) { sfx.drop(f.dst.kind === 'tray'); haptic.drop(); }
+  const c = f.c, g = P.game;
+  let own = false;
+  if (f.dst.kind === 'tray') P.pending[c] = Math.max(0, P.pending[c]! - 1);
+  else {
+    own = g.target[f.dst.i] === c;
+    if (own && incoming[c]) incoming[c]!--;
+    if (silent) setArrival(f.dst.i, Math.min(t, f.t0 + f.dur));
+  }
+  if (silent) return;
+  // How full the color looks once this bead is in: the game's count minus the beads still on their way.
+  const progress = g.total[c] ? Math.max(0, g.correct[c]! - incoming[c]!) / g.total[c]! : 0;
+  const x = f.dst.kind === 'cell' ? cellScreen(f.dst.i).x : trayTarget(c, 0).x, w = Math.max(1, P.boardRect.w);
+  const tray = f.dst.kind === 'tray';
+  sfx.land({ tray, own, progress, pan: ((x - P.boardRect.x) / w * 2 - 1) * 0.35 });
+  haptic.land(progress, tray);
 }
 
 /** Screen spot of the j-th still-arriving tray bead of color c (arrivals fill the color's last slots in order). */
@@ -191,11 +208,12 @@ function srcPos(s: FlightSrc): Point {
 }
 
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+/** A flight's spot at time t: eased along a shallow arc, a little larger at the top of it (closer to the eye). */
 function flightPos(f: Flight, t: number, arriving: Point | null = null) {
-  const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src);
+  const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src), up = Math.sin(Math.PI * q);
   const d = f.dst.kind === 'cell' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
-  const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = Math.sin(Math.PI * q) * Math.min(30, dist * 0.1);
-  return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) };
+  const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = up * flightArc(dist, reducedMotion());
+  return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) * (1 + 0.12 * up) };
 }
 
 /** Per frame, before anything is drawn: launch beads that are due, land finished flights, run settled callbacks.
@@ -203,7 +221,7 @@ function flightPos(f: Flight, t: number, arriving: Point | null = null) {
  * after the tray was drawn would stay invisible until something else redraws.) */
 export function updateFlights(t: number) {
   ensure();
-  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += s.gap; }
+  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += s.gap; s.gap = nextGap(s.gap, s.min); }
   streams = streams.filter((s) => s.next < s.n);
   const keep = [];
   for (const f of P.flights) {

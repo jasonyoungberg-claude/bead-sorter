@@ -4,13 +4,14 @@ import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';
+import { flatten } from './effects.ts';
 import { fpsCap, pixelRatio } from '../ui/graphics.ts';
 import { frameLimiter } from '../core/graphics.ts';
 import { perfFrame } from './perf.ts';
 import { applyBeadLook } from '../ui/beads.ts';
 
 let lastFrame = 0;
-let arrivalsUntil = 0; // board "pop" animations finish ~0.35s after their arrival time
+let arrivalsUntil = 0; // board landing animations (squash, sheen) finish ~0.35s after their arrival time
 const limiter = frameLimiter(); // frame-rate cap from the graphics settings
 
 export function kick() { P.dirtyFrame = true; if (!P.raf && P.game) P.raf = requestAnimationFrame(frame); }
@@ -83,11 +84,13 @@ function frame(ts: number) {
     r.sprite(s.x, s.y, s.r * (1 - a * 0.5), s.rgb, 3, 0, 1 - a);
   }
   P.sparkles = sk;
-  r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0, flash: P.flash,
-    liftMin: LIFT_MIN_SCALE });
+  const fl = flatten(t);
+  r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0,
+    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE, flatten: fl });
   P.dirtyFrame = false;
   // keep animating while something moves
-  const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t);
+  const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) ||
+    (fl > 0 && fl < 1) || (P.winT !== null && P.game.won && fl === 0);
   const more = !!(anim || P.dirtyFrame);
   if (more) kick();
   perfFrame(ts, performance.now() - cpu0, more);
