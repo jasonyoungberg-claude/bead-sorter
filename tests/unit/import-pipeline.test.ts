@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.ts';
 import { sampleGrid } from '../../src/core/grid-fit.ts';
 import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.ts';
-import type { BgResult, ImportBg } from '../../src/core/import-pipeline.ts';
+import type { BgResult, ImportBg, ImportSettings } from '../../src/core/import-pipeline.ts';
 
 const PAL = { w: [250, 250, 250], r: [220, 40, 40], k: [10, 10, 10], y: [240, 220, 40], b: [40, 60, 220] };
 const ART = pixelsFromAscii([
@@ -43,7 +43,7 @@ describe('autoSettings', () => {
 });
 
 describe('processImage', () => {
-  const base = { grid: PIXELS, bg: { mode: 'off', colors: [], tol: 6 }, colors: { merge: 0, max: 0, pick: 'common' } };
+  const base: ImportSettings = { grid: PIXELS, bg: { mode: 'off', colors: [], tol: 6 }, colors: { merge: 0, max: 0, pick: 'common' } };
 
   it('removes the background and trims the empty margin', () => {
     const r = processImage(ART.w, ART.h, ART.px, { ...base, bg: { mode: 'edges', colors: [(250 << 16) | (250 << 8) | 250], tol: 6 } });
@@ -112,7 +112,7 @@ describe('tapBackground', () => {
   });
 
   it('removes an enclosed area, then brings it back', () => {
-    const bg = { mode: 'edges', colors: [W], tol: 6 };
+    const bg = { mode: 'edges' as const, colors: [W], tol: 6 };
     expect(beads(bg)).toBe(35);
     const cut = tap(bg, 2, 2);
     expect(cut.cut).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('tapBackground', () => {
   });
 
   it('keeps a removed area that is part of the art', () => {
-    const bg = { mode: 'all', colors: [W], tol: 6 };
+    const bg = { mode: 'all' as const, colors: [W], tol: 6 };
     expect(beads(bg)).toBe(26);
     const kept = tap(bg, 6, 2);
     expect(kept.keep).toHaveLength(1);
@@ -134,7 +134,7 @@ describe('tapBackground', () => {
   });
 
   it('picks a new color and turns removal on', () => {
-    const bg = { mode: 'off', colors: [], tol: 6 };
+    const bg = { mode: 'off' as const, colors: [], tol: 6 };
     const on = tap(bg, 0, 0);
     expect(on).toMatchObject({ mode: 'edges', colors: [W] });
     expect(on.cut || []).toEqual([]); // the edge already removes it
@@ -158,7 +158,7 @@ describe('tapBackground', () => {
   });
 
   it('reuses the cache only to the same result', () => {
-    const bg = { mode: 'edges', colors: [W], tol: 6 };
+    const bg = { mode: 'edges' as const, colors: [W], tol: 6 };
     const first = applyBackground(sm, bg), next = tap(bg, 2, 2, first);
     const warm = applyBackground(sm, next, first.cache), cold = applyBackground(sm, next);
     expect(warm.enclosed).toBe(cold.enclosed);

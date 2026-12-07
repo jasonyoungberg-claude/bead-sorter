@@ -7,9 +7,12 @@ import type { Seen } from './memory-distance.ts';
 
 /** Shared borders: color → neighbor color → number of cell edges between them (countEdges). */
 export type Edges = Map<number, Map<number, number>>;
+/** How a merged color shows: its members' average, that average with their saturation, or the most common member. */
+export type ColorPick = 'mean' | 'vivid' | 'common';
+export const isColorPick = (x: unknown): x is ColorPick => x === 'mean' || x === 'vivid' || x === 'common';
 /** Options of reduceColors; see there. */
 export interface ReduceOptions {
-  merge?: number; rare?: number; max?: number; pick?: string; alike?: number; alikeFirst?: boolean; outlines?: boolean;
+  merge?: number; rare?: number; max?: number; pick?: ColorPick; alike?: number; alikeFirst?: boolean; outlines?: boolean;
 }
 
 const lin = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -162,7 +165,7 @@ export function reduceColors(counts: Map<number, number>, { merge = 0, rare = 0,
   let live = n0;
   const nn = new Int32Array(n0), nd = new Float64Array(n0);
   const d2 = (i: number, j: number) => (L[i] - L[j]) ** 2 + (A[i] - A[j]) ** 2 + (B[i] - B[j]) ** 2;
-  let mode = 'near'; // 'near': OKLab distance, 'alike': memory distance, 'ward': cost of a merge for max colors
+  let mode: 'near' | 'alike' | 'ward' = 'near'; // 'near': OKLab distance, 'alike': memory distance, 'ward': cost of a merge for max colors
   const cost = (i: number, j: number) => {
     if (mode === 'near') return d2(i, j);
     if (mode === 'alike') return mem(i, j);

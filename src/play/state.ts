@@ -4,6 +4,7 @@ import type { Game } from '../core/game.ts';
 import type { Level, Meta, Selection } from '../core/types.ts';
 import { asCell } from '../core/brand.ts';
 import type { CellIndex, ColorIndex } from '../core/brand.ts';
+import type { Layout } from '../core/level.ts';
 
 /** A selection on the play screen; moves from selections with the same id share a flight stream. */
 export type PlaySel = Selection & { id?: number };
@@ -15,9 +16,9 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** Tray layout (view.ts layout()): top y and height, slot size s, grid size, first slot's corner, slots shown. */
 export interface TrayLayout { y: number; h: number; s: number; cols: number; rows: number; ox: number; oy: number; shown: number }
 /** Where a flight starts: a board cell lifted to height h, or a fixed screen point of radius r. */
-export type FlightSrc = { kind: 'b'; i: number; h: number } | { kind: 'p'; x: number; y: number; r: number };
+export type FlightSrc = { kind: 'cell'; i: number; h: number } | { kind: 'point'; x: number; y: number; r: number };
 /** Where a flight lands: a board cell or the tray. */
-export type FlightDst = { kind: 'b'; i: number } | { kind: 't' };
+export type FlightDst = { kind: 'cell'; i: number } | { kind: 'tray' };
 /** One bead in the air. */
 export interface Flight { c: number; src: FlightSrc; dst: FlightDst; t0: number; dur: number }
 export interface Sparkle { x: number; y: number; vx: number; vy: number; t0: number; life: number; r: number; rgb: number[] }
@@ -32,7 +33,7 @@ export interface PlayState {
   flights: Flight[]; sparkles: Sparkle[]; flash: Flash | null; pending: Uint32Array; trayList: TrayEntry[];
   boardRect: Rect; tray: TrayLayout; t0: number;
   vel: { vx: number; vy: number } | null; viewAnim: ViewAnim | null;
-  findCursor: CellIndex; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: string;
+  findCursor: CellIndex; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: Layout | '';
 }
 
 export const canvas = document.getElementById('gl') as HTMLCanvasElement;

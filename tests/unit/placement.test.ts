@@ -73,14 +73,14 @@ describe('groupFill', () => {
   it('fills each group with a single other color when the counts allow it', () => {
     // Two equal halves: each half can only take the other's beads.
     const level = makeLevel(4, 2, [1, 1, 2, 2, 1, 1, 2, 2]);
-    for (const mode of ['groups', 'patches', 'swap']) {
+    for (const mode of ['groups', 'patches', 'swap'] as const) {
       expect([...groupFill(level, rng(2), mode)]).toEqual([2, 2, 1, 1, 2, 2, 1, 1]);
     }
   });
 
   it('keeps the bead counts and never uses a hole of the same color when another is possible', () => {
     for (const { level } of sampleLevels()) {
-      for (const mode of ['groups', 'patches', 'swap']) {
+      for (const mode of ['groups', 'patches', 'swap'] as const) {
         const n = level.palette.length / 3, beads = groupFill(level, rng(11), mode);
         const want = new Array(n + 1).fill(0), got = new Array(n + 1).fill(0);
         let placed = 0, N = 0;

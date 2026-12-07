@@ -3,6 +3,7 @@
 // Two developer rules (game.rules, set by ui/dev.ts, never saved) relax that: an endless tray, and drops into any hole.
 import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection, BoardSel, TraySel } from './types.ts';
 import { asCell, asColor } from './brand.ts';
+import { reverseRoute, routeOf } from './types.ts';
 import type { CellIndex, ColorIndex } from './brand.ts';
 
 type Pred = (j: number) => boolean;
@@ -202,7 +203,7 @@ export class Game {
     const tc = target[t]; // the tapped hole's color: the drop fills it and its empty neighbours of that color
     const to = this.costOrder(t, (j) => beads[j] === 0 && target[j] === tc, want);
     const k = to.length;
-    const rec: MoveRecord = { c, k, from: sel.src === 'board' ? sel.cells.slice(0, k) : null, to, unlock: -1 };
+    const rec: MoveRecord = sel.src === 'board' ? { c, k, from: sel.cells.slice(0, k), to, unlock: -1 } : { c, k, from: null, to, unlock: -1 };
     return this.commit(rec);
   }
 
@@ -221,7 +222,7 @@ export class Game {
     if (this.undoStack.length > 2000) this.undoStack.splice(0, this.undoStack.length - 2000);
     this.redoStack.length = 0;
     this.moves++;
-    return { rec, ...res };
+    return { rec, how: 'move', ...res };
   }
 
   undo(): MoveResult | null {
@@ -230,7 +231,7 @@ export class Game {
     const res = this.apply(rec, true);
     this.redoStack.push(rec);
     this.moves++;
-    return { rec, reverse: true, ...res };
+    return { rec, how: 'undo', ...res };
   }
 
   redo(): MoveResult | null {
@@ -239,13 +240,13 @@ export class Game {
     const res = this.apply(rec, false);
     this.undoStack.push(rec);
     this.moves++;
-    return { rec, reverse: false, ...res };
+    return { rec, how: 'redo', ...res };
   }
 
   apply(rec: MoveRecord, reverse: boolean): MoveEffect {
     const { c, k } = rec;
-    const from = reverse ? rec.to : rec.from;
-    const to = reverse ? rec.from : rec.to;
+    const route = reverse ? reverseRoute(rec) : rec;
+    const { from, to } = route;
     const { beads, target } = this;
     const wasDone = this.correct[c] === this.total[c];
     if (from) {
@@ -274,7 +275,7 @@ export class Game {
       this.capacity -= Math.max(0, rec.unlock);
       unlocked = -Math.max(0, rec.unlock);
     }
-    return { completed, unlocked, from, to };
+    return { completed, unlocked, ...routeOf(route) };
   }
 
   /** The first empty hole for color c from cell `from` on, wrapping around: for the "find" button. */

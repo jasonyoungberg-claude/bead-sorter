@@ -12,7 +12,8 @@ import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { BUILD } from './build-info.ts';
 import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, pathExists, cachedPr, prKeep,
-  bestMain, trimSlash } from './build-cache.ts';
+  bestMain, trimSlash, parseBuildInfo, parseRemoteBuild } from './build-cache.ts';
+import { asRecord } from '../core/parse.ts';
 import type { RemoteBuild, SavedInfo, CacheEntry } from './build-cache.ts';
 import type { BuildInfo } from './build-info.ts';
 
@@ -21,11 +22,26 @@ import type { BuildInfo } from './build-info.ts';
 export interface Preview {
   number: number; title: string; branch: string; sha: string; updated: string; build: BuildInfo | null; apk: boolean;
 }
+/** One entry of pr/index.json, or null if it has no PR number. */
+export function parsePreview(x: unknown): Preview | null {
+  const o = asRecord(x), n = o?.['number'];
+  if (!o || !Number.isSafeInteger(n)) return null;
+  const s = (k: string) => { const v = o[k]; return typeof v === 'string' ? v : ''; };
+  return { number: n as number, title: s('title'), branch: s('branch'), sha: s('sha'), updated: s('updated'),
+    build: parseBuildInfo(o['build']), apk: o['apk'] === true };
+}
 /** The main update to come back to: where it is and which build it is. */
 export interface MainRecord {
   path: string; dir: string; build: number; commit: string; version: string; native?: string | undefined;
 }
 type Progress = (done: number, total: number) => void;
+
+/** A MainRecord as stored in localStorage, or null. */
+function parseMainRecord(x: unknown): MainRecord | null {
+  const b = parseBuildInfo(x), o = asRecord(x), path = o?.['path'], dir = o?.['dir'];
+  if (!b || typeof path !== 'string') return null;
+  return { path, dir: typeof dir === 'string' ? dir : '', build: b.build, commit: b.commit, version: b.version, native: b.native };
+}
 
 const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the APK
 // localStorage: {path, dir, build, commit, version, native} of the last booted main update. The update's own folder
@@ -90,7 +106,7 @@ async function serveFolder(dir: string) {
 /** Open PR previews, newest first: [{number, title, branch, sha, updated, build, apk}]. Throws when offline. */
 export async function listPreviews(signal?: AbortSignal): Promise<Preview[]> {
   const list = await getJSON(new URL('pr/index.json', BUILD.siteUrl).href, signal);
-  return Array.isArray(list) ? list : [];
+  return (Array.isArray(list) ? list : []).map(parsePreview).filter((p) => p !== null);
 }
 
 /** Path of the downloaded build being served (no trailing '/'), or null when running the build inside the APK.
@@ -194,7 +210,10 @@ export async function switchToPreview(n: number, { onProgress = () => {}, about 
   let cached = cachedPr(await listFolders(PR_ROOT), n, BUILD.native);
   if (cached && !await hasIndex(cached.dir)) cached = null;
   let build: RemoteBuild | null = null;
-  try { build = await getJSON(base + 'build.json', signal) as RemoteBuild; } catch (e) {
+  try {
+    build = parseRemoteBuild(await getJSON(base + 'build.json', signal));
+    if (!build) throw new Error("The build's build.json is damaged");
+  } catch (e) {
     if (!cached || e instanceof Cancelled) throw e;
   }
   if (build && !isCompatible(build)) throw new Error(`PR #${n} needs a new APK`);
@@ -217,8 +236,11 @@ export async function switchToPreview(n: number, { onProgress = () => {}, about 
 // ---------- main: updates without reinstalling ----------
 
 /** Main's current build.json on Pages (with its file list). Throws when offline. */
-export const latestMain = (signal?: AbortSignal) =>
-  getJSON(new URL('build.json', BUILD.siteUrl).href, signal) as Promise<RemoteBuild>;
+export async function latestMain(signal?: AbortSignal): Promise<RemoteBuild> {
+  const build = parseRemoteBuild(await getJSON(new URL('build.json', BUILD.siteUrl).href, signal));
+  if (!build) throw new Error("Main's build.json is damaged");
+  return build;
+}
 
 /** Download a newer main web build (a build.json from latestMain()) and reload into it. Same options and contract
  * as switchToPreview(). */
@@ -243,7 +265,7 @@ export async function savedMain(): Promise<MainRecord | null> {
   if (!Capacitor.isNativePlatform()) return null;
   const installed = await installedBuild();
   let m: MainRecord | null = null;
-  try { m = JSON.parse(localStorage.getItem(MAIN_KEY)!); } catch {}
+  try { m = parseMainRecord(JSON.parse(localStorage.getItem(MAIN_KEY)!)); } catch {}
   if (m && m.path && m.native === BUILD.native && m.build > installed) {
     const dir = dirOf(m.path); // also mends records saved with a trailing '/'
     if (await hasIndex(dir)) return { ...m, path: trimSlash(m.path), dir };

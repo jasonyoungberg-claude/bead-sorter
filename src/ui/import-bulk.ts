@@ -7,7 +7,7 @@ import { decodePicture } from '../platform/image-files.ts';
 import { autoSettings, processImage } from '../core/import-pipeline.ts';
 import { sharedDefaults, applyShared, bulkWarnings } from '../core/import-bulk.ts';
 import { tunePicture, refreshPanel, viewMode, closeImporter } from './import-editor.ts';
-import type { Picture, PictureFile } from '../platform/image-files.ts';
+import type { Picture, ReadablePicture } from '../platform/image-files.ts';
 import type { ImportSettings } from '../core/import-pipeline.ts';
 import type { Auto, Shared } from '../core/import-bulk.ts';
 import type { Level } from '../core/types.ts';
@@ -33,15 +33,17 @@ export const settingsFor = (it: BulkItem) => it.own || applyShared(it.auto, B.sh
 export const includedCount = () => B.items.filter((it) => it.include && it.level).length;
 
 /** Decode the pictures ([{name, blob}]) and pick shared defaults. Returns how many could be read. */
-export async function loadBulk(list: PictureFile[]) {
+export async function loadBulk(list: ReadablePicture[]) {
   B.items = []; B.gen++;
   for (let i = 0; i < list.length; i++) {
     toast(`Reading ${i + 1} of ${list.length}…`, 60000);
+    const item = list[i]!, pic = await decodePicture(item.blob);
+    if (!pic.ok) { console.warn(item.name, pic.error); continue; }
     try {
-      const { w, h, px, anim } = await decodePicture(list[i].blob!);
-      B.items.push({ name: list[i].name, w, h, px, thumb: thumbOf(w, h, px), auto: autoSettings(w, h, px), own: null,
+      const { w, h, px, anim } = pic.value;
+      B.items.push({ name: item.name, w, h, px, thumb: thumbOf(w, h, px), auto: autoSettings(w, h, px), own: null,
         include: true, level: null, crop: null, sourceColors: 0, err: '', warn: '', el: null, anim, frame: 0 });
-    } catch (e) { console.warn(list[i].name, e); }
+    } catch (e) { console.warn(item.name, e); }
   }
   toast(B.items.length ? 'Settings apply to every picture. Tap one to tune it on its own.' : 'Could not read the pictures', 3000);
   if (B.items.length) B.shared = sharedDefaults(B.items.map((it) => it.auto));

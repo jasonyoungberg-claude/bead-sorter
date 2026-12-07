@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { cachedPr, prKeep, bestMain, PR_ROOT, MAIN_ROOT } from '../../src/platform/build-cache.ts';
-import { dirOf } from '../../src/platform/builds.ts';
+import { cachedPr, prKeep, bestMain, PR_ROOT, MAIN_ROOT, parseBuildInfo, parseRemoteBuild, parseSavedInfo }
+  from '../../src/platform/build-cache.ts';
+import { dirOf, parsePreview } from '../../src/platform/builds.ts';
 import type { CacheEntry, SavedInfo } from '../../src/platform/build-cache.ts';
 
 const NATIVE = 'aaaaaaaaaaaa';
@@ -52,5 +53,30 @@ describe('main update records', () => {
   it('turns a build path into its folder in app files', () => {
     expect(dirOf(`/data/user/0/app/files/${MAIN_ROOT}/main-abc-1`)).toBe(`${MAIN_ROOT}/main-abc-1`);
     expect(dirOf(`/data/user/0/app/files/${PR_ROOT}/pr-5-abc-1`)).toBe(`${PR_ROOT}/pr-5-abc-1`);
+  });
+});
+
+describe('parsing build.json, saved.json and pr/index.json', () => {
+  const info = { version: '1.2.0', build: 300, commit: 'abc1234', channel: 'main', updateUrl: 'u', native: NATIVE };
+  it('reads build info and drops what is not one', () => {
+    expect(parseBuildInfo(info)).toEqual(info);
+    expect(parseBuildInfo({ ...info, channel: 4, extra: 1 })).toEqual({ ...info, channel: '' });
+    expect(parseBuildInfo({ ...info, build: '300' })).toBeNull();
+    expect(parseBuildInfo(null)).toBeNull();
+  });
+  it('keeps a file list only if it is one', () => {
+    expect(parseRemoteBuild({ ...info, files: ['index.html'] })?.files).toEqual(['index.html']);
+    expect(parseRemoteBuild({ ...info, files: [1] })).toEqual(info);
+  });
+  it('reads saved.json fields of the right type', () => {
+    expect(parseSavedInfo({ ...info, pr: 5, title: 'T', saved: 9, confirmed: true, used: 'x' }))
+      .toEqual({ ...info, pr: 5, title: 'T', saved: 9, confirmed: true });
+    expect(parseSavedInfo({ pr: 5 })).toBeNull(); // an unfinished download
+  });
+  it('reads pr/index.json entries', () => {
+    expect(parsePreview({ number: 7, title: 'Fix', build: info, apk: true }))
+      .toEqual({ number: 7, title: 'Fix', branch: '', sha: '', updated: '', build: info, apk: true });
+    expect(parsePreview({ number: 7, build: null })?.build).toBeNull();
+    expect(parsePreview({ title: 'no number' })).toBeNull();
   });
 });

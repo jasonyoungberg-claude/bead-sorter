@@ -18,7 +18,7 @@ const GAP = 0.05;        // ...with at most this between two beads
 const MAX_SPRITES = 2500; // longer streams only draw some of their flights; the rest land instantly
 
 /** Where a stream's beads go: board cells (filled from `next`) or the tray; `left` still to launch there. */
-type Dest = { kind: 'b'; cells: Int32Array; next: number; left: number } | { kind: 't'; left: number };
+type Dest = { kind: 'cell'; cells: Int32Array; next: number; left: number } | { kind: 'tray'; left: number };
 /** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. */
 interface Stream {
   id: number | null | undefined; c: number; cells: Int32Array | null; n: number; next: number; dests: Dest[];
@@ -51,19 +51,20 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
   // Finish everything first when the screen is behind the game for this move: a destination still holds a bead
   // waiting to leave, or a source bead hasn't arrived yet (e.g. moving beads an undo is still putting back).
   if (clash(from, to, c, k, t)) flushAll();
-  const dest: Dest = to ? { kind: 'b', cells: to, next: 0, left: k } : { kind: 't', left: k };
+  const dest: Dest = to ? { kind: 'cell', cells: to, next: 0, left: k } : { kind: 'tray', left: k };
   if (!to) P.pending[c] += k;
   let n = k;
-  if (from) holdCells(from);
+  if (res.from) holdCells(res.from);
   else {
+    const to = res.to; // from the tray, so to the board
     // Tray beads: take ones sitting in the tray first; beads still on their way there change course instead.
     // (the game's tray count before this move = beads sitting there + beads still on their way)
     const before = P.game.tray[c] + k, sitting = Math.max(0, before - P.pending[c]);
     n = Math.min(k, sitting);
-    if (n < k) redirect(c, k - n, to!.subarray(n), t);
+    if (n < k) redirect(c, k - n, to.subarray(n), t);
     outgoing[c] += n;
     refreshTray();
-    if (n < k) (dest as Dest & { kind: 'b' }).cells = to!.subarray(0, n), dest.left = n;
+    if (n < k && dest.kind === 'cell') { dest.cells = to.subarray(0, n); dest.left = n; }
   }
   if (!n) return;
   const id = sel && sel.id;
@@ -96,11 +97,11 @@ function concat(a: Int32Array, b: Int32Array, len: number) { const out = new Int
 function redirect(c: number, r: number, cells: Int32Array, t: number) {
   let k = 0;
   // In the air: turn around from where they are now, newest first.
-  const air = P.flights.filter((f) => f.c === c && f.dst.kind === 't').sort((a, b) => b.t0 - a.t0);
+  const air = P.flights.filter((f) => f.c === c && f.dst.kind === 'tray').sort((a, b) => b.t0 - a.t0);
   for (const f of air) {
     if (k >= r) break;
     const p = flightPos(f, t), i = cells[k++], d = cellScreen(i);
-    Object.assign(f, { src: { kind: 'p', x: p.x, y: p.y, r: p.r }, dst: { kind: 'b', i }, t0: t, dur: flightDur(Math.hypot(d.x - p.x, d.y - p.y)) });
+    Object.assign(f, { src: { kind: 'point', x: p.x, y: p.y, r: p.r }, dst: { kind: 'cell', i }, t0: t, dur: flightDur(Math.hypot(d.x - p.x, d.y - p.y)) });
     renderer.setBead(i, c); setArrival(i, t + f.dur);
     P.pending[c]--;
   }
@@ -109,10 +110,10 @@ function redirect(c: number, r: number, cells: Int32Array, t: number) {
     if (k >= r) break;
     if (s.c !== c) continue;
     for (const d of s.dests) {
-      if (d.kind !== 't' || !d.left || k >= r) continue;
+      if (d.kind !== 'tray' || !d.left || k >= r) continue;
       const m = Math.min(d.left, r - k);
       d.left -= m; P.pending[c] -= m;
-      s.dests.push({ kind: 'b', cells: cells.subarray(k, k + m), next: 0, left: m });
+      s.dests.push({ kind: 'cell', cells: cells.subarray(k, k + m), next: 0, left: m });
       k += m;
     }
   }
@@ -145,10 +146,10 @@ function launch(s: Stream, t0: number, instant = false) {
     const h = height(i, t0);
     if (renderer.flags[i] === WAITING || renderer.flags[i] === LIFTED) renderer.setFlag(i, 0);
     renderer.setBead(i, 0);
-    src = { kind: 'b', i, h };
+    src = { kind: 'cell', i, h };
   } else {
     const list = P.trayList, p = slotPos(slotOf(list, c, 0));
-    src = { kind: 'p', x: p.x, y: p.y, r: P.tray.s / 2 };
+    src = { kind: 'point', x: p.x, y: p.y, r: P.tray.s / 2 };
     outgoing[c]--;
     refreshTray();
   }
@@ -160,19 +161,19 @@ function launch(s: Stream, t0: number, instant = false) {
   }
   if (!d) return; // can't happen: sources and destination slots match
   d.left--;
-  const dst: FlightDst = d.kind === 'b' ? { kind: 'b', i: d.cells[d.next++] } : { kind: 't' };
-  const sp = srcPos(src), dp = dst.kind === 'b' ? cellScreen(dst.i) : trayTarget(c, 0);
+  const dst: FlightDst = d.kind === 'cell' ? { kind: 'cell', i: d.cells[d.next++] } : { kind: 'tray' };
+  const sp = srcPos(src), dp = dst.kind === 'cell' ? cellScreen(dst.i) : trayTarget(c, 0);
   const f: Flight = { c, src, dst, t0, dur: flightDur(Math.hypot(dp.x - sp.x, dp.y - sp.y)) };
-  if (dst.kind === 'b') { renderer.setBead(dst.i, c); setArrival(dst.i, instant ? 0 : t0 + f.dur); }
+  if (dst.kind === 'cell') { renderer.setBead(dst.i, c); setArrival(dst.i, instant ? 0 : t0 + f.dur); }
   if (instant || k % s.sparse) { land(f, t0, true); return; }
   P.flights.push(f);
   sfx.lift(); haptic.lift();
 }
 
 function land(f: Flight, t: number, silent = false) {
-  if (f.dst.kind === 't') P.pending[f.c] = Math.max(0, P.pending[f.c] - 1);
+  if (f.dst.kind === 'tray') P.pending[f.c] = Math.max(0, P.pending[f.c] - 1);
   else if (silent) setArrival(f.dst.i, Math.min(t, f.t0 + f.dur));
-  if (!silent) { sfx.drop(f.dst.kind === 't'); haptic.drop(); }
+  if (!silent) { sfx.drop(f.dst.kind === 'tray'); haptic.drop(); }
 }
 
 /** Screen spot of the j-th still-arriving tray bead of color c (arrivals fill the color's last slots in order). */
@@ -184,7 +185,7 @@ function trayTarget(c: number, j: number): Point {
 
 /** Screen spot and radius of a flight's start: a lifted board cell (follows panning) or a fixed screen point. */
 function srcPos(s: FlightSrc): Point {
-  if (s.kind !== 'b') return s;
+  if (s.kind !== 'cell') return s;
   const p = cellScreen(s.i, s.h);
   return { x: p.x, y: p.y, r: P.view.scale / 2 * (1 + 0.05 * s.h) };
 }
@@ -192,7 +193,7 @@ function srcPos(s: FlightSrc): Point {
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 function flightPos(f: Flight, t: number, arriving: Point | null = null) {
   const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src);
-  const d = f.dst.kind === 'b' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
+  const d = f.dst.kind === 'cell' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
   const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = Math.sin(Math.PI * q) * Math.min(30, dist * 0.1);
   return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) };
 }
@@ -221,7 +222,7 @@ export function drawFlights(r: Renderer, t: number) {
   const seen = new Map<number, number>(); // per color: arriving tray flights drawn so far
   for (const f of P.flights) {
     let arriving = null;
-    if (f.dst.kind === 't') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
+    if (f.dst.kind === 'tray') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
     const p = flightPos(f, t, arriving);
     r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c]);
   }

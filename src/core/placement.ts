@@ -116,7 +116,7 @@ function colorSwap(counts: Float64Array, rand: Rand) {
  * mode: 'groups' (whole groups), 'patches' (groups cut into patches) or 'swap' (every group of a color prefers
  * the same other color, so the picture shows up with its colors swapped).
  */
-export function groupFill(level: Level, rand: Rand, mode = 'groups') {
+export function groupFill(level: Level, rand: Rand, mode: 'groups' | 'patches' | 'swap' = 'groups') {
   const { w, h, target } = level;
   const n = level.palette.length / 3;
   const supply = new Float64Array(n + 1), holes = new Float64Array(n + 1);

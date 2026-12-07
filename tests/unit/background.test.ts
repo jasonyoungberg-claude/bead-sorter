@@ -72,7 +72,7 @@ const DONUT = pixelsFromAscii([
 const at = (x: number, y: number) => y * DONUT.w + x;
 
 describe('backgroundMask', () => {
-  const bg = { colors: [rgbOf(PAL.w)], tol: 6, mode: 'edges' };
+  const bg = { colors: [rgbOf(PAL.w)], tol: 6, mode: 'edges' as const };
 
   it('marks enclosed background-colored beads', () => {
     const { mask, enclosed } = backgroundMask(DONUT.w, DONUT.h, DONUT.px, bg);
@@ -92,7 +92,7 @@ describe('backgroundMask', () => {
   });
 
   it('keeps an area picked by hand in "all" mode', () => {
-    const all = { ...bg, mode: 'all' };
+    const all = { ...bg, mode: 'all' as const };
     expect(backgroundMask(DONUT.w, DONUT.h, DONUT.px, all).mask[at(6, 2)]).toBe(CUT);
     const { mask, enclosed } = backgroundMask(DONUT.w, DONUT.h, DONUT.px, all, { keep: [at(6, 2)] });
     expect(mask[at(6, 2)]).toBe(KEEP);

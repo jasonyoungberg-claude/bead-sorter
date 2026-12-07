@@ -3,10 +3,11 @@
 import { unpack } from './pack.ts';
 import type { PackedArray, Unpacked } from './pack.ts';
 import { stateFitsLevel } from './game.ts';
+import { isLayout } from './level.ts';
 import { ok, err, attempt } from './result.ts';
 import type { Result } from './result.ts';
 import { asBoardId, asColor } from './brand.ts';
-import type { Level, GameState, MoveRecord, Meta } from './types.ts';
+import type { Level, GameState, MoveRecord, Meta, Route } from './types.ts';
 
 /** Why something stored couldn't be used. */
 export type LoadError =
@@ -87,7 +88,9 @@ export function parseHistory(arr: Int32Array | null, level: Level): Result<MoveR
     }
     const from = hf ? cells(p, k) : null; if (hf) { if (!from) return invalid('a move in the history'); p += k; }
     const to = ht ? cells(p, k) : null; if (ht) { if (!to) return invalid('a move in the history'); p += k; }
-    out.push({ c: asColor(c), k, unlock, from, to });
+    const route: Route | null = from ? { from, to } : to ? { from: null, to } : null;
+    if (!route) return invalid('a move in the history');
+    out.push({ c: asColor(c), k, unlock, ...route });
   }
   return ok(out);
 }
@@ -109,7 +112,7 @@ export function parseGameState(bytes: Uint8Array, level: Level): Result<GameStat
   const st: GameState = { beads, tray, capacity, step, maxCap, undo: undo.value, redo: redo.value };
   if (isCount(moves)) st.moves = moves;
   if (isNum(seed)) st.seed = seed;
-  if (typeof layout === 'string') st.layout = layout;
+  if (isLayout(layout)) st.layout = layout;
   if (!stateFitsLevel(level, st)) return invalid("the beads don't fit the picture");
   return ok(st);
 }

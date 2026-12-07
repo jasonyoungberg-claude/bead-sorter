@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scramble, trayPlan, rng, LAYOUTS } from '../../src/core/level.ts';
+import { scramble, trayPlan, rng, LAYOUTS, isLayout } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
 
@@ -61,9 +61,10 @@ describe('scramble', () => {
 });
 
 describe('scramble layouts', () => {
-  it('falls back to the default layout for an unknown name (old settings)', () => {
-    const { level } = sampleLevels()[0];
-    expect([...scramble(level, 5, 'nonsense').beads]).toEqual([...scramble(level, 5, LAYOUTS[0]).beads]);
+  it('uses the default layout when none is given, and knows its layout names', () => {
+    const { level } = sampleLevels()[0]!;
     expect([...scramble(level, 5).beads]).toEqual([...scramble(level, 5, LAYOUTS[0]).beads]);
+    expect(isLayout('clumpy')).toBe(true);
+    expect(isLayout('nonsense')).toBe(false);
   });
 });

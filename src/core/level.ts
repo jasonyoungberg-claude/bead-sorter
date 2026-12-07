@@ -4,7 +4,9 @@ import type { Rand } from './placement.ts';
 import type { Level, GameState } from './types.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
-export const LAYOUTS = ['groups', 'patches', 'swap', 'clumpy', 'scattered'];
+export const LAYOUTS = ['groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export const isLayout = (x: unknown): x is Layout => (LAYOUTS as readonly unknown[]).includes(x);
 
 export function rng(seed: number): Rand {
   let a = seed >>> 0;
@@ -75,7 +77,7 @@ function orderedFill(level: Level, rand: Rand, cells: number[], counts: Uint32Ar
 /**
  * Scramble a level. Returns {beads: Uint16Array, tray: Uint32Array(n+1), capacity, step, maxCap}
  */
-export function scramble(level: Level, seed: number, layout: string = LAYOUTS[0]): GameState {
+export function scramble(level: Level, seed: number, layout: Layout = LAYOUTS[0]): GameState {
   const { w, h, target } = level;
   const n = level.palette.length / 3;
   const rand = rng(seed);
@@ -84,7 +86,7 @@ export function scramble(level: Level, seed: number, layout: string = LAYOUTS[0]
   for (let i = 0; i < target.length; i++) if (target[i]) { cells.push(i); counts[target[i]]++; }
   const N = cells.length;
 
-  const mode = LAYOUTS.includes(layout) ? layout : LAYOUTS[0];
+  const mode = layout;
   const beads = mode === 'clumpy' || mode === 'scattered'
     ? orderedFill(level, rand, cells, counts, mode === 'clumpy') : groupFill(level, rand, mode);
 

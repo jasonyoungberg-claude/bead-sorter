@@ -3,9 +3,13 @@
 import { unzipSync } from 'fflate';
 import { openAnimation } from '../core/animation.ts';
 import type { Animation } from '../core/animation.ts';
+import { ok, err } from '../core/result.ts';
+import type { Result } from '../core/result.ts';
 
-/** A picture from expandFiles(): its name and data, the zip it came from, or why it couldn't be read. */
-export interface PictureFile { name: string; blob?: Blob; zip?: string; error?: string }
+/** A picture from expandFiles(): its name and data (and the zip it came from), or why it couldn't be read. */
+export type PictureFile = ReadablePicture | { name: string; error: string };
+export type ReadablePicture = { name: string; blob: Blob; zip?: string };
+export const isReadable = (p: PictureFile): p is ReadablePicture => 'blob' in p;
 /** A decoded picture as ABGR pixels; anim holds an animation's frames (px is its first). */
 export interface Picture { w: number; h: number; px: Uint32Array; anim: Animation | null }
 
@@ -51,16 +55,16 @@ async function loadViaImg(blob: Blob) {
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 
-/** Decode a blob to raw RGBA */
-export async function decodeBlob(blob: Blob) {
+/** Decode a blob to raw RGBA, or say why it can't be. */
+export async function decodeBlob(blob: Blob): Promise<Result<{ w: number; h: number; data: Uint8ClampedArray }>> {
   let src: ImageBitmap | HTMLImageElement;
   try { src = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
-  catch { src = await loadViaImg(blob); }
+  catch {
+    try { src = await loadViaImg(blob); } catch { return err('Not a picture this device can read'); }
+  }
   const w = src.width || (src as HTMLImageElement).naturalWidth;
   const h = src.height || (src as HTMLImageElement).naturalHeight;
-
-
-  if (!w || !h) throw new Error('Empty image');
+  if (!w || !h) return err('Empty image');
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d', { willReadFrequently: true })!;
@@ -68,7 +72,7 @@ export async function decodeBlob(blob: Blob) {
   ctx.drawImage(src, 0, 0);
   const data = ctx.getImageData(0, 0, w, h).data;
   if ((src as ImageBitmap).close) (src as ImageBitmap).close();
-  return { w, h, data };
+  return ok({ w, h, data });
 }
 
 /** An animated GIF or APNG's frames (see core/animation.ts), or null for a still picture or a file it can't read. */
@@ -84,10 +88,11 @@ export async function readAnimation(blob: Blob) {
 }
 
 /** A picture as ABGR pixels {w, h, px, anim}: an animation's first frame (anim: its frames) or the still (anim null). */
-export async function decodePicture(blob: Blob): Promise<Picture> {
-
+export async function decodePicture(blob: Blob): Promise<Result<Picture>> {
   const anim = await readAnimation(blob);
-  if (anim) return { w: anim.w, h: anim.h, px: anim.frame(0), anim };
-  const { w, h, data } = await decodeBlob(blob);
-  return { w, h, px: new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4)), anim: null };
+  if (anim) return ok({ w: anim.w, h: anim.h, px: anim.frame(0), anim });
+  const r = await decodeBlob(blob);
+  if (!r.ok) return r;
+  const { w, h, data } = r.value;
+  return ok({ w, h, px: new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4)), anim: null });
 }

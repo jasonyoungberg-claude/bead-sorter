@@ -2,7 +2,7 @@
 // funnel into importFiles(). Nothing calls navigator.clipboard, so there is never a clipboard permission prompt.
 // Pictures open in the import editor (ui/import-editor.ts), one after another; addPictures() adds without it.
 import { $, toast } from './dom.ts';
-import { expandFiles, decodeBlob } from '../platform/image-files.ts';
+import { expandFiles, decodeBlob, isReadable } from '../platform/image-files.ts';
 import { imageToLevel } from '../core/import-pipeline.ts';
 import { addLevel, renderLibrary } from './library.ts';
 import { showFolder, bulkFolderName } from './folders.ts';
@@ -25,8 +25,8 @@ export async function importFiles(files: File[] | null | undefined, { review = t
     const items = await expandFiles(files);
     if (!items.length) { toast('No images found'); return; }
     if (review) {
-      const ok = items.filter((it) => !it.error);
-      if (!ok.length) { toast(items[0].error ? `${items[0].name}: ${items[0].error}` : 'Could not import', 4500); return; }
+      const ok = items.filter(isReadable), first = items[0]!;
+      if (!ok.length) { toast('error' in first ? `${first.name}: ${first.error}` : 'Could not import', 4500); return; }
       toast(ok.length > 1 ? `${ok.length} pictures: adjust each one, or add them all` : 'Adjust the import, then tap Add', 2500);
       await openImporter(ok);
       return;
@@ -46,9 +46,11 @@ export async function addPictures(items: PictureFile[], prefs: ImportPrefs | nul
   folder = folder || (items.length > 1 ? bulkFolderName(items) : UPLOADS);
   const errors: string[] = [];
   for (const it of items) {
-    if (it.error) { errors.push(`${it.name}: ${it.error}`); continue; }
+    if (!isReadable(it)) { errors.push(`${it.name}: ${it.error}`); continue; }
+    const pic = await decodeBlob(it.blob);
+    if (!pic.ok) { errors.push(`${it.name}: ${pic.error}`); continue; }
     try {
-      const { w, h, data } = await decodeBlob(it.blob!);
+      const { w, h, data } = pic.value;
       const res = imageToLevel(w, h, data, prefs);
       last = { meta: await addLevel(it.name, res.level, folder), res, w, h };
       added++;

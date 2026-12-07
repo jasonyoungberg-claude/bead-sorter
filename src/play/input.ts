@@ -13,12 +13,21 @@ import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
 import type { PlaySel, View } from './state.ts';
 import { asCell, cellAt } from '../core/brand.ts';
+import { assertNever } from '../core/result.ts';
 
-/** A gesture in progress. Stage 1 keeps one loose shape; a tap turns into a pan in place. */
-interface Gesture {
-  type: 'tap' | 'pan' | 'pinch'; sx: number; sy: number; lx: number; ly: number; lt: number; vx: number; vy: number;
-  long: boolean; timer: ReturnType<typeof setTimeout>; d0: number; m0: { x: number; y: number }; v0: View;
-}
+type Point = { x: number; y: number };
+
+/**
+ * A gesture in progress. A finger that goes down is a tap (a long press once `long` is set) until it moves too far,
+ * then a pan; a second finger makes it a pinch, and lifting one of two turns the pinch back into a pan.
+ */
+type Gesture =
+  /** Down at (sx, sy) at time t0; `timer` fires the long press. */
+  | { type: 'tap'; sx: number; sy: number; t0: number; long: boolean; timer: ReturnType<typeof setTimeout> }
+  /** Last position and time, and the smoothed velocity (px/s) for the fling when it ends. */
+  | { type: 'pan'; lx: number; ly: number; lt: number; vx: number; vy: number }
+  /** Finger distance and midpoint, and the view, when the pinch started. */
+  | { type: 'pinch'; d0: number; m0: { x: number; y: number }; v0: View };
 
 const LONG_MS = 420, MOVE_TOL = 9;
 
@@ -125,7 +134,7 @@ function initToolbar() {
 }
 
 function initPointer() {
-  const pointers = new Map<number, { x: number; y: number }>();
+  const pointers = new Map<number, Point>();
   let gest: Gesture | null = null;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -133,14 +142,14 @@ function initPointer() {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     P.vel = null; P.viewAnim = null;
     if (pointers.size === 1) {
-      gest = { type: 'tap', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, long: false } as Gesture;
-      gest.timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         if (gest && gest.type === 'tap') { gest.long = true; haptic.long(); handleTap(gest.sx, gest.sy, true); }
       }, LONG_MS);
+      gest = { type: 'tap', sx: e.clientX, sy: e.clientY, t0: performance.now(), long: false, timer };
     } else if (pointers.size === 2) {
-      if (gest) clearTimeout(gest.timer);
-      const [a, b] = [...pointers.values()];
-      gest = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v0: { ...P.view } } as Gesture;
+      if (gest && gest.type === 'tap') clearTimeout(gest.timer);
+      const [a, b] = [...pointers.values()] as [Point, Point];
+      gest = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v0: { ...P.view } };
     }
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -148,7 +157,7 @@ function initPointer() {
     if (!p || !gest) return;
     p.x = e.clientX; p.y = e.clientY;
     if (gest.type === 'tap' && !gest.long && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > MOVE_TOL && gest.sy < P.tray.y) {
-      clearTimeout(gest.timer); gest.type = 'pan';
+      clearTimeout(gest.timer); gest = { type: 'pan', lx: gest.sx, ly: gest.sy, lt: gest.t0, vx: 0, vy: 0 };
     }
     if (gest.type === 'pan') {
       const dx = e.clientX - gest.lx, dy = e.clientY - gest.ly, t = performance.now(), dt = Math.max(1, t - gest.lt) / 1000;
@@ -157,7 +166,7 @@ function initPointer() {
       gest.lx = e.clientX; gest.ly = e.clientY; gest.lt = t;
       kick();
     } else if (gest.type === 'pinch' && pointers.size >= 2) {
-      const [a, b] = [...pointers.values()];
+      const [a, b] = [...pointers.values()] as [Point, Point];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const v0 = gest.v0;
       const ns = Math.min(P.maxScale, Math.max(P.minScale, v0.scale * d / gest.d0));
@@ -170,18 +179,23 @@ function initPointer() {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (!gest) return;
-    if (gest.type === 'tap') {
-      clearTimeout(gest.timer);
-      if (!gest.long && e.type === 'pointerup') handleTap(gest.sx, gest.sy, false);
-      gest = null;
-    } else if (gest.type === 'pan') {
-      if (performance.now() - gest.lt < 80 && Math.hypot(gest.vx, gest.vy) > 150) P.vel = { vx: gest.vx, vy: gest.vy };
-      gest = null; kick();
-    } else if (gest.type === 'pinch') {
-      if (pointers.size === 1) {
+    switch (gest.type) {
+      case 'tap':
+        clearTimeout(gest.timer);
+        if (!gest.long && e.type === 'pointerup') handleTap(gest.sx, gest.sy, false);
+        gest = null;
+        break;
+      case 'pan':
+        if (performance.now() - gest.lt < 80 && Math.hypot(gest.vx, gest.vy) > 150) P.vel = { vx: gest.vx, vy: gest.vy };
+        gest = null; kick();
+        break;
+      case 'pinch': {
         const [p] = [...pointers.values()];
-        gest = { type: 'pan', lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 } as Gesture;
-      } else if (pointers.size === 0) gest = null;
+        if (pointers.size === 1 && p) gest = { type: 'pan', lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 };
+        else if (pointers.size === 0) gest = null;
+        break;
+      }
+      default: assertNever(gest);
     }
   }
   canvas.addEventListener('pointerup', endPointer);

@@ -3,8 +3,11 @@
 // picked by hand (enclosed background to remove, or art in a background color to keep).
 import { toOklab } from './palette-reduce.ts';
 
-/** Background settings: mode 'off', 'edges' (connected to the border) or 'all'; colors (0xBBGGRR); tolerance. */
-export interface BgSettings { mode?: string; colors?: number[]; tol?: number }
+/** Background removal: off, only where connected to the border, or every matching cell. */
+export type BgMode = 'off' | 'edges' | 'all';
+export const isBgMode = (x: unknown): x is BgMode => x === 'off' || x === 'edges' || x === 'all';
+/** Background settings: mode, colors (0xBBGGRR) and tolerance. */
+export interface BgSettings { mode?: BgMode; colors?: number[]; tol?: number }
 /** Areas picked by hand, as a cell index inside each: enclosed background to cut, art to keep. */
 export interface BgAreas { cut?: number[]; keep?: number[] }
 /** Each cell: KEEP, CUT or ENCLOSED (background color, not connected to the edge), and how many are ENCLOSED. */
@@ -128,7 +131,7 @@ export function areaAt(W: number, H: number, cells: ArrayLike<number>, bg: BgSet
  * The mode's mask: CUT for every background-colored cell ('all') or those connected to the border ('edges'), ENCLOSED
  * for the background-colored cells left, KEEP for the rest. Returns {mask, enclosed}.
  */
-function modeMask(W: number, H: number, bgc: Uint8Array, mode: string): BgMask {
+function modeMask(W: number, H: number, bgc: Uint8Array, mode: 'all' | 'edges' | 'none'): BgMask {
   const n = W * H, mask = new Uint8Array(n);
   if (mode === 'all') {
     for (let i = 0; i < n; i++) if (bgc[i] === 1) mask[i] = CUT;

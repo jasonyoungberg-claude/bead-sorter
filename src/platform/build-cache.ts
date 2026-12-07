@@ -5,6 +5,7 @@
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import type { FileInfo } from '@capacitor/filesystem';
 import type { BuildInfo } from './build-info.ts';
+import { asRecord } from '../core/parse.ts';
 
 /** A build.json: the build info plus every file of the site (dist/build.json, written by vite.config.ts). */
 export interface RemoteBuild extends BuildInfo { files?: string[] }
@@ -45,9 +46,46 @@ export async function writeInfo(dir: string, build: RemoteBuild, extra: Partial<
 
 async function readInfo(dir: string): Promise<SavedInfo | null> {
   try {
-    return JSON.parse((await Filesystem.readFile({ ...fsOpts(`${dir}/${INFO}`), encoding: Encoding.UTF8 })).data as string);
+    return parseSavedInfo(JSON.parse((await Filesystem.readFile({ ...fsOpts(`${dir}/${INFO}`), encoding: Encoding.UTF8 })).data as string));
   }
   catch { return null; }
+}
+
+const str = (x: unknown) => (typeof x === 'string' ? x : undefined);
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+
+/** A build.json's build info (from Pages, pr/index.json or a saved.json), or null if it isn't one. */
+export function parseBuildInfo(x: unknown): BuildInfo | null {
+  const o = asRecord(x);
+  if (!o) return null;
+  const { version, build, commit, channel, updateUrl, siteUrl, native } = o;
+  if (typeof version !== 'string' || !Number.isSafeInteger(build) || typeof commit !== 'string') return null;
+  const b: BuildInfo = { version, build: build as number, commit, channel: str(channel) ?? '', updateUrl: str(updateUrl) ?? '' };
+  if (typeof siteUrl === 'string') b.siteUrl = siteUrl;
+  if (typeof native === 'string') b.native = native;
+  return b;
+}
+
+/** A build.json from Pages, with its file list when it has one. */
+export function parseRemoteBuild(x: unknown): RemoteBuild | null {
+  const b = parseBuildInfo(x), files = asRecord(x)?.['files'];
+  if (!b) return null;
+  return Array.isArray(files) && files.every((f) => typeof f === 'string') ? { ...b, files } : b;
+}
+
+/** A saved.json, or null if it isn't one (an unfinished download then). */
+export function parseSavedInfo(x: unknown): SavedInfo | null {
+  const b = parseBuildInfo(x), o = asRecord(x);
+  if (!b || !o) return null;
+  const s: SavedInfo = b;
+  const pr = num(o['pr']), title = str(o['title']), branch = str(o['branch']), saved = num(o['saved']), used = num(o['used']);
+  if (pr !== undefined) s.pr = pr;
+  if (title !== undefined) s.title = title;
+  if (branch !== undefined) s.branch = branch;
+  if (saved !== undefined) s.saved = saved;
+  if (used !== undefined) s.used = used;
+  if (typeof o['confirmed'] === 'boolean') s.confirmed = o['confirmed'];
+  return s;
 }
 
 /** Every folder under root: [{dir, name, info}], info null for an unfinished or pre-cache download. */

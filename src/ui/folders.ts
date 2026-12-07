@@ -10,6 +10,7 @@ import {
   folderOf, folderList, boardsIn, randomBoard, cleanFolderName, uniqueFolderName, isProtectedFolder, DEBUG, hasProgress,
 } from '../core/folders.ts';
 import type { Meta } from '../core/types.ts';
+import { assertNever } from '../core/result.ts';
 
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1' +
   '-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
@@ -40,7 +41,7 @@ export function playRandom(folder: string) {
 }
 
 /** Name for a bulk import's new folder: the zip the pictures came from, else the date. Never an existing folder. */
-export function bulkFolderName(items: { zip?: string | null }[]) {
+export function bulkFolderName(items: readonly { name: string; zip?: string }[]) {
   const zips = new Set(items.map((it) => it.zip || ''));
   const zip = zips.size === 1 ? [...zips][0] : '';
   return uniqueFolderName(metas, zip || 'Imported ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
@@ -150,7 +151,12 @@ function folderMenuHtml(folder: string, play: boolean) {
 }
 
 /** Run a folder menu action. Reset progress and Delete ask first (ui/confirm.ts tiers) and offer Undo. */
+/** What a folder menu button does (its data-a). */
+type FolderAction = 'play' | 'rename' | 'reset' | 'delete';
+const isFolderAction = (x: unknown): x is FolderAction => x === 'play' || x === 'rename' || x === 'reset' || x === 'delete';
+
 async function folderAction(folder: string, a: string | undefined, btn: HTMLElement, menu: HTMLElement) {
+  if (!isFolderAction(a)) return;
   const close = () => menu.classList.remove('open');
   if (a === 'play') { close(); playRandom(folder); return; }
   if (isProtectedFolder(folder) && (a === 'rename' || a === 'delete')) return;
@@ -158,17 +164,19 @@ async function folderAction(folder: string, a: string | undefined, btn: HTMLElem
   const light = a === 'reset' && folder === DEBUG; // Debug boards (and everything in a PR build) ask inline, in the menu
   const inline = (a === 'reset' || a === 'delete') && tierFor({ count: boards.length, light }) === 1;
   if (!inline) close();
-  if (a === 'rename') {
-    const v = cleanFolderName(prompt('Folder name', folder));
-    if (!v || v === folder) return;
-    if (isProtectedFolder(v)) { toast(`${v} is a built-in folder: pick another name`); return; }
-    for (const m of boards) m.folder = v;
-    await saveMetas();
-    if (F.open === folder) showFolder(v); else renderLibrary();
-  } else if (a === 'reset') {
-    if (await resetBoards(boards, btn, { what, anchor, light })) close();
-  } else if (a === 'delete') {
-    if (await deleteBoards(boards, btn, { what, anchor })) close();
+  switch (a) {
+    case 'rename': {
+      const v = cleanFolderName(prompt('Folder name', folder));
+      if (!v || v === folder) return;
+      if (isProtectedFolder(v)) { toast(`${v} is a built-in folder: pick another name`); return; }
+      for (const m of boards) m.folder = v;
+      await saveMetas();
+      if (F.open === folder) showFolder(v); else renderLibrary();
+      break;
+    }
+    case 'reset': if (await resetBoards(boards, btn, { what, anchor, light })) close(); break;
+    case 'delete': if (await deleteBoards(boards, btn, { what, anchor })) close(); break;
+    default: assertNever(a);
   }
 }
 

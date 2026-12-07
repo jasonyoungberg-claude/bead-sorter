@@ -5,14 +5,14 @@ import { fitGrid, sampleGrid } from './grid-fit.ts';
 import { guessBackground, backgroundMask, backgroundCells, areaAt, isBackgroundColor, CUT } from './background.ts';
 import { countColors, countEdges, reduceColors, recolor } from './palette-reduce.ts';
 import type { Grid, Sampled } from './grid-fit.ts';
-import type { BgCache } from './background.ts';
+import type { BgCache, BgMode } from './background.ts';
 import type { ReduceOptions } from './palette-reduce.ts';
 import type { Level } from './types.ts';
 
 /** A point in source pixels. */
 export type Point = [number, number];
 /** The background step's settings (see background.ts), with hand-picked areas as source-pixel points. */
-export interface ImportBg { mode: string; colors: number[]; tol: number; cut?: Point[]; keep?: Point[] }
+export interface ImportBg { mode: BgMode; colors: number[]; tol: number; cut?: Point[]; keep?: Point[] }
 export interface ImportSettings { grid: Grid; bg: ImportBg; colors: ReduceOptions }
 /** Choices carried over from another picture (bulk imports). */
 export interface ImportPrefs { bg?: Pick<ImportBg, 'mode' | 'tol' | 'colors'>; colors?: ReduceOptions }

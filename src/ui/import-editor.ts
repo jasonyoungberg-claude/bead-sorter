@@ -10,13 +10,15 @@ import { decodePicture } from '../platform/image-files.ts';
 import { autoSettings, applyBackground, applyColors, tapBackground, sameBgCache, PIXELS } from '../core/import-pipeline.ts';
 import { sampleGrid } from '../core/grid-fit.ts';
 import { buildLevel } from '../core/pixel-art.ts';
-import { ENCLOSED } from '../core/background.ts';
+import { ENCLOSED, isBgMode } from '../core/background.ts';
+import type { BgMode } from '../core/background.ts';
 import { B, loadBulk, clearBulk, bulkUpdate, drawTile, settingsFor, includedCount, addAll, setItemFrame } from './import-bulk.ts';
-import type { PictureFile } from '../platform/image-files.ts';
+import type { ReadablePicture } from '../platform/image-files.ts';
 import type { Animation } from '../core/animation.ts';
 import type { Auto } from '../core/import-bulk.ts';
 import type { BgResult, ImportBg, ImportSettings } from '../core/import-pipeline.ts';
 import type { Grid, Sampled } from '../core/grid-fit.ts';
+import { isColorPick } from '../core/palette-reduce.ts';
 import type { ReduceOptions } from '../core/palette-reduce.ts';
 import type { Level } from '../core/types.ts';
 
@@ -97,7 +99,7 @@ async function chooseFolder() {
 }
 
 /** Open the editor for pictures ([{name, blob}]): one picture on its own, several in the bulk view. */
-export async function openImporter(items: PictureFile[]) {
+export async function openImporter(items: ReadablePicture[]) {
   E.open = true;
   setAdvanced(!!settings.importAdvanced);
   setMode('pixels');
@@ -117,14 +119,16 @@ export async function openImporter(items: PictureFile[]) {
   setCtx('single');
   showScreen('importer');
   resize();
+  const item = items[0]!, pic = await decodePicture(item.blob);
+  if (!pic.ok) { toast(`${item.name}: ${pic.error}`, 4500); closeImporter(true); return; }
   try {
-    const { w, h, px, anim } = await decodePicture(items[0].blob!);
+    const { w, h, px, anim } = pic.value;
     const auto = autoSettings(w, h, px);
-    loadPicture({ name: items[0].name, w, h, px, anim, frame: 0 }, auto, structuredClone(auto.settings));
+    loadPicture({ name: item.name, w, h, px, anim, frame: 0 }, auto, structuredClone(auto.settings));
     if (anim && !settings.importAdvanced) {
       toast(`Animated picture, ${anim.count} frames: pick one in Advanced settings`, 3500);
     }
-  } catch (e) { toast(`${items[0].name}: ${(e as Error).message || e}`, 4500); closeImporter(true); }
+  } catch (e) { toast(`${item.name}: ${(e as Error).message || e}`, 4500); closeImporter(true); }
 }
 
 function sourceCanvas(w: number, h: number, px: Uint32Array) {
@@ -811,12 +815,12 @@ export function initImportEditor() {
   numberField('impRows', (v) => { const p = E.h / Math.max(1, Math.round(v)); setGrid(E.square ? { px: p, py: p, ox: 0, oy: 0 } : { py: p, oy: 0 }); });
   $('impSquare').addEventListener('change', (e) => { E.square = (e.target as HTMLInputElement).checked; if (E.square) setGrid({ py: E.s.grid.px }); else syncControls(); });
   // Background
-  const bgMode = (m: string) => {
+  const bgMode = (m: BgMode) => {
     if (m !== 'off' && E.ctx !== 'bulk' && !E.s.bg.colors.length) toast('Tap the background in the picture to pick its color');
     setBg({ mode: m });
   };
   $('impBgOn').addEventListener('change', (e) => bgMode((e.target as HTMLInputElement).checked ? 'edges' : 'off'));
-  $('impBgMode').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) bgMode(b.dataset['m']!); });
+  $('impBgMode').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); const m = b?.dataset['m']; if (isBgMode(m)) bgMode(m); });
   $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number((e.target as HTMLInputElement).value) }));
   document.querySelectorAll('.imp-bg-areas button').forEach((b) => b.addEventListener('click', () => pickBg({ ...E.s.bg, cut: [], keep: [] })));
   $('impUndo').addEventListener('click', undoBg);
@@ -830,7 +834,7 @@ export function initImportEditor() {
     const v = Number(mx.value);
     setColors({ max: v >= Number(mx.max) ? 0 : v });
   }));
-  $('impPick').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); const p = b?.dataset['p']; if (p) setColors({ pick: p }); });
+  $('impPick').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); const p = b?.dataset['p']; if (isColorPick(p)) setColors({ pick: p }); });
   initGestures();
   new ResizeObserver(() => { if (E.open && E.ctx !== 'bulk') { resize(); draw(); } }).observe($('impStage'));
   new ResizeObserver(() => { if (E.open) drawPalette(); }).observe($('impPal'));

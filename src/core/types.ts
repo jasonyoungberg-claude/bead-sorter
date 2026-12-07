@@ -1,7 +1,8 @@
-// Shared data types: levels, game state, moves, selections and library entries. Types only, no code.
+// Shared data types: levels, game state, moves, selections and library entries. Types, and tiny helpers for them.
 // Board cells are indexed i = y * w + x. Colors are 1-based palette indices; 0 means empty hole (in beads) or
 // no hole (in target). Palettes are RGB triples; pixels from images are Uint32 ABGR.
 import type { BoardId, ColorIndex } from './brand.ts';
+import type { Layout } from './level.ts';
 
 /** A picture as a board: its size, its colors and the color each hole wants (0 = no hole). */
 export interface Level {
@@ -12,15 +13,23 @@ export interface Level {
   target: Uint16Array;
 }
 
-/** One move as history keeps it: k beads of color c from cells (or the tray, null) to cells (or the tray, null). */
-export interface MoveRecord {
+/** Where a move's beads go, as cells or the tray (null): board to board, board to tray or tray to board. */
+export type Route = { from: Int32Array; to: Int32Array } | { from: Int32Array; to: null } | { from: null; to: Int32Array };
+
+/** Just the route of a record or effect (a copy of its from and to). */
+export const routeOf = (r: Route): Route =>
+  (r.from === null ? { from: null, to: r.to } : r.to === null ? { from: r.from, to: null } : { from: r.from, to: r.to });
+/** The same route run backwards (undo). */
+export const reverseRoute = (r: Route): Route =>
+  (r.from === null ? { from: r.to, to: null } : r.to === null ? { from: null, to: r.from } : { from: r.to, to: r.from });
+
+/** One move as history keeps it: k beads of color c along its route. */
+export type MoveRecord = Route & {
   c: ColorIndex;
   k: number;
-  from: Int32Array | null;
-  to: Int32Array | null;
   /** Tray slots this move unlocked by completing its color; -1 until it first completes one. */
   unlock: number;
-}
+};
 
 /** What a Game is built from and what a save keeps (core/level.ts scramble makes new ones). */
 export interface GameState {
@@ -35,7 +44,7 @@ export interface GameState {
   undo?: MoveRecord[];
   redo?: MoveRecord[];
   seed?: number;
-  layout?: string;
+  layout?: Layout;
 }
 
 /** Picked-up beads: a group on the board in flight order (with each cell's step count), or beads in the tray. */
@@ -46,19 +55,18 @@ export type Selection =
 export type BoardSel = Extract<Selection, { src: 'board' }>;
 export type TraySel = Extract<Selection, { src: 'tray' }>;
 
-/** What applying a move changed: whether its color just completed, and tray slots unlocked (negative on undo). */
-export interface MoveEffect {
+/** What applying a move changed: whether its color just completed, tray slots unlocked (negative on undo), and
+ * the route the beads took (reversed on undo). */
+export type MoveEffect = Route & {
   completed: boolean;
   unlocked: number;
-  from: Int32Array | null;
-  to: Int32Array | null;
-}
+};
 
-/** A move made: its record and what it changed. Undo and redo say which way it ran. */
-export interface MoveResult extends MoveEffect {
+/** A move made: its record, what it changed, and whether it was a new move, an undo or a redo. */
+export type MoveResult = MoveEffect & {
   rec: MoveRecord;
-  reverse?: boolean;
-}
+  how: 'move' | 'undo' | 'redo';
+};
 
 /** Library entry ('meta' key). Built-in boards are stored as their progress fields only. */
 export interface Meta {
