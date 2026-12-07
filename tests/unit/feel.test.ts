@@ -1,7 +1,7 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, launchRamp, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_HOLD,
   LAUNCH_CAP, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -35,22 +35,37 @@ describe('flights', () => {
     expect(flightArc(400, true)).toBe(0);
     expect(flightArc(1e4)).toBeLessThanOrEqual(44);
   });
-  it('launches start slow, ease to a steady pace, then speed up, without steps', () => {
+  /** Seconds for beads from .. n - 1 to launch, with the ramp launchRamp picks. */
+  const duration = (n: number, from = 0) => {
+    const r = launchRamp(from, n);
+    let t = 0;
+    for (let k = from; k < n - 1; k++) t += launchGap(k, r);
+    return t;
+  };
+  it('launches start slow and ease to a steady pace, without steps', () => {
     expect(launchGap(0)).toBeCloseTo(LAUNCH_START);
     expect(launchGap(LAUNCH_HOLD)).toBeCloseTo(LAUNCH_STEADY, 2);
-    for (let k = 1; k < 2000; k++) {
-      expect(launchGap(k)).toBeLessThanOrEqual(launchGap(k - 1));
-      expect(launchGap(k - 1) - launchGap(k)).toBeLessThan(0.015); // no visible jump in pace
+    const r = launchRamp(0, 100_000);
+    for (let k = 1; k < 5000; k++) {
+      expect(launchGap(k, r)).toBeLessThanOrEqual(launchGap(k - 1, r));
+      expect(launchGap(k - 1, r) - launchGap(k, r)).toBeLessThan(0.015); // no visible jump in pace
     }
   });
-  it('even a huge move launches within LAUNCH_CAP', () => {
-    let total = 0;
-    for (let k = 0; k < 4_200_000; k++) total += launchGap(k);
-    expect(total).toBeLessThan(LAUNCH_CAP);
-    let ten = 0;
-    for (let k = 0; k < 9; k++) ten += launchGap(k);
+  it('a move that fits in LAUNCH_CAP s keeps the steady pace', () => {
+    expect(launchRamp(0, 10)).toBe(Infinity);
+    expect(launchRamp(0, 120)).toBe(Infinity);
+    const ten = duration(10);
     expect(ten).toBeGreaterThan(9 * LAUNCH_STEADY); // a small move starts slower than the steady pace
     expect(ten).toBeLessThan(9 * LAUNCH_START);
+  });
+  it('a bigger move speeds up only as much as it needs to finish in about LAUNCH_CAP s', () => {
+    for (const n of [200, 1000, 20_000, 4_200_000]) {
+      const t = duration(n);
+      expect(t).toBeLessThan(LAUNCH_CAP + 0.05);
+      expect(t).toBeGreaterThan(LAUNCH_CAP - 0.2);
+    }
+    expect(launchRamp(0, 1000)).toBeGreaterThan(launchRamp(0, 100_000)); // more beads: a stronger speed-up
+    expect(duration(1000, 300)).toBeLessThan(LAUNCH_CAP + 0.05); // beads joining later get their own 5 s
   });
 });
 
