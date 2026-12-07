@@ -55,7 +55,7 @@ async function run(label: string, fn: (signal: AbortSignal, progress: Progress) 
   }
 }
 
-const toMain = () => run('the main version', async (signal, progress) => {
+const toMain = () => run('the main version', async (_signal, progress) => {
   progress('Switching…');
   await switchToMain();
 });

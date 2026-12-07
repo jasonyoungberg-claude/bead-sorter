@@ -1,5 +1,6 @@
 // Look-alike colors: which palette colors get a symbol, and which one, judged by memory distance (core/memory-distance.ts).
 import { seen, closePairs, simulateLinear } from './memory-distance.ts';
+import type { Vision } from './memory-distance.ts';
 
 /** A look-alike rule: colors closer than `mark` get symbols, and symbols stay apart within `share`. */
 export interface SymbolRule { mark: number; share: number }
@@ -10,11 +11,15 @@ type PickClass = (v: number, taken: Set<number>, given: Map<number, number>) => 
  * Symbol settings. `mark`: colors closer than this (memory distance) must look different, so at most one of them
  * stays plain. `share`: colors closer than this never get the same symbol (they may both stay plain).
  */
-export const SIMILARITY: Record<string, SymbolRule | 0> =
+export const SIMILARITY: { readonly off: 0; readonly close: SymbolRule; readonly similar: SymbolRule } =
   { off: 0, close: { mark: 1.5, share: 3 }, similar: { mark: 2.5, share: 4.5 } };
-export const DEFAULT_SIMILARITY = 'close';
+/** A symbol setting: a key of SIMILARITY. */
+export type Similarity = keyof typeof SIMILARITY;
+export const DEFAULT_SIMILARITY: Similarity = 'close';
+export const isSimilarity = (x: unknown): x is Similarity => typeof x === 'string' && Object.hasOwn(SIMILARITY, x);
 /** Color vision for judging similarity. */
-export const VISIONS = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
+export const VISIONS: readonly Vision[] = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
+export const isVision = (x: unknown): x is Vision => (VISIONS as readonly unknown[]).includes(x);
 export const NO_SYMBOL = 255;
 export const SYMBOLS = 17;
 /** Symbol ids in the order they are handed out; render/bead-styles.ts draws them, most distinct first. */
@@ -23,7 +28,7 @@ export const SYMBOL_IDS = Array.from({ length: SYMBOLS }, (_, i) => i);
 const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** An sRGB color (0..255) as someone with the given color vision sees it. */
-export function simulate(r: number, g: number, b: number, vision: string) {
+export function simulate(r: number, g: number, b: number, vision: Vision) {
   if (vision === 'typical' || !VISIONS.includes(vision)) return [r, g, b];
   return simulateLinear(r, g, b, vision).map(toSrgb);
 }
@@ -58,7 +63,7 @@ function dsatur(nodes: number[], adj: Graph, pick: PickClass) {
  *   look like a match. When there are more such neighbors than symbols, the farthest ones share.
  */
 export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null | undefined = SIMILARITY[DEFAULT_SIMILARITY],
-  vision = 'typical', counts: ArrayLike<number> | null = null) {
+  vision: Vision = 'typical', counts: ArrayLike<number> | null = null) {
   const n = palette.length / 3, out = new Uint8Array(n + 1).fill(NO_SYMBOL);
   if (!rule || !(rule.mark > 0) || n > 4096) return out;
   const cols = Array.from({ length: n }, (_, i) => seen(palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2], vision));
@@ -72,7 +77,7 @@ export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null |
   };
   for (const e of pairs) if (e.M < rule.mark) link(adj, e.i, e.j, e.M);
   const nodes = [...adj.keys()].sort((a, b) => a - b);
-  const cls = dsatur(nodes, adj, (v, taken) => { let c = 0; while (taken.has(c)) c++; return c; });
+  const cls = dsatur(nodes, adj, (_v, taken) => { let c = 0; while (taken.has(c)) c++; return c; });
   const plain = new Set<number>(), done = new Set<number>();
   for (const s of nodes) {
     if (done.has(s)) continue;

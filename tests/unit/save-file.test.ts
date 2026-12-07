@@ -16,10 +16,10 @@ describe('save file', () => {
     const back = decodeSave(encodeSave(data()));
     expect(back.metas.map((m) => m.id)).toEqual(['a', 'b']); // no level stored for 'gone'
     expect(back.metas[0]).toEqual({ id: 'a', name: 'One', progress: 0.5 });
-    expect([...back.levels.a]).toEqual([1, 2, 3]);
-    expect([...back.levels.b]).toEqual([4, 5, 6, 7, 8]);
-    expect([...back.states.a]).toEqual([9, 9]);
-    expect(back.states.b).toBeUndefined();
+    expect([...back.levels['a']]).toEqual([1, 2, 3]);
+    expect([...back.levels['b']]).toEqual([4, 5, 6, 7, 8]);
+    expect([...back.states['a']]).toEqual([9, 9]);
+    expect(back.states['b']).toBeUndefined();
     expect(back.settings).toEqual({ sound: false });
   });
 

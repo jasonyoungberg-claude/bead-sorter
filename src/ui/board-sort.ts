@@ -7,10 +7,10 @@ import { BOARD_SORTS, isBoardSort } from '../core/folders.ts';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" data-lucide="check"><path d="M20 6 9 17l-5-5"/></svg>';
 
-/** The chosen board order (a BOARD_SORTS key); older or broken settings get the default. */
-export const boardSort = () => (isBoardSort(settings.boardSort) ? settings.boardSort : 'default');
+/** The chosen board order (a BOARD_SORTS key). */
+export const boardSort = () => settings.boardSort;
 /** Whether the chosen order is reversed (never for the default order). */
-export const boardSortReverse = () => boardSort() !== 'default' && settings.boardSortReverse === true;
+export const boardSortReverse = () => settings.boardSortReverse;
 
 export function setBoardSort(key: string | undefined, reverse = boardSortReverse()) {
   if (!isBoardSort(key)) return;
@@ -52,7 +52,7 @@ export function initBoardSort() {
     if (!b) return;
     closeSortMenu();
     if (b.hasAttribute('data-reverse')) setBoardSort(boardSort(), !boardSortReverse());
-    else setBoardSort(b.dataset.sort);
+    else setBoardSort(b.dataset['sort']);
   });
   document.addEventListener('click', closeSortMenu);
 }

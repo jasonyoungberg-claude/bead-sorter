@@ -144,7 +144,7 @@ export const TEST_BOARDS: TestBoard[] = [
     (x, y) => (x % 3 === 2 || y % 3 === 2 ? 0 : ((x / 3 | 0) + (y / 3 | 0)) % 4 + 1)) },
   { key: 'rings', name: 'Rings', make: () => rings(31) },
   { key: 'wide', name: 'Wide strip', make: () => grid(300, 3, rainbow(10), (x) => (x / 30 | 0) + 1) },
-  { key: 'tall', name: 'Tall strip', make: () => grid(3, 200, rainbow(8), (x, y) => (y / 25 | 0) + 1) },
+  { key: 'tall', name: 'Tall strip', make: () => grid(3, 200, rainbow(8), (_x, y) => (y / 25 | 0) + 1) },
   { key: 'big', name: '512 × 512', make: () => plasma(512, 512, 24) },
   { key: 'huge', name: '2048 × 2048', make: () => plasma(2048, 2048, 32) },
 ];

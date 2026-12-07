@@ -14,11 +14,11 @@ const git = (args: string, fallback: string) => {
 // The build number is the commit count, so it only grows on main; the Android versionCode uses the same number.
 const buildInfo = {
   version: pkg.version,
-  build: Number(process.env.BUILD_NUMBER || git('rev-list --count HEAD', '0')),
-  commit: process.env.BUILD_COMMIT || git('rev-parse --short HEAD', 'dev'),
-  channel: process.env.BUILD_CHANNEL || 'dev', // 'main', 'pr-<n>' or 'dev'
-  updateUrl: process.env.BUILD_UPDATE_URL ?? 'https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json',
-  siteUrl: process.env.BUILD_SITE_URL ?? 'https://jasonyoungberg-claude.github.io/bead-sorter/', // Pages: pr/index.json
+  build: Number(process.env['BUILD_NUMBER'] || git('rev-list --count HEAD', '0')),
+  commit: process.env['BUILD_COMMIT'] || git('rev-parse --short HEAD', 'dev'),
+  channel: process.env['BUILD_CHANNEL'] || 'dev', // 'main', 'pr-<n>' or 'dev'
+  updateUrl: process.env['BUILD_UPDATE_URL'] ?? 'https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json',
+  siteUrl: process.env['BUILD_SITE_URL'] ?? 'https://jasonyoungberg-claude.github.io/bead-sorter/', // Pages: pr/index.json
   native: nativeFingerprint(), // builds with the same fingerprint run on the same APK (platform/builds.ts)
 };
 

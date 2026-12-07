@@ -111,7 +111,7 @@ export async function loadLevel(meta: Meta): Promise<Level> {
   const lb = await store.getBytes('L_' + meta.id);
   if (!lb) throw new Error('Level data missing');
   const L = unpack(lb);
-  return { w: L.json.w, h: L.json.h, palette: L.arrays.palette as Uint8Array, target: L.arrays.target as Uint16Array };
+  return { w: L.json.w, h: L.json.h, palette: L.arrays['palette'] as Uint8Array, target: L.arrays['target'] as Uint16Array };
 }
 
 function levelThumb(level: Level) {
@@ -205,7 +205,7 @@ export async function restoreBoards(snap: Awaited<ReturnType<typeof snapshotBoar
 
 /** Ask (tier by core/confirm-tier.ts), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
 export async function resetBoards(list: Meta[], btn: HTMLElement,
-  { what, anchor, light = false }: { what?: string; anchor?: Element | null; light?: boolean } = {}) {
+  { what, anchor, light = false }: { what?: string; anchor?: Element | null | undefined; light?: boolean | undefined } = {}) {
   const n = list.length;
   const ok = await ask(tierFor({ count: n, light }), btn, { anchor, ok: 'Reset progress', title: 'Reset progress?',
     text: n === 1 ? `Reset progress on “${list[0].name}”? It goes back to a fresh shuffle.`
@@ -283,7 +283,7 @@ export function renderLibrary() {
     if (more) longPressMenu(card, more, menu);
     menu.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const btn = (e.target as Element).closest('button')!, a = btn && btn.dataset.a;
+      const btn = (e.target as Element).closest('button')!, a = btn && btn.dataset['a'];
       if (!a || (a !== 'restart' && isProtectedBoard(m))) return; // built-in boards stay as they are
       if (a === 'delete' || a === 'restart') {
         // Debug boards (and everything in a PR build) ask inline, in the menu; anything else asks next to the card's

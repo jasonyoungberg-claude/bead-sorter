@@ -25,7 +25,7 @@ export const MEMORY = {
 };
 
 // Machado, Oliveira & Fernandes (2009) dichromacy simulation, severity 1, in linear RGB.
-const CVD: Record<string, number[]> = {
+const CVD: Partial<Record<Vision, number[]>> = {
   protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
   deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
   tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039],
@@ -34,10 +34,10 @@ const LIN = Float64Array.from({ length: 256 }, (_, i) => { const v = i / 255; re
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Linear RGB (0..1) of an sRGB color (0..255) as seen with the given color vision. */
-export function simulateLinear(r: number, g: number, b: number, vision: string = 'typical') {
+export function simulateLinear(r: number, g: number, b: number, vision: Vision = 'typical') {
   let R = LIN[r | 0], G = LIN[g | 0], B = LIN[b | 0];
   if (vision === 'mono') { R = G = B = 0.2126 * R + 0.7152 * G + 0.0722 * B; }
-  else if (CVD[vision]) { const m = CVD[vision]; [R, G, B] = [m[0] * R + m[1] * G + m[2] * B, m[3] * R + m[4] * G + m[5] * B, m[6] * R + m[7] * G + m[8] * B]; }
+  else if (CVD[vision]) { const m = CVD[vision]!; [R, G, B] = [m[0] * R + m[1] * G + m[2] * B, m[3] * R + m[4] * G + m[5] * B, m[6] * R + m[7] * G + m[8] * B]; }
   return [clamp01(R), clamp01(G), clamp01(B)];
 }
 
@@ -49,7 +49,7 @@ export function noticeable(size = MEMORY.size) {
 const ND = noticeable();
 
 /** A color as a player sees it on a phone: {lab, C, names} (names is filled in on first use). */
-export function seen(r: number, g: number, b: number, vision: string = 'typical'): Seen {
+export function seen(r: number, g: number, b: number, vision: Vision = 'typical'): Seen {
   const f = MEMORY.flare, [R, G, B] = simulateLinear(r, g, b, vision).map((v) => (v + f) / (1 + f));
   const t = (v: number) => (v > 216 / 24389 ? Math.cbrt(v) : (24389 / 27 * v + 16) / 116);
   const fx = t((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), fy = t(0.2126 * R + 0.7152 * G + 0.0722 * B);
@@ -87,7 +87,7 @@ function nameFactor(p: Seen, q: Seen) {
 export function memoryDistance(p: Seen, q: Seen) { return baseDistance(p, q) * nameFactor(p, q); }
 
 /** Memory distance between two sRGB colors ([r, g, b], 0..255). */
-export const memoryDistanceRGB = (a: ArrayLike<number>, b: ArrayLike<number>, vision: string = 'typical') =>
+export const memoryDistanceRGB = (a: ArrayLike<number>, b: ArrayLike<number>, vision: Vision = 'typical') =>
   memoryDistance(seen(a[0], a[1], a[2], vision), seen(b[0], b[1], b[2], vision));
 
 /** Chance of a mix-up at memory distance M: e^(−M²/2) (1 at 0, 0.61 at 1, 0.01 at 3). */

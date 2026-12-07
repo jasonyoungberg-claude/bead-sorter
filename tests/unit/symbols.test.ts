@@ -3,12 +3,14 @@ import { describe, it, expect } from 'vitest';
 import { assignSymbols, simulate, SIMILARITY, SYMBOL_IDS, NO_SYMBOL } from '../../src/core/symbols.ts';
 import type { SymbolRule } from '../../src/core/symbols.ts';
 import { memoryDistanceRGB } from '../../src/core/memory-distance.ts';
-import { shapeIndex, BEAD_SHAPES } from '../../src/render/bead-styles.ts';
+import { shapeIndex } from '../../src/render/bead-styles.ts';
+import { BEAD_SHAPES } from '../../src/core/settings.ts';
+import type { Vision } from '../../src/core/memory-distance.ts';
 
 const hexes = (...h: string[]) => new Uint8Array(h.flatMap((x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16))));
 
 describe('assignSymbols', () => {
-  const symbolsOf = (pal: Uint8Array, ...a: [rule?: SymbolRule | 0, vision?: string, counts?: number[]]) => [...assignSymbols(pal, ...a).subarray(1)];
+  const symbolsOf = (pal: Uint8Array, ...a: [rule?: SymbolRule | 0, vision?: Vision, counts?: number[]]) => [...assignSymbols(pal, ...a).subarray(1)];
 
   it('marks look-alikes so they all look different, leaving one plain, and leaves distinct colors alone', () => {
     const s = symbolsOf(hexes('#6f9fd8', '#74a4db', '#79a9de', '#d9473f', '#f4f1e8', '#000000', '#0b0b0b'), SIMILARITY.close);
@@ -44,7 +46,7 @@ describe('assignSymbols', () => {
   });
   it('never gives the same symbol to fairly close colors, and skips the symbols that draw alike', () => {
     const steps = Array.from({ length: 12 }, (_, k) => '#' + [0x30 + k * 10, 0x70 + k * 10, 0x30 + k * 8].map((v) => v.toString(16).padStart(2, '0')).join(''));
-    const pal = hexes(...steps), rule = SIMILARITY.similar as SymbolRule, s = symbolsOf(pal, rule);
+    const pal = hexes(...steps), rule = SIMILARITY.similar, s = symbolsOf(pal, rule);
     expect(s.filter((x) => x !== NO_SYMBOL).length).toBeGreaterThan(4);
     for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) {
       const M = memoryDistanceRGB([...pal.subarray(i * 3, i * 3 + 3)], [...pal.subarray(j * 3, j * 3 + 3)]);
@@ -58,7 +60,7 @@ describe('assignSymbols', () => {
 describe('simulate', () => {
   it('leaves typical vision unchanged and grays about the same', () => {
     expect(simulate(10, 200, 30, 'typical')).toEqual([10, 200, 30]);
-    for (const v of ['protan', 'deutan', 'tritan', 'mono']) {
+    for (const v of ['protan', 'deutan', 'tritan', 'mono'] as const) {
       for (const x of simulate(128, 128, 128, v)) expect(Math.abs(x - 128)).toBeLessThan(2);
     }
   });
@@ -74,6 +76,5 @@ describe('shapeIndex', () => {
     expect(shapeIndex('octagon')).toBe(2);
     expect(shapeIndex('gem')).toBe(3);
     expect(BEAD_SHAPES).toHaveLength(4);
-    expect(shapeIndex('pegboard')).toBe(0);
   });
 });

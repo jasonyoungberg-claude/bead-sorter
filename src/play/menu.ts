@@ -17,10 +17,10 @@ export function initPlayMenu() {
     e.stopPropagation();
     const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-a]');
     if (!btn) return;
-    if (btn.dataset.a === 'settings') {
+    if (btn.dataset['a'] === 'settings') {
       closePlayMenu();
       $('settingsBtn').click(); // the menu's own Settings button: settings.ts and graphics.ts both listen to it
-    } else if (btn.dataset.a === 'reset') {
+    } else if (btn.dataset['a'] === 'reset') {
       // Asks inline in the menu (Debug boards, PR builds) or in a popover by the ⋯ button, which the menu then leaves.
       if (!(P.game && P.game.moves && resetTier() === 1)) closePlayMenu();
       if (await askResetLevel(btn, { anchor: $('playMore') })) closePlayMenu();

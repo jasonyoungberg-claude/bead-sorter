@@ -30,7 +30,7 @@ function valueNoise(w: number, h: number, G: number, rand: Rand) {
   };
 }
 
-export function trayPlan(N: number, nColors?: number) {
+export function trayPlan(N: number) {
   const base = Math.max(6, Math.min(40, Math.round(Math.sqrt(N) * 0.6)));
   const step = Math.max(2, Math.round(base * 0.3));
   return { base, step, maxCap: base * 4 };
@@ -112,6 +112,6 @@ export function scramble(level: Level, seed: number, layout: string = LAYOUTS[0]
   // If one color covers over half the picture, some of its beads can't start elsewhere.
   // Those few simply start already in place.
   const tray = new Uint32Array(n + 1);
-  const plan = trayPlan(N, n);
+  const plan = trayPlan(N);
   return { beads, tray, capacity: plan.base, step: plan.step, maxCap: plan.maxCap };
 }

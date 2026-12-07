@@ -3,32 +3,13 @@ import { $ } from './dom.ts';
 import { setSoundEnabled } from '../platform/audio.ts';
 import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.ts';
 import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.ts';
+import { parseSettings } from '../core/settings.ts';
+import type { Settings } from '../core/settings.ts';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 
-/** Everything in 'bs-settings'. Saves from older builds may lack any of the optional ones. */
-export interface Settings {
-  sound: boolean;
-  haptics: boolean;
-  /** The open folder's board order (core/folders.ts BOARD_SORTS) and its direction. */
-  boardSort: string;
-  boardSortReverse: boolean;
-  /** Graphics: a preset name or 'custom', then fps (0 = uncapped) and res (fraction of native). See ui/graphics.ts. */
-  gfx?: string;
-  fps?: number;
-  res?: number;
-  /** Bead look (ui/beads.ts): shape, which look-alike colors get symbols, and the color vision they are judged for. */
-  beadShape?: string;
-  symbols?: string;
-  colorVision?: string;
-  /** The import editor opens in its advanced view. */
-  importAdvanced?: boolean;
-  /** Developer mode, in previews from before it moved to sessionStorage (ui/dev.ts deletes it). */
-  dev?: unknown;
-}
-
-export const settings: Settings = Object.assign({ sound: true, haptics: true, boardSort: 'default', boardSortReverse: false },
-  // PR builds start from the real game's settings until they save their own.
+/** The settings, parsed from storage. PR builds start from the real game's settings until they save their own. */
+export const settings: Settings = parseSettings(
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('bs-settings') || '{}'); } catch { return {}; } })());
 
 export function applySettings() {

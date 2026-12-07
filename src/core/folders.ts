@@ -56,18 +56,19 @@ export const BOARD_SORTS = [
   { key: 'colors', label: 'Colors' },
   { key: 'beads', label: 'Beads' },
   { key: 'progress', label: 'Completion' },
-];
-export const isBoardSort = (key: unknown): key is string => BOARD_SORTS.some((s) => s.key === key);
+] as const;
+export type BoardSort = (typeof BOARD_SORTS)[number]['key'];
+export const isBoardSort = (key: unknown): key is BoardSort => BOARD_SORTS.some((s) => s.key === key);
 const byName: Compare = (a, b) => names.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 /** Each sort's main key; ties then go by name. */
-const SORT_KEY: Record<string, Compare> = {
+const SORT_KEY: Partial<Record<BoardSort, Compare>> = {
   name: byName,
   colors: (a, b) => (a.colors || 0) - (b.colors || 0),
   beads: (a, b) => (a.cells || 0) - (b.cells || 0),
   progress: (a, b) => completion(a) - completion(b),
 };
-/** The comparator for a sort key (unknown keys: the default order), reversed with `reverse` (not the default). */
-export function boardComparer(sort: string, reverse = false): Compare {
+/** The comparator for a sort key (default: the default order), reversed with `reverse` (not the default). */
+export function boardComparer(sort: BoardSort, reverse = false): Compare {
   const key = SORT_KEY[sort];
   if (!key) return compareBoards;
   const dir = reverse ? -1 : 1;
@@ -75,7 +76,7 @@ export function boardComparer(sort: string, reverse = false): Compare {
 }
 
 /** The boards in `folder`, in play order (`sort`: a BOARD_SORTS key; `reverse`: the other way round). */
-export const boardsIn = <M extends Board>(metas: M[], folder: string, sort = 'default', reverse = false) =>
+export const boardsIn = <M extends Board>(metas: M[], folder: string, sort: BoardSort = 'default', reverse = false) =>
   metas.filter((m) => folderOf(m) === folder).sort(boardComparer(sort, reverse));
 
 /** Uploads first, the player's other folders in between, then Built-in and Debug last. */
@@ -104,7 +105,7 @@ export function folderList<M extends Board>(metas: M[]): FolderInfo<M>[] {
  * The board to play after `current`, or null when none is left. In the default order: the first unfinished one in its
  * folder. In another sort: the next unfinished one after `current` in that order, wrapping around to the start.
  */
-export function nextBoard<M extends Board>(metas: M[], current: Board, sort = 'default', reverse = false): M | null {
+export function nextBoard<M extends Board>(metas: M[], current: Board, sort: BoardSort = 'default', reverse = false): M | null {
   const list = boardsIn(metas, folderOf(current), sort, reverse);
   if (boardComparer(sort) !== compareBoards) {
     const at = list.findIndex((m) => m.id === current.id);

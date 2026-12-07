@@ -49,7 +49,7 @@ describe('scramble', () => {
         const f = Math.max(...counts(level.target, n).slice(1)) / N;
         expect(placed / N).toBeLessThan(Math.max(0, 2 * f - 1) + 0.05);
 
-        const plan = trayPlan(N, n);
+        const plan = trayPlan(N);
         expect(st).toMatchObject({ capacity: plan.base, step: plan.step, maxCap: plan.maxCap });
         expect([...st.tray].every((v) => v === 0)).toBe(true);
 

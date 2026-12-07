@@ -1,9 +1,11 @@
 // Bead and cell look for the renderer (GLSL): filled beads in shallow prism holes, and per-color symbols.
 // Which colors get a symbol is decided in core/symbols.ts; the symbol id travels in the palette texture's alpha.
 
-/** Bead shapes as stored in settings; the index is the shader's uShape. */
-export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'];
-export const shapeIndex = (name: string) => Math.max(0, BEAD_SHAPES.indexOf(name));
+import { BEAD_SHAPES } from '../core/settings.ts';
+import type { BeadShape } from '../core/settings.ts';
+
+/** The shader's uShape for a bead shape (core/settings.ts BEAD_SHAPES). */
+export const shapeIndex = (name: BeadShape) => BEAD_SHAPES.indexOf(name);
 
 /** Shared GLSL: bead shape, symbols and lighting, for the board and the tray/flight sprites. Needs COMMON and uDpr. */
 export const STYLE_COMMON = `
@@ -42,7 +44,7 @@ vec2 sdGrad(vec2 f, float r, float d, float aa){
 }
 float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
 // Symbols: dots and lines of one stroke width, drawn in a unit circle and scaled to fit the bead's flat top.
-// Ids are handed out from 0, so the first ones are used most (core/symbols.js); they were picked and ordered for
+// Ids are handed out from 0, so the first ones are used most (core/symbols.ts); they were picked and ordered for
 // staying apart at 4-6 CSS px, where filled shapes all blur into the same blob.
 const float SYM_W = 0.22;   // stroke half-width, in symbol units
 const float SYM_DOT = 0.38; // dot radius
@@ -205,7 +207,7 @@ float flashGlow(ivec2 c, uint t, bool fused){
 // How far the close-up look has replaced the flat one at this zoom.
 float detail(){ return smoothstep(2.5, 6.0, uScale); }
 
-// lifted: the bead is drawn as a sprite above its hole (play/lift.js), so the cell shows its empty hole.
+// lifted: the bead is drawn as a sprite above its hole (play/lift.ts), so the cell shows its empty hole.
 vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float arr){
   vec3 tc = pal(t);
   bool hidden = uTime < arr;

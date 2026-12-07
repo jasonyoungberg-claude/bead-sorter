@@ -71,7 +71,7 @@ export async function addPictures(items: PictureFile[], prefs: ImportPrefs | nul
 export function initImport() {
   const menu = $('addMenu'), box = $('pasteBox'), addBtn = $('addBtn');
   const show = (on: boolean) => {
-    menu.classList.toggle('show', on); addBtn.setAttribute('aria-expanded', on as unknown as string); // TODO(ts): String(on)
+    menu.classList.toggle('show', on); addBtn.setAttribute('aria-expanded', String(on));
     if (!on) { box.textContent = ''; box.blur(); }
   };
   addBtn.addEventListener('click', () => show(!menu.classList.contains('show')));
@@ -141,7 +141,7 @@ async function importUrl(src: string) {
   let blob: Blob;
   try {
     const res = await fetch(src);
-    if (!res.ok) throw new Error(res.status as unknown as string); // TODO(ts): String(res.status)
+    if (!res.ok) throw new Error(String(res.status));
     blob = await res.blob();
   } catch { toast('Could not load that link. Save the picture and choose it as a file instead.', 4500); return; }
   if (!blob.type.startsWith('image/') && !blob.type.includes('zip')) { toast('That link is not a picture', 3500); return; }

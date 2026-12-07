@@ -22,7 +22,6 @@ import type { Level } from '../core/types.ts';
 
 /** The enclosed background-colored cells: an outline path, or past MAX_RECTS a tinted picture of them. */
 type Enclosed = { path?: Path2D; tint?: HTMLCanvasElement };
-type Ids = Parameters<typeof $>[0];
 
 /** The editor's state (see E below). A picture's fields are null between pictures. */
 interface Editor {
@@ -215,8 +214,8 @@ function buildFrames() {
   const thumbs: HTMLCanvasElement[] = [];
   for (let i = 0; i < a.count; i++) {
     const b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('span');
-    b.type = 'button'; b.className = 'imp-frame' + (i === E.frame ? ' on' : ''); b.dataset.i = i as unknown as string; b.title = `Frame ${i + 1}`; // TODO(ts): String(i)
-    cv.width = tw; cv.height = th; n.textContent = (i + 1) as unknown as string; // TODO(ts): String(i + 1)
+    b.type = 'button'; b.className = 'imp-frame' + (i === E.frame ? ' on' : ''); b.dataset['i'] = String(i); b.title = `Frame ${i + 1}`;
+    cv.width = tw; cv.height = th; n.textContent = String(i + 1);
     b.append(cv, n);
     box.appendChild(b);
     thumbs.push(cv);
@@ -290,8 +289,8 @@ function setAdvanced(on: boolean) {
 
 function setTab(t: string) {
   E.tab = t;
-  document.querySelectorAll<HTMLElement>('#impTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-  document.querySelectorAll<HTMLElement>('.imp-tab').forEach((d) => d.classList.toggle('show', d.dataset.t === t));
+  document.querySelectorAll<HTMLElement>('#impTabs button').forEach((b) => b.classList.toggle('on', b.dataset['t'] === t));
+  document.querySelectorAll<HTMLElement>('.imp-tab').forEach((d) => d.classList.toggle('show', d.dataset['t'] === t));
   updatePicking();
   if (E.ctx !== 'bulk') draw(); // grid lines and the unsquished picture belong to the Grid tab
 }
@@ -311,7 +310,7 @@ function updatePicking() {
 
 function setMode(m: string) {
   E.mode = m;
-  document.querySelectorAll<HTMLElement>('#impView button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  document.querySelectorAll<HTMLElement>('#impView button').forEach((b) => b.classList.toggle('on', b.dataset['v'] === m));
   if (E.ctx === 'bulk') drawTile(); else draw();
 }
 
@@ -328,7 +327,7 @@ const sameGrid = (a: Grid, b: Grid) => a.px === b.px && a.py === b.py && a.ox ==
 function drawPalette() {
   const L = E.ctx === 'bulk' ? null : E.level, box = $('impPal'), cv = $('impPalCanvas');
   const n = L ? L.palette.length / 3 : 0, W = box.clientWidth, H = box.clientHeight;
-  box.dataset.count = n as unknown as string; // TODO(ts): String(n)
+  box.dataset['count'] = String(n);
   if (!W || !H) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -360,7 +359,7 @@ function syncControls() {
   const bulk = E.ctx === 'bulk', cur = S();
   if (!cur) return;
   const set = (id: 'impPx' | 'impPy' | 'impOx' | 'impOy' | 'impCols' | 'impRows', v: number) => {
-    const el = $(id); if (document.activeElement !== el) el.value = v as unknown as string; }; // TODO(ts): String(v)
+    const el = $(id); if (document.activeElement !== el) el.value = String(v); };
   const anim = bulk ? null : E.anim;
   $('impFrameTab').classList.toggle('hide', !anim);
   if (!anim && E.tab === 'frame') openTab('grid');
@@ -392,7 +391,7 @@ function syncControls() {
 
   $('impBgOn').checked = cur.bg.mode !== 'off';
   seg('impBgMode', 'm', cur.bg.mode);
-  $('impBgTol').value = cur.bg.tol as unknown as string; $('impBgTolV').textContent = cur.bg.tol as unknown as string; // TODO(ts)
+  $('impBgTol').value = String(cur.bg.tol); $('impBgTolV').textContent = String(cur.bg.tol);
   if (!bulk) {
     const chips = $('impBgColors');
     chips.innerHTML = '';
@@ -418,20 +417,20 @@ function syncControls() {
 
   // Max colors: 2 … min(colors, 128), and one notch past 128 for "All" on very colorful pictures
   const src = bulk ? B.maxColors : E.col ? E.col.sourceColors : 0;
-  // TODO(ts): numbers below are set as text without String()
+ 
   document.querySelectorAll<HTMLInputElement>('.imp-max').forEach((mx) => {
-    mx.max = (src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src)) as unknown as string;
+    mx.max = String(src > MAX_SLIDER ? MAX_SLIDER + 1 : Math.max(2, src));
     mx.disabled = src <= 2;
-    if (document.activeElement !== mx) mx.value = (cur.colors.max || mx.max) as string;
+    if (document.activeElement !== mx) mx.value = String(cur.colors.max || mx.max);
   });
-  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = (cur.colors.max || 'All') as string; });
-  document.querySelectorAll<HTMLInputElement>('.imp-merge').forEach((el) => { if (document.activeElement !== el) el.value = cur.colors.merge as unknown as string; });
-  document.querySelectorAll('.imp-merge-v').forEach((el) => { el.textContent = (cur.colors.merge ? cur.colors.merge : 'Off') as string; });
-  document.querySelectorAll<HTMLInputElement>('.imp-alike').forEach((el) => { if (document.activeElement !== el) el.value = (cur.colors.alike || 0) as unknown as string; });
+  document.querySelectorAll('.imp-max-v').forEach((el) => { el.textContent = String(cur.colors.max || 'All'); });
+  document.querySelectorAll<HTMLInputElement>('.imp-merge').forEach((el) => { if (document.activeElement !== el) el.value = String(cur.colors.merge); });
+  document.querySelectorAll('.imp-merge-v').forEach((el) => { el.textContent = String(cur.colors.merge ? cur.colors.merge : 'Off'); });
+  document.querySelectorAll<HTMLInputElement>('.imp-alike').forEach((el) => { if (document.activeElement !== el) el.value = String(cur.colors.alike || 0); });
   document.querySelectorAll('.imp-alike-v').forEach((el) => { el.textContent = cur.colors.alike ? cur.colors.alike.toFixed(2) : 'Off'; });
   $('impAlikeFirst').checked = !!cur.colors.alikeFirst;
   $('impOutlines').checked = !!cur.colors.outlines;
-  $('impRare').value = (cur.colors.rare || 0) as unknown as string;
+  $('impRare').value = String(cur.colors.rare || 0);
   $('impRareV').textContent = cur.colors.rare ? `<${cur.colors.rare}%` : 'Off';
   seg('impPick', 'p', cur.colors.pick);
   drawPalette();
@@ -490,7 +489,7 @@ function numberField(id: 'impPx' | 'impPy' | 'impOx' | 'impOy' | 'impCols' | 'im
   const el = $(id);
   el.addEventListener('change', () => { const v = parseFloat(el.value); if (Number.isFinite(v)) apply(v); else syncControls(); });
   el.closest('.stepper')?.querySelectorAll('button').forEach((b: HTMLButtonElement) => b.addEventListener('click', () => {
-    apply(round2((parseFloat(el.value) || 0) + Number(b.dataset.d)));
+    apply(round2((parseFloat(el.value) || 0) + Number(b.dataset['d'])));
   }));
 }
 
@@ -788,9 +787,9 @@ export function initImportEditor() {
   });
   $('impMore').addEventListener('click', () => { setAdvanced(true); openTab(E.tab); });
   $('impLess').addEventListener('click', () => setAdvanced(false));
-  $('impTabs').addEventListener('click', (e) => { const t = (e.target as Element).closest('button'); if (t) openTab(t.dataset.t!); });
-  $('impView').addEventListener('click', (e) => { const t = (e.target as Element).closest('button'); if (t) setMode(t.dataset.v!); });
-  $('impFrames').addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('.imp-frame'); if (b) setFrame(Number(b.dataset.i)); });
+  $('impTabs').addEventListener('click', (e) => { const t = (e.target as Element).closest('button'); if (t) openTab(t.dataset['t']!); });
+  $('impView').addEventListener('click', (e) => { const t = (e.target as Element).closest('button'); if (t) setMode(t.dataset['v']!); });
+  $('impFrames').addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('.imp-frame'); if (b) setFrame(Number(b.dataset['i'])); });
   $('impFit').addEventListener('click', () => { fitView(); draw(); });
   // Grid
   const auto = () => {
@@ -801,7 +800,7 @@ export function initImportEditor() {
     if (E.ctx === 'bulk') { B.shared.grid = 'pixels'; invalidate(0); return; }
     E.square = true; setGrid({ ...PIXELS });
   };
-  $('impGridSeg').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) (b.dataset.g === 'auto' ? auto : pixels)(); });
+  $('impGridSeg').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) (b.dataset['g'] === 'auto' ? auto : pixels)(); });
   $('impGridAuto').addEventListener('click', auto);
   $('impGridPixels').addEventListener('click', pixels);
   numberField('impPx', (v: number) => setGrid(E.square ? { px: v, py: v } : { px: v }));
@@ -817,7 +816,7 @@ export function initImportEditor() {
     setBg({ mode: m });
   };
   $('impBgOn').addEventListener('change', (e) => bgMode((e.target as HTMLInputElement).checked ? 'edges' : 'off'));
-  $('impBgMode').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) bgMode(b.dataset.m!); });
+  $('impBgMode').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) bgMode(b.dataset['m']!); });
   $('impBgTol').addEventListener('input', (e) => setBg({ tol: Number((e.target as HTMLInputElement).value) }));
   document.querySelectorAll('.imp-bg-areas button').forEach((b) => b.addEventListener('click', () => pickBg({ ...E.s.bg, cut: [], keep: [] })));
   $('impUndo').addEventListener('click', undoBg);
@@ -831,7 +830,7 @@ export function initImportEditor() {
     const v = Number(mx.value);
     setColors({ max: v >= Number(mx.max) ? 0 : v });
   }));
-  $('impPick').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) setColors({ pick: b.dataset.p }); });
+  $('impPick').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); const p = b?.dataset['p']; if (p) setColors({ pick: p }); });
   initGestures();
   new ResizeObserver(() => { if (E.open && E.ctx !== 'bulk') { resize(); draw(); } }).observe($('impStage'));
   new ResizeObserver(() => { if (E.open) drawPalette(); }).observe($('impPal'));

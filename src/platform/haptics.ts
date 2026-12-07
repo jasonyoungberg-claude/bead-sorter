@@ -53,7 +53,7 @@ const predefined = (id: string): Effect => ({ type: 'predefined', id });
 const oneShot = (ms: number, amplitude: number): Effect => ({ type: 'oneShot', ms, amplitude });
 
 // Each effect lists the richest version first, then fallbacks for older phones.
-const FX: Record<string, Effect[]> = {
+const FX = {
   tap: [prims(['click', 0.45]), predefined('tick'), oneShot(12, 70)],
   long: [prims(['click', 0.8]), predefined('click'), oneShot(18, 130)],
   complete: [prims(['quickRise', 0.3], ['click', 0.6]), predefined('click'), oneShot(20, 140)],
@@ -66,7 +66,7 @@ const FX: Record<string, Effect[]> = {
     predefined('heavyClick'),
     { type: 'waveform', timings: [0, 30, 90, 15], amplitudes: [0, 160, 0, 80] },
   ],
-};
+} satisfies Record<string, Effect[]>;
 
 /** Pulses at the given times (ms from now), each `len` ms long: [pause before each, ...]. */
 function pauses(times: number[], len: number) {
@@ -88,7 +88,7 @@ export const haptic = {
   /** Selection rising in waves (seconds from now): a tick per wave, fading after the first few. */
   rise(waves: number[]) {
     const ms = waves.slice(0, 8).map((d) => Math.round(d * 1000));
-    const tick = Math.max(0, hapticsInfo()?.primitives?.tick ?? 10);
+    const tick = Math.max(0, hapticsInfo()?.primitives?.['tick'] ?? 10);
     const scale = (k: number) => (k < 2 ? 0.45 : 0.45 * Math.pow(0.65, k - 1));
     const steps = pauses(ms, tick).map((d, k): [string, number, number] => ['tick', scale(k), d]);
     const wave = pauses(ms, 6), timings: number[] = [], amplitudes: number[] = [];

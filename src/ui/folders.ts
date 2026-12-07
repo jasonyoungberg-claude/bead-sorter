@@ -79,7 +79,7 @@ export function renderFolderCards(el: HTMLElement) {
     menu.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = (e.target as Element).closest('button');
-      if (b) folderAction(f.name, b.dataset.a, b, menu);
+      if (b) folderAction(f.name, b.dataset['a'], b, menu);
     });
     card.addEventListener('click', () => showFolder(f.name));
     el.appendChild(card);
@@ -192,7 +192,7 @@ export function initFolders() {
   menu.addEventListener('click', (e) => {
     e.stopPropagation();
     const b = (e.target as Element).closest('button'), f = currentFolder();
-    if (b && f !== null) folderAction(f, b.dataset.a, b, menu);
+    if (b && f !== null) folderAction(f, b.dataset['a'], b, menu);
   });
   document.addEventListener('click', () => document.querySelectorAll('.fcard .menu.open, #folderMenu.open')
     .forEach((x) => x.classList.remove('open')));

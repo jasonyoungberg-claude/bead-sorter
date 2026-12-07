@@ -2,10 +2,10 @@
 import { describe, it, expect } from 'vitest';
 import { memoryDistanceRGB as M, memoryDistance, seen, closePairs, confusion, noticeable } from '../../src/core/memory-distance.ts';
 import { nameDistribution, nameOverlap, topName } from '../../src/core/color-names.ts';
-import type { ClosePair, Seen } from '../../src/core/memory-distance.ts';
+import type { ClosePair, Seen, Vision } from '../../src/core/memory-distance.ts';
 
 const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as [number, number, number];
-const m = (a: string, b: string, v?: string) => M(hex(a), hex(b), v);
+const m = (a: string, b: string, v?: Vision) => M(hex(a), hex(b), v);
 
 describe('memoryDistance', () => {
   it('is zero for one color and symmetric', () => {

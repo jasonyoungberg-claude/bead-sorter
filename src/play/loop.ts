@@ -1,6 +1,6 @@
 // Frame loop: draws only while something is animating. Call kick() after any change that needs a redraw.
 import { P, renderer, now } from './state.ts';
-import { clampView, boardToScreen } from './view.ts';
+import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';

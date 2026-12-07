@@ -3,6 +3,8 @@
 import { STYLE_COMMON, BOARD_STYLED, shapeIndex } from './bead-styles.ts';
 import { assignSymbols, NO_SYMBOL } from '../core/symbols.ts';
 import type { SymbolRule } from '../core/symbols.ts';
+import type { Vision } from '../core/memory-distance.ts';
+import type { BeadShape } from '../core/settings.ts';
 import type { Level } from '../core/types.ts';
 
 
@@ -141,7 +143,15 @@ void main(){
 
 type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
 type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat';
-interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
+/** Uniforms the shaders declare (bead-styles.ts); each program has the ones it uses. */
+type Uniform = 'uAnim' | 'uBg' | 'uCanvasH' | 'uCells' | 'uDpr' | 'uEdgeSize' | 'uFlags' | 'uFlash' | 'uFlashP' | 'uFlashR' |
+  'uFlashW' | 'uFlat' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
+interface Program { p: WebGLProgram; u: Record<Uniform, WebGLUniformLocation | null> }
+/** The open board's textures; edge (border colors: target and flat) only where they fit on this GPU (edgeOk). */
+interface BoardTex {
+  cells: WebGLTexture; flags: WebGLTexture; anim: WebGLTexture; pal: WebGLTexture;
+  edge: { tgt: WebGLTexture; flat: WebGLTexture } | null;
+}
 /** What one frame shows, besides the textures: the view, the layout rects and effect state (play/loop.ts). */
 export interface DrawState {
   dpr?: number;
@@ -167,9 +177,9 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)!);
-  const u: Program['u'] = {};
+  const u = {} as Program['u'];
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i)!; u[info.name] = gl.getUniformLocation(p, info.name); }
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i)!; u[info.name as Uniform] = gl.getUniformLocation(p, info.name); }
   return { p, u };
 }
 
@@ -189,11 +199,11 @@ export class Renderer {
   declare emptyVao: WebGLVertexArrayObject; declare vao: WebGLVertexArrayObject; declare inst: WebGLBuffer;
   /** Sprite instances: FLOATS numbers each. */
   declare instData: Float32Array; declare instCount: number;
-  declare tex: Record<string, WebGLTexture>;
+  /** Null until the first setLevel. */
+  declare tex: BoardTex | null;
   declare dirty: Record<DirtyKind, Dirty>;
-  /** Bead shape, a name from BEAD_SHAPES (bead-styles.ts). */
-  declare shape: string;
-  declare symbolRule: { similar: SymbolRule | 0; vision: string };
+  declare shape: BeadShape;
+  declare symbolRule: { similar: SymbolRule | 0; vision: Vision };
   /** Per color: symbol id, or NO_SYMBOL. */
   declare symbols: Uint8Array;
   // The open level: its size, per-cell textures' data (cells: target and bead, 2 bytes each), palette and hole counts.
@@ -231,9 +241,9 @@ export class Renderer {
     gl.bindVertexArray(null);
     this.instData = new Float32Array(FLOATS * 1024);
     this.instCount = 0;
-    this.tex = {};
+    this.tex = null;
     this.dirty = { cells: null, flags: null, anim: null } as Renderer['dirty'];
-    this.shape = 'circle'; // bead shape, a name from BEAD_SHAPES (bead-styles.ts)
+    this.shape = 'circle';
     this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.ts)
     this.symbols = new Uint8Array(1).fill(NO_SYMBOL); // per color: symbol id, or NO_SYMBOL
   }
@@ -272,7 +282,12 @@ export class Renderer {
     const gl = this.gl;
     const { w, h, target, palette } = level;
     if (w > this.maxTex || h > this.maxTex) throw new Error(`Board ${w}×${h} is larger than this device's GPU limit (${this.maxTex})`);
-    for (const k in this.tex) gl.deleteTexture(this.tex[k]);
+    if (this.tex) {
+      const { cells, flags, anim, pal, edge } = this.tex;
+      for (const t of [cells, flags, anim, pal]) gl.deleteTexture(t);
+      if (edge) { gl.deleteTexture(edge.tgt); gl.deleteTexture(edge.flat); }
+      this.tex = null;
+    }
     this.w = w; this.h = h;
     const cells = new Uint8Array(w * h * 4);
     for (let i = 0; i < w * h; i++) {
@@ -286,10 +301,14 @@ export class Renderer {
     this.counts = new Uint32Array(palette.length / 3 + 1); // holes per color: the most common look-alike stays plain
     for (let i = 0; i < w * h; i++) this.counts[target[i]]++;
     const pd = this.paletteData();
-    this.tex.cells = this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells);
-    this.tex.flags = this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags);
-    this.tex.anim = this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim);
-    this.tex.pal = this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data);
+    const tex: BoardTex = {
+      cells: this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells),
+      flags: this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags),
+      anim: this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim),
+      pal: this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data),
+      edge: null,
+    };
+    this.tex = tex;
     this.dirty = { cells: null, flags: null, anim: null, flat: null };
     // Border colors for smooth cell edges (RGB565 keeps them at 2 bytes a cell; they only tint one-pixel blends).
     this.edgeOk = w + 2 <= this.maxTex && h + 2 <= this.maxTex;
@@ -301,8 +320,10 @@ export class Renderer {
       if (t) { tgt[e] = rgb565(palette[t * 3 - 3], palette[t * 3 - 2], palette[t * 3 - 1]); this.flat[e] = this.flatColor(t, beads[i]); }
     }
     const lin = gl.LINEAR;
-    this.tex.tgt = this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, tgt, lin);
-    this.tex.flat = this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, this.flat, lin);
+    tex.edge = {
+      tgt: this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, tgt, lin),
+      flat: this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, this.flat, lin),
+    };
   }
 
   /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.ts, without selection or animation. */
@@ -325,11 +346,11 @@ export class Renderer {
     return { w, h, data };
   }
   /** Which colors get symbols: a SIMILARITY rule from core/symbols.ts (0: none), judged as seen with `vision`. */
-  setSymbolRule(similar: SymbolRule | 0, vision: string) {
+  setSymbolRule(similar: SymbolRule | 0, vision: Vision) {
     const r = this.symbolRule;
     if (r.similar === similar && r.vision === vision) return;
     this.symbolRule = { similar, vision };
-    if (!this.tex.pal) return;
+    if (!this.tex) return;
     const pd = this.paletteData(), gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.tex.pal);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -385,11 +406,12 @@ export class Renderer {
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(BG[0], BG[1], BG[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (this.tex.cells) {
-      this.upload('cells', this.tex.cells, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, this.cells);
-      this.upload('flags', this.tex.flags, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.flags);
-      this.upload('anim', this.tex.anim, gl.RED, gl.FLOAT, this.anim);
-      if (this.edgeOk) this.upload('flat', this.tex.flat, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, this.flat, 1);
+    const tex = this.tex;
+    if (tex) {
+      this.upload('cells', tex.cells, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, this.cells);
+      this.upload('flags', tex.flags, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.flags);
+      this.upload('anim', tex.anim, gl.RED, gl.FLOAT, this.anim);
+      if (tex.edge) this.upload('flat', tex.edge.flat, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, this.flat, 1);
       const r = s.boardRect;
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(Math.floor(r.x * dpr), Math.floor(H - (r.y + r.h) * dpr), Math.ceil(r.w * dpr), Math.ceil(r.h * dpr));
@@ -397,7 +419,7 @@ export class Renderer {
       gl.useProgram(p);
       const bind = (unit: number, tex: WebGLTexture | null, loc: WebGLUniformLocation | null) =>
  { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); };
-      bind(0, this.tex.cells, u.uCells); bind(1, this.tex.flags, u.uFlags); bind(2, this.tex.anim, u.uAnim); bind(3, this.tex.pal, u.uPal);
+      bind(0, tex.cells, u.uCells); bind(1, tex.flags, u.uFlags); bind(2, tex.anim, u.uAnim); bind(3, tex.pal, u.uPal);
       gl.uniform2f(u.uT, s.view.tx, s.view.ty);
       gl.uniform1f(u.uScale, s.view.scale);
       gl.uniform1f(u.uDpr, dpr);
@@ -413,7 +435,7 @@ export class Renderer {
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
-      bind(4, this.tex.tgt || null, u.uTgt); bind(5, this.tex.flat || null, u.uFlat); // own units even when unused
+      bind(4, tex.edge?.tgt ?? null, u.uTgt); bind(5, tex.edge?.flat ?? null, u.uFlat); // own units even when unused
       gl.uniform2f(u.uEdgeSize, this.w + 2, this.h + 2);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

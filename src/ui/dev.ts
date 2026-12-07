@@ -2,7 +2,6 @@
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
 // the performance overlay and the pull request builds list. The Debug folder of test boards shows whenever it's on.
 import { $, toast } from './dom.ts';
-import { settings } from './settings.ts';
 import { syncDebugBoards } from './library.ts';
 import { buildsAvailable, openBuilds } from './builds.ts';
 import { STORAGE_SUFFIX } from '../platform/build-info.ts';
@@ -51,7 +50,6 @@ export function isDevOpen() { return $('dev').classList.contains('show'); }
 export function closeDev() { $('dev').classList.remove('show'); }
 
 export function initDev() {
-  delete settings.dev; // previews of this feature kept it in the settings; it lives in the session now
   load();
   let taps = 0, lastTap = 0;
   $('versionInfo').addEventListener('click', () => {

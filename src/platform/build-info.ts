@@ -1,4 +1,4 @@
-// Build metadata injected by Vite at build time (see vite.config.js): version, build number, commit, channel.
+// Build metadata injected by Vite at build time (see vite.config.ts): version, build number, commit, channel.
 /* global __BUILD_INFO__ */
 
 /** What vite.config.ts bakes into every build. siteUrl and native are missing when the source runs as is (tests). */

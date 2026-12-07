@@ -5,9 +5,10 @@ import {
   BOARD_SORTS, isBoardSort, boardComparer, completion,
 } from '../../src/core/folders.ts';
 import type { Meta } from '../../src/core/types.ts';
+import type { BoardSort } from '../../src/core/folders.ts';
 
 let n = 0;
-const board = (name: string, o: Partial<Meta> = {}) => ({ id: 'b' + n++, name, folder: 'F', progress: 0, done: false, started: false, created: n, ...o }) as Meta;
+const board = (name: string, o: { [K in keyof Meta]?: Meta[K] | undefined } = {}) => ({ id: 'b' + n++, name, folder: 'F', progress: 0, done: false, started: false, created: n, ...o }) as Meta;
 
 describe('board order', () => {
   it('puts in-progress boards first by highest %, then untouched, then completed', () => {
@@ -145,13 +146,13 @@ describe('sort modes', () => {
     board('banana', { colors: 1, cells: 50 }),
     board('Other', { folder: 'G', colors: 1, cells: 1 }),
   ];
-  const order = (sort?: string) => boardsIn(metas, 'F', sort).map((m) => m.name);
+  const order = (sort?: BoardSort) => boardsIn(metas, 'F', sort).map((m) => m.name);
 
   it('offers Default, Name, Colors, Beads and Completion', () => {
     expect(BOARD_SORTS.map((s) => s.label)).toEqual(['Default', 'Name', 'Colors', 'Beads', 'Completion']);
     expect(isBoardSort('beads')).toBe(true);
     expect(isBoardSort('size')).toBe(false);
-    expect(boardComparer('nonsense')).toBe(compareBoards);
+    expect(boardComparer('default')).toBe(compareBoards);
   });
 
   it('orders by progress, name, fewest colors or fewest beads, ties alphabetical', () => {
@@ -164,7 +165,7 @@ describe('sort modes', () => {
   });
 
   it('reverses every sort but the default, keeping ties alphabetical', () => {
-    const rev = (sort: string) => boardsIn(metas, 'F', sort, true).map((m) => m.name);
+    const rev = (sort: BoardSort) => boardsIn(metas, 'F', sort, true).map((m) => m.name);
     expect(rev('default')).toEqual(order('default'));
     expect(rev('name')).toEqual(['pic10', 'pic2', 'banana', 'Apple']);
     expect(rev('colors')).toEqual(['Apple', 'pic2', 'pic10', 'banana']);

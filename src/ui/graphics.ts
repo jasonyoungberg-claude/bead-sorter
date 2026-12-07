@@ -2,8 +2,9 @@
 import { $ } from './dom.ts';
 import { settings, saveSettings } from './settings.ts';
 import { kick } from '../play/loop.ts';
-import { RES_STEPS, resStep, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics }
-  from '../core/graphics.ts';
+import { RES_STEPS, resStep, snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, resolveGraphics,
+  isGraphicsChoice } from '../core/graphics.ts';
+import type { GraphicsChoice } from '../core/graphics.ts';
 
 let hz = 60; // display refresh rate, measured from requestAnimationFrame
 let advOpen = false;
@@ -25,16 +26,16 @@ function measureHz(frames = 40) {
 async function detectHz() { hz = await measureHz(); syncGraphics(); }
 
 /** Pick a preset by name, or 'custom' with the given values. */
-function setGraphics(gfx: string, fps?: number, res?: number) {
+function setGraphics(gfx: GraphicsChoice, fps?: number, res?: number) {
   settings.gfx = gfx;
-  if (gfx === 'custom') { settings.fps = fps; settings.res = res; }
+  if (gfx === 'custom' && fps !== undefined && res !== undefined) { settings.fps = fps; settings.res = res; }
   saveSettings(); syncGraphics(); kick();
 }
 
 /** Bring the graphics controls in the settings modal in line with `settings`. */
 export function syncGraphics() {
   const { preset, res } = current(), cap = fpsCap(), pct = Math.round(res * 100);
-  for (const b of $('gfxPreset').querySelectorAll('button')) b.classList.toggle('on', b.dataset.preset === preset);
+  for (const b of $('gfxPreset').querySelectorAll('button')) b.classList.toggle('on', b.dataset['preset'] === preset);
   const r = pixelRatio(), px = `${Math.round(window.innerWidth * r)}×${Math.round(window.innerHeight * r)}`;
   $('gfxSummary').textContent = `${preset === 'custom' ? 'Custom · ' : ''}${cap || hz} fps · ${pct}%`;
   const sel = $('optFps');
@@ -54,7 +55,8 @@ export function initGraphics() {
   });
   $('gfxPreset').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button[data-preset]');
-    if (b) setGraphics(b.dataset.preset!);
+    const gfx = b?.dataset['preset'];
+    if (isGraphicsChoice(gfx)) setGraphics(gfx);
   });
   $('gfxAdvBtn').addEventListener('click', () => { advOpen = !advOpen; syncGraphics(); });
   $('optFps').addEventListener('change', (e) => setGraphics('custom', Number((e.target as HTMLSelectElement).value), current().res));

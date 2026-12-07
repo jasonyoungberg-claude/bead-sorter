@@ -22,7 +22,7 @@ describe('pack / unpack', () => {
   it('skips missing arrays and handles subarray views', () => {
     const big = Uint16Array.of(9, 8, 7, 6);
     const out = unpack(pack({}, { part: big.subarray(1, 3), none: null }));
-    expect([...out.arrays.part]).toEqual([8, 7]);
+    expect([...out.arrays['part']]).toEqual([8, 7]);
     expect('none' in out.arrays).toBe(false);
   });
 

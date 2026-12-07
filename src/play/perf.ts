@@ -4,7 +4,9 @@ import { P, canvas } from './state.ts';
 
 let on = false, timer = 0;
 let frames = 0, cpuSum = 0, cpuMax = 0, gaps = 0, gapSum = 0, gapMax = 0, lastTs = 0, chained = false;
-const notes: Record<string, number> = {}; // name → last duration in ms ('tap', 'open')
+/** What perfNote() times: a tap's handling and opening a level. */
+export type PerfNote = 'tap' | 'open';
+const notes: Partial<Record<PerfNote, number>> = {}; // name → last duration in ms
 
 export function setPerfOverlay(v: boolean) {
   on = !!v;
@@ -23,7 +25,7 @@ export function perfFrame(ts: number, cpuMs: number, more: boolean) {
 }
 
 /** Record how long something took, in ms. */
-export function perfNote(name: string, ms: number) { if (on) notes[name] = ms; }
+export function perfNote(name: PerfNote, ms: number) { if (on) notes[name] = ms; }
 
 const ms = (v: number) => (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms';
 

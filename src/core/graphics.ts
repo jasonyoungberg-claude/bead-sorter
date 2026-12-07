@@ -14,6 +14,8 @@ export const PRESETS = {
 export type PresetName = keyof typeof PRESETS;
 /** A preset name, or 'custom' when settings.fps and settings.res hold the values. */
 export type GraphicsChoice = PresetName | 'custom';
+export const isGraphicsChoice = (x: unknown): x is GraphicsChoice =>
+  x === 'custom' || (typeof x === 'string' && Object.hasOwn(PRESETS, x));
 export interface GraphicsSettings { gfx?: string; fps?: number; res?: number }
 export const DEFAULT_PRESET: PresetName = 'medium';
 export const RES_MIN = 0.25;

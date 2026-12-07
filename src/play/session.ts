@@ -30,7 +30,7 @@ export async function openLevel(meta: Meta) {
       const sb = await store.getBytes('S_' + meta.id);
       if (sb) {
         const S = unpack(sb);
-        st = { ...S.json, beads: S.arrays.beads, tray: S.arrays.tray, undo: decodeHistory(S.arrays.undo as Int32Array), redo: decodeHistory(S.arrays.redo as Int32Array) };
+        st = { ...S.json, beads: S.arrays['beads'], tray: S.arrays['tray'], undo: decodeHistory(S.arrays['undo'] as Int32Array), redo: decodeHistory(S.arrays['redo'] as Int32Array) };
       }
     } catch (e) { console.warn('Unreadable game state, shuffling a fresh board', e); st = null; }
     // A broken or mismatched save starts over rather than breaking the board.

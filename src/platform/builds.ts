@@ -23,7 +23,7 @@ export interface Preview {
 }
 /** The main update to come back to: where it is and which build it is. */
 export interface MainRecord {
-  path: string; dir: string; build: number; commit: string; version: string; native?: string;
+  path: string; dir: string; build: number; commit: string; version: string; native?: string | undefined;
 }
 type Progress = (done: number, total: number) => void;
 
@@ -38,7 +38,7 @@ const ERROR_KEY = 'bs-build-error'; // localStorage: why the last confirmBuild()
 export const buildSwitchSupported = () => Capacitor.isNativePlatform() && !!BUILD.siteUrl && !!BUILD.native;
 
 /** Can this app run that build without a new APK? `build` is a build.json (or its entry in pr/index.json). */
-export const isCompatible = (build: { native?: string } | null | undefined) => !!build && !!build.native && build.native === BUILD.native;
+export const isCompatible = (build: { native?: string | undefined } | null | undefined) => !!build && !!build.native && build.native === BUILD.native;
 
 const LIST_TIMEOUT = 8000, FILE_TIMEOUT = 30000; // ms; offline, Android's WebView can wait a long time before failing
 
@@ -52,7 +52,7 @@ export class Cancelled extends Error {
  * body with `read` within the same time.
  */
 async function fetchFresh<T = ArrayBuffer>(url: string, { signal, ms = LIST_TIMEOUT,
-  read = (res: Response) => res.arrayBuffer() as Promise<T> }: { signal?: AbortSignal; ms?: number;
+  read = (res: Response) => res.arrayBuffer() as Promise<T> }: { signal?: AbortSignal | undefined; ms?: number;
   read?: (res: Response) => Promise<T> } = {}): Promise<T> {
   if (signal && signal.aborted) throw new Cancelled();
   const ctl = new AbortController();

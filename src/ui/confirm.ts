@@ -15,7 +15,7 @@ const INLINE_MS = 5000; // an inline pair goes back to the button if left alone
 type Resolve = (yes: boolean) => void;
 /** What confirmTier asks: the popup's title and text (the popover shows only the text), the confirm button's label,
  * and for a popover what it sits next to (an element, or a DOMRect from before it moved). */
-export interface Ask { title?: string; text: string; ok?: string; anchor?: Element | DOMRect | null }
+export interface Ask { title?: string | undefined; text: string; ok?: string | undefined; anchor?: Element | DOMRect | null | undefined }
 
 let inline: { btn: HTMLElement; pair: HTMLElement; resolve: Resolve; timer: ReturnType<typeof setTimeout>; display: string } | null = null; // {btn, pair, resolve, timer}: the open inline pair
 let pop: Resolve | null = null; // resolves the open popover
@@ -42,7 +42,7 @@ function endInline(yes: boolean) {
 }
 
 /** Tier 1: `btn` becomes a Cancel / `ok` pair in its place (check and x icons for an icon button). */
-export function confirmInline(btn: HTMLElement, { ok = 'Confirm' } = {}) {
+export function confirmInline(btn: HTMLElement, { ok = 'Confirm' }: { ok?: string | undefined } = {}) {
   cancelConfirmations();
   return new Promise<boolean>((resolve) => {
     const icon = btn.classList.contains('icon');
@@ -76,7 +76,7 @@ export function closePopover(yes = false) {
 }
 
 /** Tier 2: a small box with `text` and Cancel / `ok`, next to `anchor` (an element, or a DOMRect from before it moved). */
-export function confirmPopover(anchor: Element | DOMRect, { text, ok = 'Confirm' }: { text: string; ok?: string }) {
+export function confirmPopover(anchor: Element | DOMRect, { text, ok = 'Confirm' }: { text: string; ok?: string | undefined }) {
   cancelConfirmations();
   const el = $('popover');
   $('popoverText').textContent = text;
@@ -101,7 +101,7 @@ export function closeConfirm(yes = false) {
 }
 
 /** Tier 3: the full confirmation popup. */
-export function confirmPopup({ title, text, ok = 'Confirm' }: { title: string | undefined; text: string; ok?: string }) {
+export function confirmPopup({ title, text, ok = 'Confirm' }: { title?: string | undefined; text: string; ok?: string | undefined }) {
   endInline(false); closePopover(false);
   if (answer) closeConfirm(false);
   $('confirmTitle').textContent = title!; $('confirmText').textContent = text; $('confirmOk').textContent = ok;

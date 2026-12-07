@@ -2,7 +2,6 @@
 let ctx: AudioContext | null = null, master: GainNode | null = null, enabled = true;
 let noiseBuf: AudioBuffer | null = null, lastLift = 0, lastDrop = 0;
 
-const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 const midi = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export function setSoundEnabled(v: boolean) { enabled = v; }

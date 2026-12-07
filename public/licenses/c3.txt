@@ -1,4 +1,4 @@
-Color-name data in src/core/color-names-data.js is derived from the XKCD color-name model in c3
+Color-name data in src/core/color-names-data.ts is derived from the XKCD color-name model in c3
 (Jeffrey Heer and Maureen Stone, "Color Naming Models for Color Selection, Image Editing and Palette Design", CHI 2012),
 https://github.com/StanfordHCI/c3
 
