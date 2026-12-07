@@ -1,0 +1,10 @@
+{
+  "//": "npm run typecheck (tsc -b) checks each project under its own rules. See the Types section of CLAUDE.md.",
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.kernels.json" },
+    { "path": "./tsconfig.core.json" },
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}

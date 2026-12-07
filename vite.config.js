@@ -44,5 +44,5 @@ export default defineConfig({
   define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
   plugins: [buildManifest()],
   build: { outDir: 'dist', target: 'es2020', assetsInlineLimit: 0 },
-  test: { include: ['tests/unit/**/*.test.js'], environment: 'node' },
+  test: { include: ['tests/unit/**/*.test.{js,ts}'], environment: 'node' },
 });

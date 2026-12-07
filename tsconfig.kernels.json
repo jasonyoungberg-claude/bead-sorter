@@ -1,0 +1,23 @@
+{
+  "//": "Hot-loop core files (per-cell work on boards up to 2048x2048) and what they import. Pure logic: no DOM, no Node.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.tsbuild/kernels",
+    "tsBuildInfoFile": "node_modules/.tsbuild/kernels.tsbuildinfo"
+  },
+  "include": [
+    "src/core/env.d.ts",
+    "src/core/types.ts",
+    "src/core/game.*",
+    "src/core/level.*",
+    "src/core/placement.*",
+    "src/core/pixel-art.*",
+    "src/core/grid-fit.*",
+    "src/core/background.*",
+    "src/core/palette-reduce.*",
+    "src/core/memory-distance.*",
+    "src/core/color-names.*",
+    "src/core/color-names-data.*",
+    "src/core/animation.*"
+  ]
+}
