@@ -5,7 +5,7 @@ import type { FileInfo } from '@capacitor/filesystem';
 import { STORAGE_SUFFIX } from './build-info.ts';
 
 const native = Capacitor.isNativePlatform();
-// PR builds keep their saves apart from the real game, also when the Android app runs one (platform/builds.js).
+// PR builds keep their saves apart from the real game, also when the Android app runs one (platform/builds.ts).
 // They start empty; store.copyFromMain() replaces them with a one-way copy of the real saves.
 const MAIN_DIR = 'beads', MAIN_DB = 'bead-sorter';
 const DIR = MAIN_DIR + STORAGE_SUFFIX;

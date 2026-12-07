@@ -1,6 +1,6 @@
 // Folders on the menu: folder cards, the open folder's bar, folder menus (Play random, Rename, Reset progress, Delete)
 // and the folder picker.
-// Folder names and board order are core/folders.js; the board cards themselves are ui/library.js.
+// Folder names and board order are core/folders.ts; the board cards themselves are ui/library.ts.
 import { $, toast, longPressMenu } from './dom.ts';
 import { metas, saveMetas, renderLibrary, resetBoards, deleteBoards } from './library.ts';
 import { tierFor } from './confirm.ts';
@@ -149,7 +149,7 @@ function folderMenuHtml(folder: string, play: boolean) {
     (own ? '<button data-a="delete" class="danger">Delete</button>' : '');
 }
 
-/** Run a folder menu action. Reset progress and Delete ask first (ui/confirm.js tiers) and offer Undo. */
+/** Run a folder menu action. Reset progress and Delete ask first (ui/confirm.ts tiers) and offer Undo. */
 async function folderAction(folder: string, a: string | undefined, btn: HTMLElement, menu: HTMLElement) {
   const close = () => menu.classList.remove('open');
   if (a === 'play') { close(); playRandom(folder); return; }

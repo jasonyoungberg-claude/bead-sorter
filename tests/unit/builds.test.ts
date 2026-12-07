@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BUILD } from '../../src/platform/build-info.ts';
 import { isCompatible, missingAssets, buildSwitchSupported } from '../../src/platform/builds.ts';
-import { nativeFingerprint } from '../../scripts/native-fingerprint.mjs';
+import { nativeFingerprint } from '../../scripts/native-fingerprint.ts';
 
 describe('build switcher', () => {
   it('bakes the native fingerprint of this checkout into the build', () => {

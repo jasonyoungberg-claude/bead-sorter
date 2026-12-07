@@ -1,7 +1,7 @@
 // Downloaded web builds for the Android app: fetch a web build from GitHub Pages (main's for updates, a PR preview's
 // for testing) into app files and point Capacitor's local server at it, or go back to main. Only builds whose native
-// fingerprint matches this app's (scripts/native-fingerprint.mjs) can run, since those need no new APK.
-// PR builds stay cached on the device (platform/build-cache.js), so opening one again needs no download, even offline,
+// fingerprint matches this app's (scripts/native-fingerprint.ts) can run, since those need no new APK.
+// PR builds stay cached on the device (platform/build-cache.ts), so opening one again needs no download, even offline,
 // until the PR's build changes.
 //
 // Safety: PR builds are never persisted, so every launch of the app starts on main (a broken PR build is left by
@@ -16,8 +16,7 @@ import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, path
 import type { RemoteBuild, SavedInfo, CacheEntry } from './build-cache.ts';
 import type { BuildInfo } from './build-info.ts';
 
-/** An open PR preview in pr/index.json (scripts/pages-index.mjs). */
-/** An open PR's preview from pr/index.json (scripts/pages-index.mjs): its build.json without the file list (null
+/** An open PR's preview from pr/index.json (scripts/pages-index.ts): its build.json without the file list (null
  * before the preview was built) and whether it has a test APK. */
 export interface Preview {
   number: number; title: string; branch: string; sha: string; updated: string; build: BuildInfo | null; apk: boolean;

@@ -1,4 +1,4 @@
-// Synthetic boards for the developer menu's Debug folder: edge cases, look-alike colors and stress sizes (ui/dev.js).
+// Synthetic boards for the developer menu's Debug folder: edge cases, look-alike colors and stress sizes (ui/dev.ts).
 import type { Level } from './types.ts';
 
 type Rgb = number[];

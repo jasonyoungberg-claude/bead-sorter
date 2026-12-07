@@ -3,7 +3,7 @@ import { P } from './state.ts';
 import { outgoingCount } from './flights.ts';
 
 /** Rebuild P.trayList ([[color, count], ...] in color order) from the game's tray counts. Beads a move has taken
- * but that haven't taken off yet stay listed, first in their color (see flights.js). */
+ * but that haven't taken off yet stay listed, first in their color (see flights.ts). */
 export function refreshTray() {
   const g = P.game;
   const list: [number, number][] = [];

@@ -18,7 +18,7 @@ export function showScreen(id: string) {
 }
 
 /** A long press on an item (the browser's contextmenu event, also a right-click) opens its ⋯ menu, as tapping its
- * `more` button would. The system's long-press haptic still plays; only the board blocks it (play/input.js). */
+ * `more` button would. The system's long-press haptic still plays; only the board blocks it (play/input.ts). */
 export function longPressMenu(item: HTMLElement, more: HTMLElement, menu: HTMLElement) {
 
   item.addEventListener('contextmenu', (e) => {

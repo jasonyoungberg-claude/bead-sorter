@@ -1,6 +1,6 @@
 // Palette reduction for imports: merge colors that look alike and cap the number of colors.
 // Works in OKLab (perceptual: equal distances look about equally different) with agglomerative clustering, and can
-// use memory distance (core/memory-distance.js) to merge colors players would mix up in play.
+// use memory distance (core/memory-distance.ts) to merge colors players would mix up in play.
 // Colors are 0xBBGGRR ints (the low 24 bits of an ABGR pixel).
 import { seen, memoryDistance, confusion } from './memory-distance.ts';
 import type { Seen } from './memory-distance.ts';

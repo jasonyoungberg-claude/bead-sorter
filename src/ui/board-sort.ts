@@ -1,4 +1,4 @@
-// The open folder's sort switch: Default, Name, Colors, Beads or Completion (core/folders.js BOARD_SORTS), and
+// The open folder's sort switch: Default, Name, Colors, Beads or Completion (core/folders.ts BOARD_SORTS), and
 // Reverse for all but Default. Kept in the settings.
 import { $ } from './dom.ts';
 import { settings, saveSettings } from './settings.ts';

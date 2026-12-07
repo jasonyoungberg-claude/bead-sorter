@@ -31,7 +31,7 @@ export function layout() {
     if (rows * s <= maxH || s <= minS) break;
     s -= 2;
   }
-  // An infinite tray stops growing at its height; beads past the last slot aren't drawn (tray.js slotPos).
+  // An infinite tray stops growing at its height; beads past the last slot aren't drawn (tray.ts slotPos).
   if (g.rules.infiniteTray) rows = Math.min(rows, Math.max(1, Math.floor(maxH / s)));
   const labelH = 22, pad = 6;
   const trayH = labelH + rows * s + pad * 2 + sb;

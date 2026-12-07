@@ -23,7 +23,7 @@ const Native = registerPlugin<HapticsPlugin>('BeadHaptics');
 export const hapticsAvailable = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BeadHaptics');
 let enabled = true, lastTap = 0, info: HapticsInfo | null = null, infoAsked = false, viewHapticsOn = false;
 /** Game haptics on or off (settings). The system's own long-press haptic is left alone everywhere: only the board
- * cancels the browser's long-press gesture (play/input.js), where the game plays its own. Older builds muted the
+ * cancels the browser's long-press gesture (play/input.ts), where the game plays its own. Older builds muted the
  * WebView's haptics as a whole, and the setting outlives a switch to this build, so turn them back on once. */
 export function setHapticsEnabled(v: boolean) {
   enabled = v;

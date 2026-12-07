@@ -3,7 +3,7 @@
 //   2 popover: a small box next to the button. Anything that changes one save (one picture).
 //   3 popup:   a full confirmation dialog. Anything that changes several saves.
 // In a PR build everything is tier 1 (tierFor). Each returns a promise of true (confirmed) or false. Undo afterwards is
-// ui/undo.js.
+// ui/undo.ts.
 import { $ } from './dom.ts';
 import { confirmTier as tierOf } from '../core/confirm-tier.ts';
 import { STORAGE_SUFFIX } from '../platform/build-info.ts';

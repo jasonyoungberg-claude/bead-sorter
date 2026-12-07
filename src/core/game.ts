@@ -1,6 +1,6 @@
 // Core rules. Board cells hold a bead color (0 = empty). Target colors come from the image.
 // A bead in a hole of its own color is locked. Beads only move into empty holes of their color, or into the tray.
-// Two developer rules (game.rules, set by ui/dev.js, never saved) relax that: an endless tray, and drops into any hole.
+// Two developer rules (game.rules, set by ui/dev.ts, never saved) relax that: an endless tray, and drops into any hole.
 import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection, BoardSel, TraySel } from './types.ts';
 
 type Pred = (j: number) => boolean;

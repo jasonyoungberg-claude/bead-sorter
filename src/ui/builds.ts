@@ -1,5 +1,5 @@
 // Build switcher UI: the "Pull request builds" list opened from the developer menu, and the menu bar shown while a
-// PR build runs in the Android app. In the app a PR runs in place (platform/builds.js does the downloading and
+// PR build runs in the Android app. In the app a PR runs in place (platform/builds.ts does the downloading and
 // switching, and keeps downloaded PR builds so they open again without a download, also offline); on the web, picking
 // one opens its preview page.
 import { Capacitor } from '@capacitor/core';

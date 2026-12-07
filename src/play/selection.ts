@@ -1,4 +1,4 @@
-// The current selection (P.sel): its lifted beads (lift.js) and the HUD.
+// The current selection (P.sel): its lifted beads (lift.ts) and the HUD.
 import { P, renderer } from './state.ts';
 import type { PlaySel } from './state.ts';
 import { updateHud } from './hud.ts';

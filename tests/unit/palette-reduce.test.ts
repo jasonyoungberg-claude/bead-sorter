@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { toOklab, fromOklab, colorDistance, countColors, countEdges, reduceColors, recolor } from '../../src/core/palette-reduce.ts';
-import { px } from './helpers.js';
+import { px } from './helpers.ts';
 
-const rgb = (r, g, b) => (b << 16) | (g << 8) | r;
-const counts = (pairs) => new Map(pairs);
+const rgb = (r: number, g: number, b: number) => (b << 16) | (g << 8) | r;
+const counts = (pairs: [number, number][]) => new Map(pairs);
 
 describe('OKLab', () => {
   it('round-trips sRGB colors', () => {
@@ -38,7 +38,7 @@ describe('reduceColors', () => {
 
   it('can use the average instead', () => {
     const m = reduceColors(counts([[rgb(100, 100, 100), 1], [rgb(104, 104, 104), 1]]), { merge: 5, pick: 'mean' });
-    const v = m.get(rgb(100, 100, 100));
+    const v = m.get(rgb(100, 100, 100))!;
     expect(v & 255).toBeGreaterThan(100);
     expect(v & 255).toBeLessThan(104);
   });
@@ -86,7 +86,7 @@ describe('reduceColors rare cleanup', () => {
 });
 
 describe('reduceColors with memory distance', () => {
-  const hx = (h) => rgb(...[1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
+  const hx = (h: string) => rgb(...([1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as [number, number, number]));
 
   it('merges look-alikes that OKLab calls far apart', () => {
     const black = hx('#000000'), near = hx('#0b0b0b'), red = hx('#d9473f');
@@ -99,7 +99,7 @@ describe('reduceColors with memory distance', () => {
 
   it('merges look-alikes first when capping the number of colors', () => {
     const blacks = [hx('#000000'), hx('#161616')], greens = [hx('#3a7a3a'), hx('#3a6a6a')];
-    const c = counts([...blacks, ...greens].map((x) => [x, 10]));
+    const c = counts([...blacks, ...greens].map((x): [number, number] => [x, 10]));
     expect(reduceColors(c, { max: 3, pick: 'common' }).get(greens[1])).toBe(greens[0]); // closer in OKLab
     const m = reduceColors(c, { max: 3, pick: 'common', alikeFirst: true });
     expect(m.get(blacks[1])).toBe(blacks[0]); // closer in memory
@@ -111,7 +111,7 @@ describe('reduceColors with memory distance', () => {
     const cells = new Uint32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) cells[y * W + x] = (0xff000000 | (x < 5 ? A : x === 5 ? line : B)) >>> 0;
     const c = countColors(cells), edges = countEdges(cells, W);
-    expect(edges.get(line).get(A)).toBe(H);
+    expect(edges.get(line)!.get(A)).toBe(H);
     expect(reduceColors(c, { max: 2, pick: 'common' }, edges).get(line)).not.toBe(line);
     const m = reduceColors(c, { max: 2, pick: 'common', outlines: true }, edges);
     expect(m.get(line)).toBe(line);
@@ -120,9 +120,9 @@ describe('reduceColors with memory distance', () => {
 
   it('keeps saturation when averaging different hues', () => {
     const a = hx('#d04040'), b = hx('#d09040'), c = counts([[a, 10], [b, 10]]);
-    const chroma = (x) => Math.hypot(toOklab(x)[1], toOklab(x)[2]);
+    const chroma = (x: number) => Math.hypot(toOklab(x)[1], toOklab(x)[2]);
     const flat = reduceColors(c, { max: 1 }).get(a), kept = reduceColors(c, { max: 1, pick: 'vivid' }).get(a);
-    expect(chroma(kept)).toBeGreaterThan(chroma(flat));
-    expect(Math.abs(toOklab(kept)[0] - toOklab(flat)[0])).toBeLessThan(0.01);
+    expect(chroma(kept!)).toBeGreaterThan(chroma(flat!));
+    expect(Math.abs(toOklab(kept!)[0] - toOklab(flat!)[0])).toBeLessThan(0.01);
   });
 });

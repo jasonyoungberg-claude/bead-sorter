@@ -1,4 +1,4 @@
-// Which confirmation a destructive action gets (ui/confirm.js shows them): 1 inline, 2 popover, 3 popup.
+// Which confirmation a destructive action gets (ui/confirm.ts shows them): 1 inline, 2 popover, 3 popup.
 
 /**
  * `count`: how many saves (pictures, or whole save sets) the action changes. `light`: it only touches PR save data or

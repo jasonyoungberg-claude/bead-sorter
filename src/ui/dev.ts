@@ -29,7 +29,7 @@ function save() { try { sessionStorage.setItem(KEY, JSON.stringify(dev)); } catc
 /** Whether developer mode is on (the menu is unlocked, or this is a PR build). */
 export const devActive = () => dev.unlocked;
 
-/** Give a game the developer rules (session.js does this for every game it starts). */
+/** Give a game the developer rules (session.ts does this for every game it starts). */
 export function applyDevRules(game: Game) {
   game.rules.infiniteTray = dev.unlocked && dev.infiniteTray;
   game.rules.anyHole = dev.unlocked && dev.anyHole;

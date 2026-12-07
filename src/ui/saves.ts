@@ -1,7 +1,7 @@
 // Save management (Settings → Saves): export and import (base64 text or a gzipped binary file of the same data),
 // reset all progress, delete everything; in a PR build, copy the real saves in; in developer mode, delete all PR saves.
-// The real game's saves ask in a confirmation popup (tier 3); PR save data asks inline (tier 1, ui/confirm.js). Every
-// action except deleting all PR saves offers Undo afterwards (ui/undo.js). Settings also opens over the play screen,
+// The real game's saves ask in a confirmation popup (tier 3); PR save data asks inline (tier 1, ui/confirm.ts). Every
+// action except deleting all PR saves offers Undo afterwards (ui/undo.ts). Settings also opens over the play screen,
 // so each action first saves and closes the open game.
 import { $, toast } from './dom.ts';
 import { settings, closeSettings, forgetSettings, replaceSettings } from './settings.ts';

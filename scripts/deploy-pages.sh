@@ -38,7 +38,7 @@ for attempt in 1 2 3 4 5; do
     cp -a "$SRC"/. "$DEST"/
   fi
   touch .nojekyll
-  node "$HERE/pages-index.mjs" .
+  node "$HERE/pages-index.ts" .
 
   git checkout -q --orphan publish
   git add -A

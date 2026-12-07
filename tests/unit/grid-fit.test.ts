@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { fitGrid, gridSpans, sampleGrid } from '../../src/core/grid-fit.ts';
-import { px, upscale, randomArt, addNoise, resizeSmooth } from './helpers.js';
+import { px, upscale, randomArt, addNoise, resizeSmooth } from './helpers.ts';
+import type { Img } from './helpers.ts';
+import type { Sampled } from '../../src/core/grid-fit.ts';
 
 const PAL = [[230, 40, 50], [40, 190, 70], [40, 70, 220], [245, 215, 40], [20, 20, 25], [240, 240, 240]];
 const ART = randomArt(24, 18, PAL);
 
 /** Fraction of cells whose sampled color is within `tol` per channel of the art's pixel. */
-function matchRate(s, art, tol = 40) {
+function matchRate(s: Sampled, art: Img, tol = 40) {
   if (s.W !== art.w || s.H !== art.h) return 0;
   let ok = 0;
   for (let i = 0; i < s.cells.length; i++) {
@@ -19,7 +21,7 @@ function matchRate(s, art, tol = 40) {
 describe('fitGrid', () => {
   it('finds a whole-number upscale through noise', () => {
     const img = addNoise(upscale(ART, 6), 10);
-    const g = fitGrid(img.w, img.h, img.px);
+    const g = fitGrid(img.w, img.h, img.px)!;
     expect(g).toMatchObject({ px: 6, ox: 0, py: 6, oy: 0 });
     expect(matchRate(sampleGrid(img.w, img.h, img.px, g), ART)).toBe(1);
   });
@@ -27,7 +29,7 @@ describe('fitGrid', () => {
   it('finds a fractional, smoothed, shifted resize', () => {
     for (const [f, shift] of [[5.5, 0], [7.3, 3], [3.25, 1]]) {
       const img = addNoise(resizeSmooth(ART, f, shift), 6);
-      const g = fitGrid(img.w, img.h, img.px);
+      const g = fitGrid(img.w, img.h, img.px)!;
       expect(g).not.toBeNull();
       expect(Math.abs(g.px - f)).toBeLessThan(0.03);
       expect(Math.abs(g.py - f)).toBeLessThan(0.03);

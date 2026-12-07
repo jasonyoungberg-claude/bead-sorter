@@ -1,5 +1,5 @@
 // Bulk import view: every picture as a tile, processed with shared settings; pictures that look different are
-// flagged and can be tuned on their own in the editor. The shared-settings rules are core/import-bulk.js.
+// flagged and can be tuned on their own in the editor. The shared-settings rules are core/import-bulk.ts.
 import { $, toast } from './dom.ts';
 import { addLevel } from './library.ts';
 import { showFolder } from './folders.ts';

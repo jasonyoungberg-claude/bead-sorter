@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { snapHz, medianInterval, fpsChoices, effectiveFps, renderPixelRatio, presetValues, resolveGraphics, frameLimiter,
   RES_STEPS, resStep }
   from '../../src/core/graphics.ts';
+import type { PresetName } from '../../src/core/graphics.ts';
 
 // Feed the limiter a display's vsync timestamps for `seconds` and count the frames it lets through.
-function drawn(displayHz, fps, seconds = 2, jitter = 0) {
+function drawn(displayHz: number, fps: number, seconds = 2, jitter = 0) {
   const ready = frameLimiter();
   let n = 0, seed = 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2;
@@ -65,7 +66,7 @@ describe('resolution slider', () => {
     expect(resStep(2)).toBe(RES_STEPS.length - 1);
   });
   it('lands every preset on a stop on 1x, 1.5x, 2x and 3x screens', () => {
-    for (const native of [1, 1.5, 2, 3]) for (const name of ['low', 'medium', 'high']) {
+    for (const native of [1, 1.5, 2, 3]) for (const name of ['low', 'medium', 'high'] as const) {
       const res = presetValues(name, native).res;
       expect(RES_STEPS[resStep(res)]).toBeCloseTo(res, 9);
     }
@@ -73,7 +74,7 @@ describe('resolution slider', () => {
 });
 
 describe('presets', () => {
-  const pct = (name, native) => Math.round(presetValues(name, native).res * 100);
+  const pct = (name: PresetName, native: number) => Math.round(presetValues(name, native).res * 100);
   it('target a pixel density, so sharper screens render a smaller fraction', () => {
     expect([pct('low', 3), pct('medium', 3), pct('high', 3)]).toEqual([33, 67, 100]); // Pixel 8 Pro at max resolution
     expect([pct('low', 2), pct('medium', 2), pct('high', 2)]).toEqual([50, 100, 100]);

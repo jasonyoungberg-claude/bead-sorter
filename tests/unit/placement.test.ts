@@ -2,15 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { holeUnits, groupFill } from '../../src/core/placement.ts';
 import { rng } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
-import { makeLevel } from './helpers.js';
+import { makeLevel } from './helpers.ts';
+import type { Level } from '../../src/core/types.ts';
 
 const DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 /** Is the cell list one 8-connected piece? */
-function connected(w, h, list) {
+function connected(w: number, h: number, list: number[]) {
   const set = new Set(list), seen = new Set([list[0]]), q = [list[0]];
   while (q.length) {
-    const i = q.pop(), x = i % w, y = (i - x) / w;
+    const i = q.pop()!, x = i % w, y = (i - x) / w;
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy, j = ny * w + nx;
       if (nx >= 0 && ny >= 0 && nx < w && ny < h && set.has(j) && !seen.has(j)) { seen.add(j); q.push(j); }
@@ -20,7 +21,7 @@ function connected(w, h, list) {
 }
 
 /** Share of holes whose bead matches the most common bead in their group. */
-function purity(level, beads) {
+function purity(level: Level, beads: Uint16Array) {
   const u = holeUnits(level, rng(1));
   let good = 0;
   for (let k = 0; k < u.count; k++) {

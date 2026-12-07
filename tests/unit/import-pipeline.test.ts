@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { autoSettings, processImage, trimGaps, applyBackground, tapBackground, cellAt, PIXELS } from '../../src/core/import-pipeline.ts';
 import { sampleGrid } from '../../src/core/grid-fit.ts';
-import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.js';
+import { pixelsFromAscii, upscale, addNoise, resizeSmooth } from './helpers.ts';
+import type { BgResult, ImportBg } from '../../src/core/import-pipeline.ts';
 
 const PAL = { w: [250, 250, 250], r: [220, 40, 40], k: [10, 10, 10], y: [240, 220, 40], b: [40, 60, 220] };
 const ART = pixelsFromAscii([
@@ -101,8 +102,8 @@ describe('tapBackground', () => {
   ], PAL), 3);
   const sm = sampleGrid(DONUT.w, DONUT.h, DONUT.px, { px: 3, ox: 0, py: 3, oy: 0 });
   const W = (250 << 16) | (250 << 8) | 250;
-  const beads = (bg) => { const c = applyBackground(sm, bg); return c.cells.filter((p) => p >>> 24).length; };
-  const tap = (bg, x, y, cur) => tapBackground(sm, bg, x * 3 + 1.5, y * 3 + 1.5, cur);
+  const beads = (bg: ImportBg) => { const c = applyBackground(sm, bg); return c.cells.filter((p) => p >>> 24).length; };
+  const tap = (bg: ImportBg, x: number, y: number, cur: BgResult | null = null) => tapBackground(sm, bg, x * 3 + 1.5, y * 3 + 1.5, cur)!;
 
   it('finds the cell under a point', () => {
     expect(cellAt(sm, 7.5, 4)).toBe(1 * 9 + 2);
@@ -161,7 +162,7 @@ describe('tapBackground', () => {
     const first = applyBackground(sm, bg), next = tap(bg, 2, 2, first);
     const warm = applyBackground(sm, next, first.cache), cold = applyBackground(sm, next);
     expect(warm.enclosed).toBe(cold.enclosed);
-    expect([...warm.mask]).toEqual([...cold.mask]);
+    expect([...warm.mask!]).toEqual([...cold.mask!]);
     expect([...warm.cells]).toEqual([...cold.cells]);
   });
 

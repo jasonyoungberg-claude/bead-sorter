@@ -30,7 +30,7 @@ function valueNoise(w: number, h: number, G: number, rand: Rand) {
   };
 }
 
-export function trayPlan(N: number, nColors: number) {
+export function trayPlan(N: number, nColors?: number) {
   const base = Math.max(6, Math.min(40, Math.round(Math.sqrt(N) * 0.6)));
   const step = Math.max(2, Math.round(base * 0.3));
   return { base, step, maxCap: base * 4 };

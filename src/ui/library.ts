@@ -1,5 +1,5 @@
 // Level library: the list of saved pictures (metas), level storage, and the menu screen cards.
-// Boards live in folders (meta.folder); the folder cards and the open folder's bar are ui/folders.js.
+// Boards live in folders (meta.folder); the folder cards and the open folder's bar are ui/folders.ts.
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast, longPressMenu } from './dom.ts';
 import { store } from '../platform/storage.ts';
@@ -44,7 +44,7 @@ const countCells = (level: Level) => { let n = 0; for (let i = 0; i < level.targ
 const builtinMeta = (id: string, name: string, folder: string, level: Level): Meta => ({ id, name, folder, builtin: true, w: level.w, h: level.h,
   colors: level.palette.length / 3, cells: countCells(level), progress: 0, done: false, started: false, created: 0, thumb: '' });
 
-/** The starter pictures, built from core/samples.js once: Map(id → {meta, level}). */
+/** The starter pictures, built from core/samples.ts once: Map(id → {meta, level}). */
 let starters: Map<string, Built> | null = null;
 function starterBoards() {
   if (starters) return starters;
@@ -203,7 +203,7 @@ export async function restoreBoards(snap: Awaited<ReturnType<typeof snapshotBoar
   renderLibrary();
 }
 
-/** Ask (tier by core/confirm-tier.js), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
+/** Ask (tier by core/confirm-tier.ts), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
 export async function resetBoards(list: Meta[], btn: HTMLElement,
   { what, anchor, light = false }: { what?: string; anchor?: Element | null; light?: boolean } = {}) {
   const n = list.length;

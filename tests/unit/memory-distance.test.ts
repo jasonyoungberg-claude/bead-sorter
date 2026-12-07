@@ -1,10 +1,11 @@
-// Memory distance (core/memory-distance.js) and color names (core/color-names.js).
+// Memory distance (core/memory-distance.ts) and color names (core/color-names.ts).
 import { describe, it, expect } from 'vitest';
 import { memoryDistanceRGB as M, memoryDistance, seen, closePairs, confusion, noticeable } from '../../src/core/memory-distance.ts';
 import { nameDistribution, nameOverlap, topName } from '../../src/core/color-names.ts';
+import type { ClosePair, Seen } from '../../src/core/memory-distance.ts';
 
-const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-const m = (a, b, v) => M(hex(a), hex(b), v);
+const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as [number, number, number];
+const m = (a: string, b: string, v?: string) => M(hex(a), hex(b), v);
 
 describe('memoryDistance', () => {
   it('is zero for one color and symmetric', () => {
@@ -42,7 +43,7 @@ describe('closePairs', () => {
   it('finds every close pair and counts the middle of a shade ramp closer', () => {
     const cols = ['#4a8a3c', '#56964a', '#62a258', '#d9473f'].map((h) => seen(...hex(h)));
     const pairs = closePairs(cols, 3);
-    const at = (i, j) => pairs.find((p) => p.i === i && p.j === j);
+    const at = (i: number, j: number) => pairs.find((p) => p.i === i && p.j === j)!;
     expect(at(0, 1).M).toBeLessThan(at(0, 2).M);
     expect(pairs.some((p) => p.j === 3)).toBe(false);
     const direct = M(hex('#4a8a3c'), hex('#56964a'));
@@ -59,11 +60,11 @@ describe('closePairs', () => {
     expect(n).toBeGreaterThan(0);
   });
   it('keeps each color\'s nearest neighbors in a crowded palette, including colors far from the crowd', () => {
-    const cols = [];
+    const cols: Seen[] = [];
     for (let r = 0; r < 12; r++) for (let g = 0; g < 12; g++) for (let b = 0; b < 6; b++) cols.push(seen(100 + r, 100 + g * 2, 100 + b * 3));
     cols.push(seen(...hex('#2e7d32')), seen(...hex('#34843a'))); // two greens far from the gray crowd
     const per = 6, pairs = closePairs(cols, 3, per), n = cols.length;
-    const mine = Array.from({ length: n }, () => []);
+    const mine = Array.from({ length: n }, (): ClosePair[] => []);
     for (const p of pairs) { mine[p.i].push(p); mine[p.j].push(p); }
     for (const i of [0, 77, 500, 863]) {
       const best = [...Array(n).keys()].filter((j) => j !== i).map((j) => memoryDistance(cols[i], cols[j])).sort((a, b) => a - b);
@@ -82,7 +83,7 @@ describe('color names', () => {
     expect(topName(seen(217, 71, 63).lab)).toMatch(/red/);
   });
   it('gives similar colors overlapping names and different colors none', () => {
-    const d = (h) => nameDistribution(seen(...hex(h)).lab);
+    const d = (h: string) => nameDistribution(seen(...hex(h)).lab);
     expect(nameOverlap(d('#74a4db'), d('#79a9de'))).toBeGreaterThan(0.9);
     expect(nameOverlap(d('#d9473f'), d('#4f8f41'))).toBeLessThan(0.1);
     const p = d('#336699');

@@ -1,5 +1,5 @@
 // Browser side of importing: expand files and zips into image blobs, decode blobs to raw RGBA (and animated frames).
-// Turning those pixels into a level is core/import-pipeline.js.
+// Turning those pixels into a level is core/import-pipeline.ts.
 import { unzipSync } from 'fflate';
 import { openAnimation } from '../core/animation.ts';
 import type { Animation } from '../core/animation.ts';
@@ -71,7 +71,7 @@ export async function decodeBlob(blob: Blob) {
   return { w, h, data };
 }
 
-/** An animated GIF or APNG's frames (see core/animation.js), or null for a still picture or a file it can't read. */
+/** An animated GIF or APNG's frames (see core/animation.ts), or null for a still picture or a file it can't read. */
 export async function readAnimation(blob: Blob) {
   try {
     const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());

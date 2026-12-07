@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { detectScale, buildLevel } from '../../src/core/pixel-art.ts';
 import { imageToLevel } from '../../src/core/import-pipeline.ts';
-import { px, pixelsFromAscii, upscale, rgba } from './helpers.js';
+import { px, pixelsFromAscii, upscale, rgba } from './helpers.ts';
 
 const PAL = { r: [220, 40, 40], g: [40, 200, 60], b: [40, 60, 220], y: [240, 220, 40], k: [10, 10, 10] };
 const ART = pixelsFromAscii([
@@ -100,7 +100,7 @@ describe('imageToLevel', () => {
     const img = upscale(ART, 4);
     let seed = 1;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const jitter = (v) => Math.max(0, Math.min(255, v + Math.round((rand() * 2 - 1) * 4)));
+    const jitter = (v: number) => Math.max(0, Math.min(255, v + Math.round((rand() * 2 - 1) * 4)));
     for (let i = 0; i < img.px.length; i++) {
       const p = img.px[i];
       img.px[i] = px(jitter(p & 255), jitter((p >>> 8) & 255), jitter((p >>> 16) & 255));

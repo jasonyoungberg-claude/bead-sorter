@@ -135,7 +135,7 @@ export function uniqueFolderName(metas: Pick<Board, 'folder'>[], base: string | 
 
 /** Id of a built-in starter picture ('starter-little-heart'). Built-in levels come from the code, never the save. */
 export const starterId = (name: string) => 'starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-/** Id of a developer test board (core/test-boards.js key). */
+/** Id of a developer test board (core/test-boards.ts key). */
 export const debugId = (key: string) => 'debug-' + key;
 export const isBuiltinId = (id: string) => /^(starter|debug)-/.test(id);
 

@@ -3,6 +3,8 @@ import { TEST_BOARDS } from '../../src/core/test-boards.ts';
 import { scramble } from '../../src/core/level.ts';
 import { Game } from '../../src/core/game.ts';
 import { assignSymbols, SIMILARITY, NO_SYMBOL } from '../../src/core/symbols.ts';
+import type { SymbolRule } from '../../src/core/symbols.ts';
+import type { Level } from '../../src/core/types.ts';
 import { memoryDistanceRGB } from '../../src/core/memory-distance.ts';
 
 describe('test boards', () => {
@@ -39,16 +41,16 @@ describe('test boards', () => {
 
   it('look-alike boards exercise the symbols', () => {
     const by = Object.fromEntries(TEST_BOARDS.map((b) => [b.key, b]));
-    const syms = (level, vision, rule = SIMILARITY.close) => [...assignSymbols(level.palette, rule, vision).slice(1)];
-    const marked = (...a) => syms(...a).map((s) => s !== NO_SYMBOL);
-    const rgbOf = (level, c) => [...level.palette.subarray(c * 3 - 3, c * 3)];
+    const syms = (level: Level, vision?: string, rule = SIMILARITY.close) => [...assignSymbols(level.palette, rule, vision).slice(1)];
+    const marked = (...a: Parameters<typeof syms>) => syms(...a).map((s) => s !== NO_SYMBOL);
+    const rgbOf = (level: Level, c: number) => [...level.palette.subarray(c * 3 - 3, c * 3)];
     // Each color vision's band (4 colors per band, in order) holds two pairs that only look alike with that vision.
     const vision = by.vision.make();
     ['protan', 'deutan', 'tritan'].forEach((v, band) => {
       const s = syms(vision, v);
       for (const c of [band * 4 + 1, band * 4 + 3]) {
         expect(s[c - 1]).not.toBe(s[c]);
-        if (c !== 11) expect(memoryDistanceRGB(rgbOf(vision, c), rgbOf(vision, c + 1))).toBeGreaterThan(SIMILARITY.close.share);
+        if (c !== 11) expect(memoryDistanceRGB(rgbOf(vision, c), rgbOf(vision, c + 1))).toBeGreaterThan((SIMILARITY.close as SymbolRule).share);
       }
     });
     expect(marked(by.scene.make(), 'typical').filter(Boolean).length).toBeGreaterThan(10);
@@ -60,7 +62,7 @@ describe('test boards', () => {
     expect(s.filter((x) => x !== NO_SYMBOL).length).toBeGreaterThan(5);
     for (let i = 1; i <= n; i++) for (let j = i + 1; j <= n; j++) {
       if (s[i - 1] === NO_SYMBOL || s[i - 1] !== s[j - 1]) continue;
-      expect(memoryDistanceRGB(rgbOf(ramps, i), rgbOf(ramps, j))).toBeGreaterThanOrEqual(SIMILARITY.close.share);
+      expect(memoryDistanceRGB(rgbOf(ramps, i), rgbOf(ramps, j))).toBeGreaterThanOrEqual((SIMILARITY.close as SymbolRule).share);
     }
   });
 });

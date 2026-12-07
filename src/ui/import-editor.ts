@@ -1,6 +1,6 @@
 // Import editor screen: the settings panel (simple and advanced) and one picture's preview. Several pictures open
-// the bulk view (ui/import-bulk.js), where the panel edits settings shared by all of them and tapping a picture tunes
-// it here on its own. The steps are core/import-pipeline.js.
+// the bulk view (ui/import-bulk.ts), where the panel edits settings shared by all of them and tapping a picture tunes
+// it here on its own. The steps are core/import-pipeline.ts.
 import { $, toast, showScreen } from './dom.ts';
 import { addLevel } from './library.ts';
 import { showFolder, pickFolder, bulkFolderName } from './folders.ts';
@@ -43,7 +43,7 @@ const E: Editor = {
   ti: -1, own: false, // tune: which bulk picture, and whether its settings were changed here
   folder: UPLOADS, // where the pictures go: Uploads for one picture, a new folder for several (the person can pick another)
   name: '', w: 0, h: 0, px: null!, src: null!, auto: null!, s: null!, square: true,
-  anim: null, frame: 0, // an animated picture's frames (core/animation.js) and which one is shown (0-based)
+  anim: null, frame: 0, // an animated picture's frames (core/animation.ts) and which one is shown (0-based)
   framesGen: 0, // bumped to stop drawing frame thumbnails for a picture that is gone
   k: null, // {kx, ky}: how source pixels are stretched on screen so cells look square (1, 1 in the grid view)
   fitPending: false, // fit the view to the part that becomes the board once the first preview is built

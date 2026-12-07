@@ -1,6 +1,6 @@
 // Import flow: the Add images menu (file picker, paste box for pictures and links), Ctrl+V, and drag & drop all
 // funnel into importFiles(). Nothing calls navigator.clipboard, so there is never a clipboard permission prompt.
-// Pictures open in the import editor (ui/import-editor.js), one after another; addPictures() adds without it.
+// Pictures open in the import editor (ui/import-editor.ts), one after another; addPictures() adds without it.
 import { $, toast } from './dom.ts';
 import { expandFiles, decodeBlob } from '../platform/image-files.ts';
 import { imageToLevel } from '../core/import-pipeline.ts';

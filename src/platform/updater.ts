@@ -1,5 +1,5 @@
 // Android self-update without reinstalling: when main's web build on GitHub Pages is newer and runs on this APK,
-// download it and run it (platform/builds.js). Needs no permissions. Only when the new version changes the native app
+// download it and run it (platform/builds.ts). Needs no permissions. Only when the new version changes the native app
 // does it point to the new APK, which the player installs from the browser.
 import { Capacitor } from '@capacitor/core';
 import { BUILD } from './build-info.ts';

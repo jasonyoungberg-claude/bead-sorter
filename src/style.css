@@ -115,7 +115,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   pointer-events: none; z-index: 30; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px #0006; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* Graphics settings (ui/graphics.js) */
+/* Graphics settings (ui/graphics.ts) */
 .gfx-row span small, .gfx-adv .row span small { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .bead-row span small { display: block; margin-top: 2px; }
 .bead-row select:disabled { opacity: 0.5; }
@@ -132,14 +132,14 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .gfx-adv input[type=range] { width: 130px; accent-color: var(--accent); }
 #settings .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
 
-/* Update bar (Android self-update, ui/update.js) */
+/* Update bar (Android self-update, ui/update.ts) */
 .update-bar { display: none; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
   background: var(--panel); border: 1px solid var(--line); }
 .update-bar.show { display: flex; }
 .update-bar span { flex: 1; font-size: 14px; }
 .small.version { margin-top: 14px; font-variant-numeric: tabular-nums; }
 
-/* Build switcher (ui/builds.js) */
+/* Build switcher (ui/builds.ts) */
 .build-list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; margin: 10px 0; }
 .build-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; text-align: left; font: inherit; color: var(--text);
   background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
@@ -148,7 +148,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .build-item .build-tag { font-size: 12px; color: var(--accent); white-space: nowrap; }
 .build-item small { flex-basis: 100%; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 
-/* Import editor (ui/import-editor.js) */
+/* Import editor (ui/import-editor.ts) */
 #importer.active { display: flex; flex-direction: column; }
 .imp-top { display: flex; align-items: center; gap: 8px; padding: calc(var(--st) + 8px) 8px 8px; border-bottom: 1px solid var(--line); }
 .imp-name { flex: 1; min-width: 0; height: 40px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
@@ -253,7 +253,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .imp-bg-areas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; }
 .imp-bg-areas.hide { display: none; }
 
-/* Folders (ui/folders.js): folder cards, the open folder's bar, the folder picker */
+/* Folders (ui/folders.ts): folder cards, the open folder's bar, the folder picker */
 .fcard { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
   cursor: pointer; transition: transform .15s ease; animation: pop .3s ease both; }
 .fcard:active { transform: scale(.97); }
@@ -293,7 +293,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 #folderMenu button:hover { background: #ffffff10; }
 #folderMenu button.danger { color: #ff8a8a; }
-/* Sort switch on the open folder (ui/board-sort.js) */
+/* Sort switch on the open folder (ui/board-sort.ts) */
 .folder-sort { position: relative; }
 #sortBtn.on { color: var(--accent); }
 #sortMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
@@ -326,7 +326,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #impFolderName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 #importer.tune #impFolder { display: none; }
 #importer.bulk .imp-folder { max-width: 52vw; }
-/* Developer menu (ui/dev.js), its test-board section in the library and the performance overlay (play/perf.js) */
+/* Developer menu (ui/dev.ts), its test-board section in the library and the performance overlay (play/perf.ts) */
 .dev-row { display: none; }
 .dev-row.show { display: flex; }
 .dev-opt span small { display: block; margin-top: 2px; }
@@ -338,7 +338,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   pointer-events: none; z-index: 5; }
 .perf.show { display: block; }
 
-/* Save management (ui/saves.js) */
+/* Save management (ui/saves.ts) */
 .saves-row span small { display: block; margin-top: 2px; }
 .saves-card { max-height: 92vh; overflow-y: auto; }
 .saves-card h3 { margin: 14px 0 6px; font-size: 14px; color: var(--muted); }
@@ -358,7 +358,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #buildsRow[hidden], #devHide[hidden] { display: none; }
 .saves-stack .btn { flex: none; min-height: 40px; }
 
-/* Confirmations (ui/confirm.js) and Undo (ui/undo.js) */
+/* Confirmations (ui/confirm.ts) and Undo (ui/undo.ts) */
 .btn.danger:not(.primary) { border-color: #ff8a8a55; }
 .inline-confirm { display: inline-flex; gap: 6px; align-items: center; }
 .inline-confirm.icons { gap: 2px; }
@@ -387,7 +387,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   justify-content: flex-start; text-align: left; border: 0; border-radius: 8px; background: none; white-space: nowrap; }
 :is(.card .menu, .fcard .menu, #folderMenu, #playMenu) .inline-confirm .ic-ok { background: #5a2430; color: #fff; }
 
-/* The play screen's ⋯ menu (play/menu.js) */
+/* The play screen's ⋯ menu (play/menu.ts) */
 .play-more { position: relative; }
 #playMenu { position: absolute; top: 44px; right: 0; background: var(--panel2); border: 1px solid var(--line);
   border-radius: 12px; padding: 4px; display: none; z-index: 3; min-width: 170px; }

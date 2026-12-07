@@ -1,5 +1,5 @@
 // Save file format for export and import: the whole library (levels and game states as stored) plus settings, in
-// one pack() container. ui/saves.js gzips it for files and base64 text.
+// one pack() container. ui/saves.ts gzips it for files and base64 text.
 import { pack, unpack } from './pack.ts';
 import type { PackedArray } from './pack.ts';
 import type { Meta } from './types.ts';

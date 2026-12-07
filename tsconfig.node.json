@@ -7,7 +7,7 @@
     "outDir": "node_modules/.tsbuild/node",
     "tsBuildInfoFile": "node_modules/.tsbuild/node.tsbuildinfo"
   },
-  "include": ["tests/**/*", "scripts/**/*", "vite.config.*", "playwright.config.*", "package.json"],
+  "include": ["tests/**/*", "scripts/**/*", "vite.config.*", "playwright.config.*", "package.json", "src/env.d.ts"],
   "references": [
     { "path": "./tsconfig.kernels.json" },
     { "path": "./tsconfig.core.json" },

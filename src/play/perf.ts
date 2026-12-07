@@ -13,7 +13,7 @@ export function setPerfOverlay(v: boolean) {
   if (on) { timer = setInterval(update, 500); update(); }
 }
 
-/** loop.js, once per drawn frame: its rAF timestamp, its JS time in ms, and whether it asked for the next frame. */
+/** loop.ts, once per drawn frame: its rAF timestamp, its JS time in ms, and whether it asked for the next frame. */
 export function perfFrame(ts: number, cpuMs: number, more: boolean) {
   if (!on) return;
   frames++; cpuSum += cpuMs; cpuMax = Math.max(cpuMax, cpuMs);

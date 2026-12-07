@@ -1,16 +1,18 @@
 // End-to-end smoke test: boots the built app in Chromium and plays a few moves through the real UI.
-// It reads game state through the `window.__bs` debug handle that main.js exposes.
+// It reads game state through the `window.__bs` debug handle that main.ts exposes (typed in src/env.d.ts).
 import { test, expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import type { Meta } from '../../src/core/types.ts';
 import { TEST_BOARDS } from '../../src/core/test-boards.ts';
-import { gif } from '../unit/anim-encode.js';
+import { gif } from '../unit/anim-encode.ts';
 
 const SAMPLES = ['Cactus', 'Little heart', 'Ringed planet', 'Sunset']; // untouched boards: alphabetical
 const STARTERS = 'Built-in';
 
 /** On the menu, open a folder (from any folder or from all folders). */
-async function openFolder(page, folder) {
-  const here = await page.evaluate(() => document.getElementById('menu').classList.contains('in-folder') &&
-    document.getElementById('folderName').textContent);
+async function openFolder(page: Page, folder: string) {
+  const here = await page.evaluate(() => document.getElementById('menu')!.classList.contains('in-folder') &&
+    document.getElementById('folderName')!.textContent);
   if (here === folder) return;
   if (here !== false) await page.click('#folderBack');
   await page.locator('#levels .fcard', { hasText: folder }).click();
@@ -18,20 +20,20 @@ async function openFolder(page, folder) {
 }
 
 /** Wait until the saved library says the board has been played (its game state is written just before). */
-async function savedStarted(page, name) {
+async function savedStarted(page: Page, name: string) {
   await expect.poll(() => page.evaluate(async (name) =>
-    ((await window.__bs.store.getJSON('meta')) || []).find((m) => m.name === name)?.started, name)).toBe(true);
+    (((await window.__bs.store.getJSON('meta')) || []) as Meta[]).find((m) => m.name === name)?.started, name)).toBe(true);
 }
 
 /** On the menu, open a board in a folder. */
-async function openBoard(page, name, folder = STARTERS) {
+async function openBoard(page: Page, name: string, folder = STARTERS) {
   await openFolder(page, folder);
   await page.locator('#levels .card', { hasText: name }).click();
   await expect(page.locator('#play')).toHaveClass(/active/);
 }
 
 /** Screen position of board cell i, from the live view transform. */
-function cellPoint(page, i) {
+function cellPoint(page: Page, i: number) {
   return page.evaluate((i) => {
     const { P } = window.__bs;
     const w = P.game.w, v = P.view;
@@ -39,17 +41,20 @@ function cellPoint(page, i) {
   }, i);
 }
 
+/** Page errors and console errors of each test's page: the test fails if there are any. */
+const pageErrors = new WeakMap<Page, string[]>();
+
 test.beforeEach(async ({ page }) => {
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.errors = errors;
+  pageErrors.set(page, errors);
   await page.goto('/');
   await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
 });
 
 test.afterEach(async ({ page }) => {
-  expect(page.errors).toEqual([]);
+  expect(pageErrors.get(page)).toEqual([]);
 });
 
 test('library shows the starter pictures', async ({ page }) => {
@@ -76,7 +81,7 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
   await page.selectOption('#optSymbols', 'similar');
   await page.click('#settingsClose');
   await expect(page.locator('#settings')).not.toHaveClass(/show/);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')!));
   expect(saved.sound).toBe(false);
   expect(saved.beadShape).toBe('square');
   expect(saved.symbols).toBe('similar');
@@ -84,7 +89,7 @@ test('settings modal opens, toggles and closes', async ({ page }) => {
 
 test.describe('graphics settings', () => {
   test.use({ deviceScaleFactor: 2 });
-  const canvasRatio = (page) => page.evaluate(() => { const c = document.getElementById('gl'); return c.width / c.clientWidth; });
+  const canvasRatio = (page: Page) => page.evaluate(() => { const c = document.getElementById('gl') as HTMLCanvasElement; return c.width / c.clientWidth; });
 
   test('presets and advanced controls set frame rate and resolution', async ({ page }) => {
     await page.click('#settingsBtn');
@@ -94,18 +99,18 @@ test.describe('graphics settings', () => {
     await page.click('#gfxPreset button[data-preset="low"]');
     await expect(page.locator('#gfxPreset button.on')).toHaveText('Low');
     await expect(page.locator('#gfxSummary')).toHaveText('30 fps · 50%');
-    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')!));
     expect(saved.gfx).toBe('low');
 
     await page.click('#gfxAdvBtn');
     await expect(page.locator('#gfxAdv')).toBeVisible();
     await expect(page.locator('#resInfo')).toHaveText(/^50% · \d+×\d+ pixels$/);
-    await page.locator('#optRes').fill('2'); // slider stops: 25, 30, 33.3, ... (core/graphics.js RES_STEPS)
+    await page.locator('#optRes').fill('2'); // slider stops: 25, 30, 33.3, ... (core/graphics.ts RES_STEPS)
     await expect(page.locator('#resInfo')).toHaveText(/^33% · /);
     await page.locator('#optRes').fill('11'); // 80%
     await expect(page.locator('#gfxPreset button.on')).toHaveCount(0);
     await expect(page.locator('#gfxSummary')).toHaveText('Custom · 30 fps · 80%');
-    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')));
+    saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings')!));
     expect([saved.gfx, saved.fps, saved.res]).toEqual(['custom', 30, 0.8]);
 
     // The board canvas renders at the chosen fraction of the screen's pixel density.
@@ -222,7 +227,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#perf')).toContainText('board 12×12 · 144 beads');
 
   // Every bead starts in a hole of the other color, so one tap picks up a whole color; all of it fits in the tray.
-  const bead = await page.evaluate(() => window.__bs.P.game.beads.findIndex((b, i) => b && !window.__bs.P.game.isLocked(i)));
+  const bead = await page.evaluate(() => window.__bs.P.game.beads.findIndex((b, i) => !!b && !window.__bs.P.game.isLocked(i)));
   let p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   const picked = await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel));
@@ -237,7 +242,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.mouse.click(slot.x, slot.y);
   const hole = await page.evaluate(() => {
     const g = window.__bs.P.game;
-    return g.beads.findIndex((b, i) => b === 0 && g.target[i] && g.target[i] !== window.__bs.P.sel.color);
+    return g.beads.findIndex((b, i) => b === 0 && !!g.target[i] && g.target[i] !== window.__bs.P.sel!.color);
   });
   expect(hole).toBeGreaterThanOrEqual(0);
   p = await cellPoint(page, hole);
@@ -250,9 +255,9 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.click('#playMenu [data-a=reset]');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
   await expect(page.locator('#playMenu [data-a=reset]')).toBeHidden();
-  const menuBox = await page.locator('#playMenu').boundingBox();
+  const menuBox = (await page.locator('#playMenu').boundingBox())!;
   for (const b of await page.locator('#playMenu .inline-confirm .btn').all()) {
-    const r = await b.boundingBox();
+    const r = (await b.boundingBox())!;
     expect(r.x).toBeGreaterThanOrEqual(menuBox.x);
     expect(r.x + r.width).toBeLessThanOrEqual(menuBox.x + menuBox.width + 0.5);
     expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
@@ -272,7 +277,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.click('#settingsClose');
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]); // the Debug folder is gone
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
-  const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')));
+  const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
   expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
 });
 
@@ -292,7 +297,7 @@ test('developer mode lasts for the session only', async ({ page, context }) => {
 });
 
 /** Run an action that reloads the page, and wait until the library is back. */
-async function reloadsAfter(page, action) {
+async function reloadsAfter(page: Page, action: () => Promise<unknown>) {
   await Promise.all([page.waitForEvent('load'), action()]);
   await page.waitForFunction(() => window.__bs && document.querySelectorAll('#levels .fcard').length > 0);
 }
@@ -300,13 +305,13 @@ async function reloadsAfter(page, action) {
 test('saves: export as text and file, reset progress, import, delete everything, undo', async ({ page }) => {
   // Play one move on the heart so there is progress to export.
   await openBoard(page, 'Little heart');
-  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => b && !g.isLocked(i)); });
+  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i)); });
   const p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
   await page.mouse.click(200, trayY);
   await page.click('#backBtn');
-  const played = () => page.evaluate(async () => !!(await window.__bs.store.getBytes('S_' + window.__bs.metas.find((m) => m.name === 'Little heart').id)));
+  const played = () => page.evaluate(async () => !!(await window.__bs.store.getBytes('S_' + window.__bs.metas.find((m) => m.name === 'Little heart')!.id)));
   await expect.poll(played).toBe(true);
 
   await page.click('#settingsBtn');
@@ -432,7 +437,7 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await page.click('#popoverOk');
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
   await expect(page.locator('#undoBar')).toBeVisible();
-  const bar = await page.locator('#undoBar').boundingBox();
+  const bar = (await page.locator('#undoBar').boundingBox())!;
   const trayTop = await page.evaluate(() => window.__bs.P.tray.y);
   expect(bar.y + bar.height).toBeLessThanOrEqual(trayTop);
   expect(bar.x).toBeLessThan(40);
@@ -459,12 +464,12 @@ test('import a pasted upscaled image', async ({ page }) => {
   await page.evaluate(async () => {
     const cv = document.createElement('canvas');
     cv.width = 12; cv.height = 12;
-    const ctx = cv.getContext('2d');
+    const ctx = cv.getContext('2d')!;
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
       ctx.fillStyle = (x + y) % 2 ? '#ff0000' : '#0000ff';
       ctx.fillRect(x * 3, y * 3, 3, 3);
     }
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'checker.png', { type: 'image/png' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
@@ -494,15 +499,15 @@ test('Add images menu: choose files, paste a picture or a link, no Paste button'
   await page.mouse.click(5, 300);
   await expect(menu).not.toHaveClass(/show/);
   await page.click('#addBtn');
-  const paste = (fill) => box.evaluate(async (el, fill) => {
+  const paste = (fill: { text?: string; png?: boolean }) => box.evaluate(async (el, fill) => {
     const dt = new DataTransfer();
     if (fill.text) dt.setData('text/plain', fill.text);
     if (fill.png) {
       const cv = document.createElement('canvas');
       cv.width = 4; cv.height = 4;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, 4, 4); ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 0, 2, 2);
-      const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+      const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
       dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
     }
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -516,7 +521,7 @@ test('Add images menu: choose files, paste a picture or a link, no Paste button'
     const body = await page.evaluate(async () => {
       const cv = document.createElement('canvas');
       cv.width = 2; cv.height = 2;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, 2, 2); ctx.fillStyle = '#0000ff'; ctx.fillRect(0, 0, 1, 1);
       return cv.toDataURL('image/png').split(',')[1];
     });
@@ -551,24 +556,24 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
       '...kkkk...',
       '..........',
     ];
-    const pal = { '.': '#f4f1ea', k: '#2b2233', y: '#ffd23f', r: '#f07090' };
+    const pal: Record<string, string> = { '.': '#f4f1ea', k: '#2b2233', y: '#ffd23f', r: '#f07090' };
     const small = document.createElement('canvas');
     small.width = 10; small.height = 9;
-    const c = small.getContext('2d');
+    const c = small.getContext('2d')!;
     art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x, y, 1, 1); }));
     const cv = document.createElement('canvas');
     cv.width = 73; cv.height = 65;
-    const ctx = cv.getContext('2d');
+    const ctx = cv.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(small, 0, 0, cv.width, cv.height);
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.5));
+    const blob = await new Promise<Blob>((r) => cv.toBlob((b) => r(b!), 'image/jpeg', 0.5));
     await window.__bs.importFiles([new File([blob], 'face.jpg', { type: 'image/jpeg' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
   await expect(page.locator('#impStats')).toHaveText(/^10×9 · 90 beads · 4 colors/);
 
   // Simple mode: the background switch uses the pre-picked border color and trims the margin.
-  const panel = await page.locator('#impPanel').boundingBox();
+  const panel = (await page.locator('#impPanel').boundingBox())!;
   await page.locator('#impBgOn').check();
   await expect(page.locator('#impStats')).toHaveText(/^8×7 · \d+ beads · 3 colors/);
   expect(await page.locator('#impPanel').boundingBox()).toEqual(panel); // the panel never changes size
@@ -616,17 +621,17 @@ test('import editor: tap enclosed background away, keep art in the background co
   // A black frame on white with white inside it (shut in, so Outside can't reach it) and a red dot.
   await page.evaluate(async () => {
     const art = ['wwwwwww', 'wkkkkkw', 'wkwrwkw', 'wkwwwkw', 'wkwwwkw', 'wkkkkkw', 'wwwwwww'];
-    const pal = { w: '#ffffff', k: '#222233', r: '#e04040' };
+    const pal: Record<string, string> = { w: '#ffffff', k: '#222233', r: '#e04040' };
     const cv = document.createElement('canvas');
     cv.width = cv.height = 56;
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d')!;
     art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x * 8, y * 8, 8, 8); }));
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'frame.png', { type: 'image/png' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
   await expect(page.locator('#impStats')).toHaveText(/^7×7 · 49 beads · 3 colors/);
-  const box = await page.locator('#impCanvas').boundingBox();
+  const box = (await page.locator('#impCanvas').boundingBox())!;
   const tapCenter = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the picture is centered
 
   // Simple mode: Outside removes the border but not the white shut inside the frame, which is striped.
@@ -671,12 +676,12 @@ test('import editor: bulk import shows every picture with shared settings', asyn
     for (const [i, color] of ['#3366ff', '#ff3366', '#33cc66', 'busy'].entries()) {
       const cv = document.createElement('canvas');
       cv.width = 8; cv.height = 8;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 8, 8);
       if (color === 'busy') {
         for (let k = 0; k < 64; k++) { ctx.fillStyle = ['#e33', '#3e3', '#33e', '#ee3'][(k * 7) % 4]; ctx.fillRect(k % 8, k >> 3, 1, 1); }
       } else { ctx.fillStyle = color; ctx.fillRect(2, 2, 4, 3); ctx.fillStyle = '#222'; ctx.fillRect(3, 3, 1, 1); }
-      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `pic${i + 1}.png`, { type: 'image/png' }));
+      files.push(new File([(await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!], `pic${i + 1}.png`, { type: 'image/png' }));
     }
     await window.__bs.importFiles(files);
   });
@@ -724,9 +729,9 @@ test('import editor: a large bulk import keeps its tiles full size', async ({ pa
     for (let i = 0; i < 40; i++) {
       const cv = document.createElement('canvas');
       cv.width = 6; cv.height = 6;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 6, 6); ctx.fillStyle = `hsl(${i * 9},70%,50%)`; ctx.fillRect(1, 1, 4, 4);
-      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], `p${i}.png`, { type: 'image/png' }));
+      files.push(new File([(await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!], `p${i}.png`, { type: 'image/png' }));
     }
     await window.__bs.importFiles(files);
   });
@@ -734,7 +739,7 @@ test('import editor: a large bulk import keeps its tiles full size', async ({ pa
   await expect(page.locator('#impAdd')).toHaveText('Add 40');
   const tile = page.locator('.imp-tile').last();
   await tile.scrollIntoViewIfNeeded();
-  const box = await tile.boundingBox();
+  const box = (await tile.boundingBox())!;
   expect(box.height).toBeGreaterThan(box.width); // square picture plus its caption, not squashed
 });
 
@@ -742,9 +747,9 @@ test('import editor: cancel adds nothing', async ({ page }) => {
   await page.evaluate(async () => {
     const cv = document.createElement('canvas');
     cv.width = 6; cv.height = 6;
-    const ctx = cv.getContext('2d');
+    const ctx = cv.getContext('2d')!;
     ctx.fillStyle = '#3366ff'; ctx.fillRect(0, 0, 6, 6); ctx.fillStyle = '#ffcc00'; ctx.fillRect(2, 2, 2, 2);
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'tiny.png', { type: 'image/png' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
@@ -799,8 +804,8 @@ test('import editor: pick the frame of an animated GIF', async ({ page }) => {
   await page.evaluate(async () => {
     const cv = document.createElement('canvas');
     cv.width = 4; cv.height = 4;
-    cv.getContext('2d').fillRect(0, 0, 2, 2);
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    cv.getContext('2d')!.fillRect(0, 0, 2, 2);
+    const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'still.png', { type: 'image/png' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
@@ -813,10 +818,10 @@ test('import editor: merge look-alikes joins colors players would mix up', async
   await page.evaluate(async () => {
     const cv = document.createElement('canvas');
     cv.width = 6; cv.height = 6;
-    const ctx = cv.getContext('2d');
+    const ctx = cv.getContext('2d')!;
     ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, 3, 6); ctx.fillStyle = '#34843a'; ctx.fillRect(3, 0, 3, 6);
     ctx.fillStyle = '#e53935'; ctx.fillRect(0, 2, 6, 2);
-    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'greens.png', { type: 'image/png' })]);
   });
   await expect(page.locator('#importer')).toHaveClass(/active/);
@@ -836,28 +841,28 @@ test('import editor: merge look-alikes joins colors players would mix up', async
 });
 
 /** Make PNG files in the page: each picture is rows of color letters. */
-async function pictures(page, list) {
+async function pictures(page: Page, list: { name: string; rows: string[] }[]) {
   return page.evaluateHandle(async (list) => {
-    const pal = { r: '#e53935', b: '#1e88e5', y: '#fdd835', g: '#43a047' };
-    const files = [];
+    const pal: Record<string, string> = { r: '#e53935', b: '#1e88e5', y: '#fdd835', g: '#43a047' };
+    const files: File[] = [];
     for (const { name, rows } of list) {
       const cv = document.createElement('canvas');
       cv.width = rows[0].length; cv.height = rows.length;
-      const ctx = cv.getContext('2d');
+      const ctx = cv.getContext('2d')!;
       rows.forEach((row, y) => [...row].forEach((ch, x) => { ctx.fillStyle = pal[ch]; ctx.fillRect(x, y, 1, 1); }));
-      files.push(new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], name + '.png', { type: 'image/png' }));
+      files.push(new File([(await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!], name + '.png', { type: 'image/png' }));
     }
     return files;
   }, list);
 }
 
 /** Win the open (tiny) board by tapping beads, holes and the tray like a player. */
-async function solve(page) {
-  await page.waitForFunction(() => window.__bs.P.game && document.getElementById('play').classList.contains('active'));
+async function solve(page: Page) {
+  await page.waitForFunction(() => window.__bs.P.game && document.getElementById('play')!.classList.contains('active'));
   for (let step = 0; step < 60; step++) {
     const tap = await page.evaluate(() => {
       const { P } = window.__bs, g = P.game, v = P.view, t = P.tray;
-      const cell = (i) => ({ x: v.tx + ((i % g.w) + 0.5) * v.scale, y: v.ty + (Math.floor(i / g.w) + 0.5) * v.scale });
+      const cell = (i: number) => ({ x: v.tx + ((i % g.w) + 0.5) * v.scale, y: v.ty + (Math.floor(i / g.w) + 0.5) * v.scale });
       if (g.won) return null;
       const empty = [];
       for (let i = 0; i < g.beads.length; i++) if (g.target[i] && !g.beads[i]) empty.push(i);
@@ -1016,7 +1021,7 @@ test('folders: saves from before built-in starters keep their pictures and progr
     const { store, metas } = window.__bs;
     const old = metas.map(({ folder, started, builtin, ...m }) => ({ ...m, id: 'old-' + m.id, created: 1 }));
     old.push({ ...old[0], id: 'mine', name: 'My own art', created: 9, progress: 0 });
-    await store.putBytes('S_old-starter-cactus', await store.getBytes('S_starter-cactus'));
+    await store.putBytes('S_old-starter-cactus', (await store.getBytes('S_starter-cactus'))!);
     await store.del('S_starter-cactus');
     await store.putJSON('meta', old);
   });
@@ -1031,7 +1036,7 @@ test('folders: saves from before built-in starters keep their pictures and progr
 });
 
 test('starter pictures come from the code: a broken save cannot replace them', async ({ page }) => {
-  const sunset = await page.evaluate(() => { const m = window.__bs.metas.find((m) => m.name === 'Sunset'); return [m.w, m.h]; });
+  const sunset = await page.evaluate(() => { const m = window.__bs.metas.find((m) => m.name === 'Sunset')!; return [m.w, m.h]; });
   await page.evaluate(async () => {
     const { store } = window.__bs;
     await store.putJSON('meta', [{ id: 'starter-sunset', name: 'Hacked', folder: 'Elsewhere', w: 1, h: 1, cells: 1, thumb: '' }]);
@@ -1069,7 +1074,7 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
   // Play random, then a move so there is progress.
   await card().locator('[data-a=play]').click();
   await expect(page.locator('#play')).toHaveClass(/active/);
-  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => b && !g.isLocked(i)); });
+  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i)); });
   const p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
@@ -1114,14 +1119,14 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
 test('folders: sort pictures by name, colors, beads or completion, reversed; the choice survives a reload', async ({ page }) => {
   await openFolder(page, STARTERS);
   await expect(page.locator('#sortBtn')).not.toHaveClass(/\bon\b/);
-  const sortBy = async (label) => {
+  const sortBy = async (label: string) => {
     await page.click('#sortBtn');
     await expect(page.locator('#sortMenu')).toHaveClass(/open/);
     await expect(page.locator('#sortMenu button[data-sort]')).toHaveText(['Default', 'Name', 'Colors', 'Beads', 'Completion']);
     await page.locator('#sortMenu button', { hasText: label }).click();
     await expect(page.locator('#sortMenu')).not.toHaveClass(/open/);
   };
-  const expected = (key) => page.evaluate((key) => window.__bs.metas.filter((m) => m.folder === 'Built-in')
+  const expected = (key: 'cells' | 'colors' | 'progress') => page.evaluate((key) => window.__bs.metas.filter((m) => m.folder === 'Built-in')
     .sort((a, b) => a[key] - b[key] || a.name.localeCompare(b.name)).map((m) => m.name), key);
 
   await sortBy('Beads');
@@ -1144,7 +1149,7 @@ test('folders: sort pictures by name, colors, beads or completion, reversed; the
   await page.click('#sortBtn'); // closes it again
 
   // Name ignores progress; Default puts a started board first.
-  await page.evaluate(() => { const m = window.__bs.metas.find((x) => x.name === 'Sunset'); m.started = true; m.progress = 0.3; });
+  await page.evaluate(() => { const m = window.__bs.metas.find((x) => x.name === 'Sunset')!; m.started = true; m.progress = 0.3; });
   await sortBy('Name');
   await expect(page.locator('#levels .card .name')).toHaveText(SAMPLES);
   await sortBy('Reverse order');
@@ -1161,7 +1166,7 @@ test('folders: sort pictures by name, colors, beads or completion, reversed; the
 
 test('long press opens a card\'s menu; only the board blocks the system long-press', async ({ page }) => {
   // Long press reaches the page as a contextmenu event (a right-click on desktop). Did the page cancel it?
-  const press = (loc) => loc.evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  const press = (loc: Locator) => loc.evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
   const fcard = page.locator('#levels .fcard').first();
   expect(await press(fcard.locator('.fthumbs'))).toBe(true);
   await expect(fcard.locator('.menu')).toHaveClass(/open/);

@@ -1,6 +1,6 @@
 // Fingerprint of everything that ends up native in the Android APK: tracked android/ files, capacitor.config.json
 // and the versions of the Capacitor packages. Two builds with the same fingerprint run on the same installed app, so
-// the app can switch to a PR's web build without a new APK (src/platform/builds.js). Used by vite.config.js.
+// the app can switch to a PR's web build without a new APK (src/platform/builds.ts). Used by vite.config.js.
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';

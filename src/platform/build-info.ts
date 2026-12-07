@@ -10,7 +10,7 @@ export interface BuildInfo {
   channel: string;
   updateUrl: string;
   siteUrl?: string;
-  /** Native fingerprint (scripts/native-fingerprint.mjs): builds with the same one run on the same APK. */
+  /** Native fingerprint (scripts/native-fingerprint.ts): builds with the same one run on the same APK. */
   native?: string;
 }
 

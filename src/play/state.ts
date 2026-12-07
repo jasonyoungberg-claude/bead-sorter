@@ -41,7 +41,7 @@ export function ensureRenderer() {
 }
 
 export const P: PlayState = {
-  game: null!,       // core/game.js Game for the open level, or null on the menu
+  game: null!,       // core/game.ts Game for the open level, or null on the menu
   level: null!,      // {w, h, palette, target}
   meta: null!,       // library entry of the open level
   sel: null,         // current selection from Game.selectBoard / selectTray
@@ -52,11 +52,11 @@ export const P: PlayState = {
   flash: null,       // color-complete ripple
   pending: null!,    // per color: tray beads still in flight (drawn as empty slots)
   trayList: [],      // [[color, count], ...] in tray order
-  boardRect: { x: 0, y: 0, w: 1, h: 1 }, tray: null!, // layout rects (see view.js layout())
+  boardRect: { x: 0, y: 0, w: 1, h: 1 }, tray: null!, // layout rects (see view.ts layout())
   t0: performance.now(),
   vel: null, viewAnim: null, // pan inertia and animated view moves
   findCursor: 0, seed: 0, dirtyFrame: true, raf: 0, winShown: false,
-  layout: '',        // starting layout of the open game (core/level.js LAYOUTS), '' for saves made before it was kept
+  layout: '',        // starting layout of the open game (core/level.ts LAYOUTS), '' for saves made before it was kept
 };
 
 /** Seconds since startup; the clock for all animations. */

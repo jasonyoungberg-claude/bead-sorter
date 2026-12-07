@@ -1,13 +1,14 @@
-// Look-alike colors and their symbols (core/symbols.js), and bead shape names (render/bead-styles.js).
+// Look-alike colors and their symbols (core/symbols.ts), and bead shape names (render/bead-styles.ts).
 import { describe, it, expect } from 'vitest';
 import { assignSymbols, simulate, SIMILARITY, SYMBOL_IDS, NO_SYMBOL } from '../../src/core/symbols.ts';
+import type { SymbolRule } from '../../src/core/symbols.ts';
 import { memoryDistanceRGB } from '../../src/core/memory-distance.ts';
 import { shapeIndex, BEAD_SHAPES } from '../../src/render/bead-styles.ts';
 
-const hexes = (...h) => new Uint8Array(h.flatMap((x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16))));
+const hexes = (...h: string[]) => new Uint8Array(h.flatMap((x) => [1, 3, 5].map((k) => parseInt(x.slice(k, k + 2), 16))));
 
 describe('assignSymbols', () => {
-  const symbolsOf = (pal, ...a) => [...assignSymbols(pal, ...a).subarray(1)];
+  const symbolsOf = (pal: Uint8Array, ...a: [rule?: SymbolRule | 0, vision?: string, counts?: number[]]) => [...assignSymbols(pal, ...a).subarray(1)];
 
   it('marks look-alikes so they all look different, leaving one plain, and leaves distinct colors alone', () => {
     const s = symbolsOf(hexes('#6f9fd8', '#74a4db', '#79a9de', '#d9473f', '#f4f1e8', '#000000', '#0b0b0b'), SIMILARITY.close);
@@ -43,7 +44,7 @@ describe('assignSymbols', () => {
   });
   it('never gives the same symbol to fairly close colors, and skips the symbols that draw alike', () => {
     const steps = Array.from({ length: 12 }, (_, k) => '#' + [0x30 + k * 10, 0x70 + k * 10, 0x30 + k * 8].map((v) => v.toString(16).padStart(2, '0')).join(''));
-    const pal = hexes(...steps), rule = SIMILARITY.similar, s = symbolsOf(pal, rule);
+    const pal = hexes(...steps), rule = SIMILARITY.similar as SymbolRule, s = symbolsOf(pal, rule);
     expect(s.filter((x) => x !== NO_SYMBOL).length).toBeGreaterThan(4);
     for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) {
       const M = memoryDistanceRGB([...pal.subarray(i * 3, i * 3 + 3)], [...pal.subarray(j * 3, j * 3 + 3)]);

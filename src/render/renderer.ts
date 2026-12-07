@@ -233,8 +233,8 @@ export class Renderer {
     this.instCount = 0;
     this.tex = {};
     this.dirty = { cells: null, flags: null, anim: null } as Renderer['dirty'];
-    this.shape = 'circle'; // bead shape, a name from BEAD_SHAPES (bead-styles.js)
-    this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.js)
+    this.shape = 'circle'; // bead shape, a name from BEAD_SHAPES (bead-styles.ts)
+    this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.ts)
     this.symbols = new Uint8Array(1).fill(NO_SYMBOL); // per color: symbol id, or NO_SYMBOL
   }
 
@@ -305,7 +305,7 @@ export class Renderer {
     this.tex.flat = this.makeTex(gl.RGB565, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, ew, h + 2, this.flat, lin);
   }
 
-  /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.js, without selection or animation. */
+  /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.ts, without selection or animation. */
   flatColor(t: number, b: number) {
     const pal = this.palette;
     if (!b) return rgb565(pal[t * 3 - 3] * 0.75, pal[t * 3 - 2] * 0.75, pal[t * 3 - 1] * 0.75);
@@ -324,7 +324,7 @@ export class Renderer {
     }
     return { w, h, data };
   }
-  /** Which colors get symbols: a SIMILARITY rule from core/symbols.js (0: none), judged as seen with `vision`. */
+  /** Which colors get symbols: a SIMILARITY rule from core/symbols.ts (0: none), judged as seen with `vision`. */
   setSymbolRule(similar: SymbolRule | 0, vision: string) {
     const r = this.symbolRule;
     if (r.similar === similar && r.vision === vision) return;

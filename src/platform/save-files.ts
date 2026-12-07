@@ -1,5 +1,5 @@
 // Save files on the device: gzip and base64 for exported saves, and writing a file out (a download on the web,
-// Documents/Bead Sorter/ in the Android app). The save format itself is core/save-file.js.
+// Documents/Bead Sorter/ in the Android app). The save format itself is core/save-file.ts.
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { gzipSync, gunzipSync } from 'fflate';

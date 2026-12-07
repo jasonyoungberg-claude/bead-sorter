@@ -1,4 +1,4 @@
-// The ⋯ menu on the play screen: Reset progress on the open picture (session.js askResetLevel asks and offers Undo),
+// The ⋯ menu on the play screen: Reset progress on the open picture (session.ts askResetLevel asks and offers Undo),
 // or Reshuffle before the first move (no question, no Undo), and Settings, so they don't need a trip to the levels.
 import { $ } from '../ui/dom.ts';
 import { askResetLevel, resetTier } from './session.ts';
@@ -19,7 +19,7 @@ export function initPlayMenu() {
     if (!btn) return;
     if (btn.dataset.a === 'settings') {
       closePlayMenu();
-      $('settingsBtn').click(); // the menu's own Settings button: settings.js and graphics.js both listen to it
+      $('settingsBtn').click(); // the menu's own Settings button: settings.ts and graphics.ts both listen to it
     } else if (btn.dataset.a === 'reset') {
       // Asks inline in the menu (Debug boards, PR builds) or in a popover by the ⋯ button, which the menu then leaves.
       if (!(P.game && P.game.moves && resetTier() === 1)) closePlayMenu();

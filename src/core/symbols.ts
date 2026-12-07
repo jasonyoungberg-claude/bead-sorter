@@ -1,4 +1,4 @@
-// Look-alike colors: which palette colors get a symbol, and which one, judged by memory distance (core/memory-distance.js).
+// Look-alike colors: which palette colors get a symbol, and which one, judged by memory distance (core/memory-distance.ts).
 import { seen, closePairs, simulateLinear } from './memory-distance.ts';
 
 /** A look-alike rule: colors closer than `mark` get symbols, and symbols stay apart within `share`. */
@@ -17,7 +17,7 @@ export const DEFAULT_SIMILARITY = 'close';
 export const VISIONS = ['typical', 'protan', 'deutan', 'tritan', 'mono'];
 export const NO_SYMBOL = 255;
 export const SYMBOLS = 17;
-/** Symbol ids in the order they are handed out; render/bead-styles.js draws them, most distinct first. */
+/** Symbol ids in the order they are handed out; render/bead-styles.ts draws them, most distinct first. */
 export const SYMBOL_IDS = Array.from({ length: SYMBOLS }, (_, i) => i);
 
 const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);

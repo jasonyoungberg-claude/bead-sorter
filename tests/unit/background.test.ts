@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { guessBackground, removeBackground, backgroundMask, areaAt, isBackgroundColor, KEEP, CUT, ENCLOSED } from '../../src/core/background.ts';
-import { pixelsFromAscii } from './helpers.js';
+import { pixelsFromAscii } from './helpers.ts';
 
 const PAL = { w: [250, 250, 250], v: [246, 248, 247], r: [220, 40, 40], k: [10, 10, 10],
   a: [200, 200, 200], b: [255, 255, 255] };
-const rgbOf = (c) => (c[2] << 16) | (c[1] << 8) | c[0];
-const gaps = (cells) => [...cells].map((p) => ((p >>> 24) < 128 ? '.' : '#')).join('');
+const rgbOf = (c: number[]) => (c[2] << 16) | (c[1] << 8) | c[0];
+const gaps = (cells: Uint32Array) => [...cells].map((p) => ((p >>> 24) < 128 ? '.' : '#')).join('');
 
 const RING = pixelsFromAscii([
   'wwwwwww',
@@ -69,7 +69,7 @@ const DONUT = pixelsFromAscii([
   'wkkkkkkkw',
   'wwwwwwwww',
 ], PAL);
-const at = (x, y) => y * DONUT.w + x;
+const at = (x: number, y: number) => y * DONUT.w + x;
 
 describe('backgroundMask', () => {
   const bg = { colors: [rgbOf(PAL.w)], tol: 6, mode: 'edges' };
@@ -115,7 +115,7 @@ describe('backgroundMask', () => {
 describe('areaAt', () => {
   it('floods background colors together, other colors by themselves', () => {
     const bg = { colors: [rgbOf(PAL.w)], tol: 6 };
-    const sum = (a) => a.reduce((n, v) => n + v, 0);
+    const sum = (a: Uint8Array) => a.reduce((n, v) => n + v, 0);
     expect(sum(areaAt(DONUT.w, DONUT.h, DONUT.px, bg, at(2, 2)))).toBe(8);
     expect(sum(areaAt(DONUT.w, DONUT.h, DONUT.px, bg, at(3, 3)))).toBe(1);
     expect(isBackgroundColor(bg, rgbOf(PAL.v))).toBe(true);

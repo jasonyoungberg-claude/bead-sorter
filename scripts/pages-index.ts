@@ -1,12 +1,12 @@
 // Writes pr/index.html on the gh-pages site: a list of PR previews (from each pr/<n>/preview.json) and the APK.
-// Also writes pr/index.json, the same list for the Android app's build switcher (src/platform/builds.js).
-// Usage: node scripts/pages-index.mjs <site-dir>
+// Also writes pr/index.json, the same list for the Android app's build switcher (src/platform/builds.ts).
+// Usage: node scripts/pages-index.ts <site-dir>
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const site = process.argv[2] || '.';
 const prDir = join(site, 'pr');
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
 
 const previews = existsSync(prDir) ? readdirSync(prDir).filter((d) => /^\d+$/.test(d)).map((d) => {
   try { return JSON.parse(readFileSync(join(prDir, d, 'preview.json'), 'utf8')); } catch { return { number: Number(d) }; }
@@ -16,7 +16,7 @@ let apk = null;
 try { apk = JSON.parse(readFileSync(join(site, 'apk', 'version.json'), 'utf8')); } catch {}
 
 // PRs that rebuild the APK also publish a test APK at pr/<n>/apk/ (see android.yml).
-const testApk = (n) => {
+const testApk = (n: number) => {
   try { return JSON.parse(readFileSync(join(prDir, String(n), 'apk', 'version.json'), 'utf8')); } catch { return null; }
 };
 
@@ -43,7 +43,7 @@ ${rows ? `<ul>${rows}</ul>` : '<p>No open pull requests.</p>'}
 `);
 
 // For the app: each preview with its build info (from pr/<n>/build.json; no file list) and whether it has a test APK.
-const readJSON = (...p) => { try { return JSON.parse(readFileSync(join(prDir, ...p), 'utf8')); } catch { return null; } };
+const readJSON = (...p: string[]) => { try { return JSON.parse(readFileSync(join(prDir, ...p), 'utf8')); } catch { return null; } };
 writeFileSync(join(prDir, 'index.json'), JSON.stringify(previews.map((p) => {
   const { files, ...build } = readJSON(String(p.number), 'build.json') || {};
   return { ...p, build: files ? build : null, apk: existsSync(join(prDir, String(p.number), 'apk', 'version.json')) };

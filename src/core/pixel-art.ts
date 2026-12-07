@@ -1,5 +1,5 @@
 // Pure pixel-art analysis: exact upscale detection and level building from a grid of pixels.
-// The full import pipeline (grid fitting, background, colors) is core/import-pipeline.js.
+// The full import pipeline (grid fitting, background, colors) is core/import-pipeline.ts.
 // No DOM access, so everything here runs (and is tested) in Node.
 // Pixels are Uint32 values in ABGR order (little-endian view of canvas RGBA bytes).
 import type { Level } from './types.ts';

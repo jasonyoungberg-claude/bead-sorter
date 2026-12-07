@@ -3,7 +3,7 @@ import { scramble, trayPlan, rng, LAYOUTS } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
 
-const counts = (arr, n) => {
+const counts = (arr: ArrayLike<number> & Iterable<number>, n: number) => {
   const c = new Array(n + 1).fill(0);
   for (const v of arr) c[v]++;
   return c;

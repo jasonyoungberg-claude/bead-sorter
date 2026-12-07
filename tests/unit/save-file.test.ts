@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { encodeSave, decodeSave } from '../../src/core/save-file.ts';
 import { pack } from '../../src/core/pack.ts';
+import type { SaveData } from '../../src/core/save-file.ts';
+import type { Meta } from '../../src/core/types.ts';
 
-const data = () => ({
-  metas: [{ id: 'a', name: 'One', progress: 0.5 }, { id: 'b', name: 'Two', progress: 0 }, { id: 'gone', name: 'Lost' }],
+const data = (): SaveData => ({
+  metas: [{ id: 'a', name: 'One', progress: 0.5 }, { id: 'b', name: 'Two', progress: 0 }, { id: 'gone', name: 'Lost' }] as Meta[],
   levels: { a: Uint8Array.of(1, 2, 3), b: Uint8Array.of(4, 5, 6, 7, 8) },
   states: { a: Uint8Array.of(9, 9) },
   settings: { sound: false },
@@ -23,7 +25,7 @@ describe('save file', () => {
 
   it('keeps built-in boards without a level: their progress and game state', () => {
     const d = data();
-    d.metas.push({ id: 'starter-cactus', builtin: true, progress: 0.25 });
+    d.metas.push({ id: 'starter-cactus', builtin: true, progress: 0.25 } as Meta);
     d.states['starter-cactus'] = Uint8Array.of(7);
     const back = decodeSave(encodeSave(d));
     expect(back.metas.map((m) => m.id)).toEqual(['a', 'b', 'starter-cactus']);

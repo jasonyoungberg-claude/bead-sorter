@@ -1,5 +1,5 @@
 // Bead and cell look for the renderer (GLSL): filled beads in shallow prism holes, and per-color symbols.
-// Which colors get a symbol is decided in core/symbols.js; the symbol id travels in the palette texture's alpha.
+// Which colors get a symbol is decided in core/symbols.ts; the symbol id travels in the palette texture's alpha.
 
 /** Bead shapes as stored in settings; the index is the shader's uShape. */
 export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'];

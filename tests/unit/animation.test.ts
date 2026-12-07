@@ -1,11 +1,12 @@
 // Animated GIF / APNG decoding: frame counts, compositing (disposal, transparency, blending) and PNG unfiltering.
 import { describe, it, expect } from 'vitest';
 import { openAnimation, decodePngPixels, lzwDecode } from '../../src/core/animation.ts';
-import { px } from './helpers.js';
-import { gif, apng, lzwEncode, subBlocks } from './anim-encode.js';
+import { px } from './helpers.ts';
+import type { RGB } from './helpers.ts';
+import { gif, apng, lzwEncode, subBlocks } from './anim-encode.ts';
 
-const RED = [255, 0, 0], GREEN = [0, 255, 0], BLUE = [0, 0, 255], WHITE = [255, 255, 255];
-const C = (rgb) => px(...rgb);
+const RED: RGB = [255, 0, 0], GREEN: RGB = [0, 255, 0], BLUE: RGB = [0, 0, 255], WHITE: RGB = [255, 255, 255];
+const C = (rgb: RGB) => px(...rgb);
 
 describe('openAnimation', () => {
   it('returns null for stills, single frames and other formats', () => {
@@ -23,7 +24,7 @@ describe('openAnimation', () => {
       { x: 1, y: 0, w: 2, h: 1, idx: [1, 3], trans: 3, dispose: 'prev' }, // green at (1,0); white is transparent
       { x: 0, y: 1, w: 1, h: 1, idx: [2], dispose: 'bg' }, // after 'prev': (1,0) is red again
       { x: 2, y: 1, w: 1, h: 1, idx: [1] }, // (0,1) was cleared by 'bg'
-    ]));
+    ]))!;
     expect(a.type).toBe('gif');
     expect([a.w, a.h, a.count]).toEqual([3, 2, 4]);
     const r = C(RED), g = C(GREEN), b = C(BLUE);
@@ -41,10 +42,10 @@ describe('openAnimation', () => {
   });
 
   it('decodes interlaced GIFs, local palettes and long LZW streams', () => {
-    const w = 37, h = 23, idx = [], idx2 = [];
+    const w = 37, h = 23, idx: number[] = [], idx2: number[] = [];
     for (let i = 0; i < w * h; i++) { idx.push((i * 7 + (i >> 5)) % 16); idx2.push(i % 3 === 0 ? 1 : 0); }
-    const pal = Array.from({ length: 16 }, (_, k) => [k * 16, 255 - k * 16, (k * 37) & 255]);
-    const a = openAnimation(gif(w, h, pal, [{ idx, interlace: true }, { idx: idx2, pal: [BLUE, WHITE] }]));
+    const pal = Array.from({ length: 16 }, (_, k): RGB => [k * 16, 255 - k * 16, (k * 37) & 255]);
+    const a = openAnimation(gif(w, h, pal, [{ idx, interlace: true }, { idx: idx2, pal: [BLUE, WHITE] }]))!;
     const f0 = a.frame(0), f1 = a.frame(1);
     for (let i = 0; i < w * h; i++) {
       expect(f0[i]).toBe(C(pal[idx[i]]));
@@ -64,7 +65,7 @@ describe('openAnimation', () => {
       { x: 1, y: 0, w: 1, h: 2, px: new Uint32Array([g, 0]), blend: 'over', dispose: 'prev' },
       { x: 0, y: 0, w: 1, h: 1, px: new Uint32Array([0]), blend: 'source', dispose: 'bg' },
       { x: 0, y: 1, w: 2, h: 1, px: new Uint32Array([b, half]), blend: 'over' },
-    ]));
+    ]))!;
     expect(a.type).toBe('apng');
     expect(a.count).toBe(4);
     expect([...a.frame(0)]).toEqual([r, r, r, r]);
@@ -77,7 +78,7 @@ describe('openAnimation', () => {
   it('skips a default image that is not part of the animation', () => {
     const r = C(RED), g = C(GREEN), b = C(BLUE);
     const a = openAnimation(apng(1, 1, [{ px: new Uint32Array([g]) }, { px: new Uint32Array([b]) }],
-      { hidden: new Uint32Array([r]) }));
+      { hidden: new Uint32Array([r]) }))!;
     expect(a.count).toBe(2);
     expect([...a.frame(0)]).toEqual([g]);
     expect([...a.frame(1)]).toEqual([b]);

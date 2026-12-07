@@ -1,5 +1,5 @@
 // Applying moves on screen: tray refresh, starting flights, color-complete feedback, undo/redo.
-// The rules themselves live in core/game.js; this module only presents their results.
+// The rules themselves live in core/game.ts; this module only presents their results.
 import { $, toast } from '../ui/dom.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
