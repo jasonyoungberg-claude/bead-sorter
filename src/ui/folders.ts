@@ -72,7 +72,7 @@ export function renderFolderCards(el: HTMLElement) {
       <div class="info"><div class="name">${ICON_FOLDER}<span></span></div>
         <div class="meta">${f.total} ${f.total === 1 ? 'picture' : 'pictures'} · ${f.done} done</div>
         <div class="bar"><div style="width:${Math.round((f.done / f.total) * 100)}%"></div></div></div>`;
-    card.querySelectorAll('img').forEach((img, i) => { img.src = shown[i].thumb; });
+    card.querySelectorAll('img').forEach((img, i) => { const m = shown[i]; if (m) img.src = m.thumb; });
     card.querySelector('.name span')!.textContent = f.name;
     const menu = card.querySelector<HTMLElement>('.menu')!;
     card.querySelector('.more')!.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(menu, folderMenuHtml(f.name, true)); });

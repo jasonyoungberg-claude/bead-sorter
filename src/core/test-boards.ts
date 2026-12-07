@@ -1,7 +1,7 @@
 // Synthetic boards for the developer menu's Debug folder: edge cases, look-alike colors and stress sizes (ui/dev.ts).
 import type { Level } from './types.ts';
 
-type Rgb = number[];
+type Rgb = [r: number, g: number, b: number];
 /** A Debug folder board: `key` (its id is 'debug-<key>'), its name, and `make()` building the level. */
 export interface TestBoard { key: string; name: string; make: () => Level }
 
@@ -15,10 +15,10 @@ function hsl(h: number, s: number, l: number): Rgb {
 /** A level from 1-based color indices into `colors` ([r, g, b] each); colors no cell uses are dropped. */
 function finish(w: number, h: number, target: Uint16Array, colors: Rgb[]): Level {
   const used = new Uint8Array(colors.length + 1);
-  for (let i = 0; i < target.length; i++) used[target[i]] = 1;
+  for (let i = 0; i < target.length; i++) used[target[i]!] = 1;
   const remap = new Uint16Array(colors.length + 1), palette: number[] = [];
-  for (let c = 1; c <= colors.length; c++) if (used[c]) { remap[c] = palette.length / 3 + 1; palette.push(...colors[c - 1]); }
-  for (let i = 0; i < target.length; i++) target[i] = remap[target[i]];
+  for (let c = 1; c <= colors.length; c++) if (used[c]) { remap[c] = palette.length / 3 + 1; palette.push(...colors[c - 1]!); }
+  for (let i = 0; i < target.length; i++) target[i] = remap[target[i]!]!;
   return { w, h, palette: Uint8Array.from(palette), target };
 }
 
@@ -42,7 +42,7 @@ function plasma(w: number, h: number, n: number) {
   for (let y = 0, i = 0; y < h; y++) {
     const dy = (y - cy) * (y - cy);
     for (let x = 0; x < w; x++, i++) {
-      const v = (sx[x] + sy[y] + sd[x + y] + Math.sin(Math.sqrt((x - cx) * (x - cx) + dy) * k * 1.7)) / 4; // -1..1
+      const v = (sx[x]! + sy[y]! + sd[x + y]! + Math.sin(Math.sqrt((x - cx) * (x - cx) + dy) * k * 1.7)) / 4; // -1..1
       target[i] = 1 + Math.min(n - 1, Math.floor((v + 1) / 2 * n));
     }
   }
@@ -62,7 +62,7 @@ function rings(S: number) {
 
 /** Four hue families in rows, four shades in each that differ by a few RGB steps (look-alike colors). */
 function shades() {
-  const fam = [[60, 140, 80], [70, 110, 190], [150, 150, 150], [220, 170, 130]];
+  const fam: Rgb[] = [[60, 140, 80], [70, 110, 190], [150, 150, 150], [220, 170, 130]];
   const colors: Rgb[] = [];
   for (const [r, g, b] of fam) for (let s = 0; s < 4; s++) colors.push([r + s * 5, g + s * 5, b + s * 5]);
   return grid(16, 12, colors, (x, y) => (y / 3 | 0) * 4 + (x / 4 | 0) + 1);
@@ -76,7 +76,7 @@ function many() {
 }
 
 /** '#rrggbb' to [r, g, b]. */
-const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 /**
  * A small landscape of look-alike groups mixed cell by cell: five sky blues, four grasses, three sands and five
@@ -115,7 +115,7 @@ function colorVision() {
 
 /** 20 grays one step apart: more mutual look-alikes than there are symbols (16) at the wider symbol setting. */
 function grays() {
-  const colors = Array.from({ length: 20 }, (_, k) => [110 + k, 110 + k, 110 + k]);
+  const colors = Array.from({ length: 20 }, (_, k): Rgb => [110 + k, 110 + k, 110 + k]);
   return grid(20, 10, colors, (x, y) => (x + y * 3) % 20 + 1);
 }
 
@@ -124,8 +124,8 @@ function grays() {
  * look-alike of the next and fairly close to the one after, so close colors must never share a symbol.
  */
 function ramps() {
-  const R = [[74, 138, 60], [226, 176, 140], [96, 96, 104]], step = [12, 9, 14];
-  const colors = R.flatMap((c, r) => Array.from({ length: 6 }, (_, k) => c.map((v) => Math.min(255, v + k * step[r]))));
+  const R: Rgb[] = [[74, 138, 60], [226, 176, 140], [96, 96, 104]], step = [12, 9, 14];
+  const colors = R.flatMap((c, r) => Array.from({ length: 6 }, (_, k) => c.map((v) => Math.min(255, v + k * step[r]!)) as Rgb));
   return grid(18, 9, colors, (x, y) => (y / 3 | 0) * 6 + (x / 3 | 0) + 1);
 }
 

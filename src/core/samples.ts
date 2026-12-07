@@ -8,10 +8,10 @@ const hex = (h: string) => {
 };
 
 function fromAscii(rows: string[], pal: Record<string, string>) {
-  const H = rows.length, W = rows[0].length, px = new Uint32Array(W * H);
+  const H = rows.length, W = rows[0]!.length, px = new Uint32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ch = rows[y][x];
-    px[y * W + x] = ch === '.' ? 0 : hex(pal[ch]);
+    const ch = rows[y]![x]!;
+    px[y * W + x] = ch === '.' ? 0 : hex(pal[ch]!);
   }
   return buildLevel(W, H, px);
 }
@@ -61,15 +61,15 @@ function sunset() {
   const sea = ['#1d3557', '#24456b', '#2f5d85'].map(hex);
   const sun = hex('#ffe08a'), sunR = hex('#ffc65c'), hill = hex('#191433'), hill2 = hex('#2a1f48');
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let c;
+    let c: number;
     if (y < 12) {
-      c = sky[Math.min(5, Math.floor(y / 2))];
+      c = sky[Math.min(5, Math.floor(y / 2))]!;
       const dx = x - 14, dy = y - 11.5, d = Math.sqrt(dx * dx + dy * dy * 1.1);
       if (d < 5.2) c = d < 3.8 ? sun : sunR;
       const h1 = 9.5 + 2.2 * Math.sin(x * 0.45 + 1) + 1.0 * Math.sin(x * 1.3);
       if (y > h1 && (x < 8 || x > 21)) c = x < 8 ? hill2 : hill;
     } else {
-      c = sea[Math.min(2, Math.floor((y - 12) / 2))];
+      c = sea[Math.min(2, Math.floor((y - 12) / 2))]!;
       const dx = Math.abs(x - 14);
       if ((y - 12) % 2 === 0 && dx < 5 - (y - 12) * 0.6) c = sunR;
     }
@@ -97,7 +97,7 @@ function planet() {
     if (onRing && ry < 0) c = rd < 16 ? ringD : ring;
     if (d < 11.5) {
       const l = (-dx - dy) / 16 + 0.5 - d / 30;
-      c = p[Math.max(0, Math.min(3, Math.floor((l + 0.15) * 4)))];
+      c = p[Math.max(0, Math.min(3, Math.floor((l + 0.15) * 4)))]!;
       if (Math.abs(dy - 2 - dx * 0.25) < 1.2) c = band;
     }
     if (onRing && ry >= 0) c = rd < 16 ? ringD : ring;

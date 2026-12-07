@@ -40,7 +40,7 @@ describe('detectScale', () => {
     const src = pixelsFromAscii(['rbr', 'brb', 'rbr'], PAL);
     // stretch 10x horizontally, 2x vertically: both axes have clear edges, but 10:2 is too lopsided
     const W = 30, H = 6, out = new Uint32Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = src.px[Math.floor(y / 2) * 3 + Math.floor(x / 10)];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = src.px[Math.floor(y / 2) * 3 + Math.floor(x / 10)]!;
     expect(detectScale(W, H, out)).toEqual(NONE);
   });
 
@@ -60,7 +60,7 @@ describe('buildLevel', () => {
     expect(L.target[1]).toBe(0);
     expect(L.target[0]).toBe(L.target[2]);
     expect(L.target[0]).not.toBe(L.target[3]);
-    const c = L.target[3] - 1;
+    const c = L.target[3]! - 1;
     expect([...L.palette.slice(c * 3, c * 3 + 3)]).toEqual(PAL.b);
   });
 
@@ -102,7 +102,7 @@ describe('imageToLevel', () => {
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const jitter = (v: number) => Math.max(0, Math.min(255, v + Math.round((rand() * 2 - 1) * 4)));
     for (let i = 0; i < img.px.length; i++) {
-      const p = img.px[i];
+      const p = img.px[i]!;
       img.px[i] = px(jitter(p & 255), jitter((p >>> 8) & 255), jitter((p >>> 16) & 255));
     }
     const res = imageToLevel(img.w, img.h, rgba(img));

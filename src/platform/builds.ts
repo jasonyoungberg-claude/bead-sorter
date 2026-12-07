@@ -137,7 +137,7 @@ function toB64(u8: Uint8Array) {
 /** Every asset index.html loads must be in the file list, or Pages is still publishing a newer push. */
 export function missingAssets(indexHtml: string, files: string[]) {
   const have = new Set(files);
-  return [...indexHtml.matchAll(/(?:src|href)="(?:\.\/)?([^":?#]+)"/g)].map((m) => m[1])
+  return [...indexHtml.matchAll(/(?:src|href)="(?:\.\/)?([^":?#]+)"/g)].map((m) => m[1]!)
     .filter((f) => !have.has(f));
 }
 

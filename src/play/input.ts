@@ -75,7 +75,7 @@ function tapAt(x: number, y: number, long: boolean) {
     const left = sel.cells.slice(res.rec.k).filter((j) => g.beads[j] === sel.color && !g.isLocked(asCell(j)));
     if (left.length) rest = { ...sel, cells: Int32Array.from(left), depth: null };
   } else {
-    const left = Math.min(sel.count - res.rec.k, g.tray[sel.color]);
+    const left = Math.min(sel.count - res.rec.k, g.tray[sel.color]!);
     if (left > 0) rest = { ...sel, count: left };
   }
   // The moved beads wait lifted for their turn to fly; the rest stay selected until the next move or a deselect.

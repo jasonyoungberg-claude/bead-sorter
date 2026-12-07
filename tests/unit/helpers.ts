@@ -21,9 +21,9 @@ export function makeState(beads: number[], nColors: number, { capacity = 4, step
 
 /** Grid of ABGR pixels from ASCII rows; `pal` maps chars to [r,g,b]; '.' is transparent. */
 export function pixelsFromAscii(rows: string[], pal: Record<string, number[]>): Img {
-  const h = rows.length, w = rows[0].length, out = new Uint32Array(w * h);
+  const h = rows.length, w = rows[0]!.length, out = new Uint32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const ch = rows[y][x];
+    const ch = rows[y]![x]!;
     out[y * w + x] = ch === '.' ? 0 : px(...(pal[ch] as RGB));
   }
   return { w, h, px: out };
@@ -33,7 +33,7 @@ export function pixelsFromAscii(rows: string[], pal: Record<string, number[]>): 
 export function upscale({ w, h, px: src }: Img, s: number, crop = 0): Img {
   const W = w * s - crop, H = h * s - crop, out = new Uint32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    out[y * W + x] = src[Math.floor((y + crop) / s) * w + Math.floor((x + crop) / s)];
+    out[y * W + x] = src[Math.floor((y + crop) / s) * w + Math.floor((x + crop) / s)]!;
   }
   return { w: W, h: H, px: out };
 }
@@ -76,7 +76,7 @@ export function resizeSmooth({ w, h, px: src }: Img, f: number, shift = 0): Img 
     for (const s of [0, 8, 16, 24]) {
       let acc = 0;
       for (const [sy, wy] of cover(y)) for (const [sx, wx] of cover(x)) {
-        acc += ((src[Math.min(h - 1, sy) * w + Math.min(w - 1, sx)] >>> s) & 255) * wx * wy;
+        acc += ((src[Math.min(h - 1, sy) * w + Math.min(w - 1, sx)]! >>> s) & 255) * wx * wy;
       }
       v |= Math.round(acc) << s;
     }

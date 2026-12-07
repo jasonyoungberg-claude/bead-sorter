@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const site = process.argv[2] || '.';
 const prDir = join(site, 'pr');
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] ?? c);
 
 const previews = existsSync(prDir) ? readdirSync(prDir).filter((d) => /^\d+$/.test(d)).map((d) => {
   try { return JSON.parse(readFileSync(join(prDir, d, 'preview.json'), 'utf8')); } catch { return { number: Number(d) }; }

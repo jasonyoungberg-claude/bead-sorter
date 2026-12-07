@@ -56,12 +56,12 @@ describe('folders', () => {
     ];
     const list = folderList(metas);
     expect(list.map((f) => f.name)).toEqual([UPLOADS, 'New', 'Old']);
-    expect(list[1].boards.map((m) => m.name)).toEqual(['c', 'b']);
-    expect([list[1].done, list[1].total]).toEqual([1, 2]);
+    expect(list[1]!.boards.map((m) => m.name)).toEqual(['c', 'b']);
+    expect([list[1]!.done, list[1]!.total]).toEqual([1, 2]);
     const more = folderList([...metas, board('e', { folder: DEBUG }), board('f', { folder: STARTERS, created: 99 }),
       board('g', { folder: 'art 10' }), board('h', { folder: 'Art 2' }), board('i', { folder: 'zoo' })]);
     expect(more.map((f) => f.name)).toEqual([UPLOADS, 'Art 2', 'art 10', 'New', 'Old', 'zoo', STARTERS, DEBUG]);
-    expect(folderOf(metas[3])).toBe(UPLOADS);
+    expect(folderOf(metas[3]!)).toBe(UPLOADS);
     expect(boardsIn(metas, 'Old').map((m) => m.name)).toEqual(['a']);
   });
 
@@ -90,8 +90,8 @@ describe('folders', () => {
   it('separates built-in progress from the player\'s own boards', () => {
     const builtins = [{ id: starterId('Little heart'), name: 'Little heart' }, { id: starterId('Cactus'), name: 'Cactus' },
       { id: debugId('pair'), name: '2 beads', test: 'pair' }];
-    expect(builtins[0].id).toBe('starter-little-heart');
-    expect(builtins[2].id).toBe('debug-pair');
+    expect(builtins[0]!.id).toBe('starter-little-heart');
+    expect(builtins[2]!.id).toBe('debug-pair');
     const stored = [
       { id: 'u1', name: 'Mine', folder: 'Art', created: 9 },
       { id: 'old2', name: 'Cactus', created: 5, progress: 0.4 }, // a second "Cactus" before folders: the player's own
@@ -126,10 +126,10 @@ describe('next and random board', () => {
   ];
 
   it('goes to the first unfinished board in the same folder', () => {
-    expect(nextBoard(metas, metas[0])!.name).toBe('Half');
-    expect(nextBoard(metas, metas[1])!.name).toBe('Untouched');
-    expect(nextBoard(metas, metas[3])!).toBeNull();
-    expect(nextBoard([metas[0]], metas[0])!).toBeNull();
+    expect(nextBoard(metas, metas[0]!)!.name).toBe('Half');
+    expect(nextBoard(metas, metas[1]!)!.name).toBe('Untouched');
+    expect(nextBoard(metas, metas[3]!)!).toBeNull();
+    expect(nextBoard([metas[0]!], metas[0]!)!).toBeNull();
   });
 
   it('chooses unfinished boards when there are any', () => {
@@ -137,7 +137,7 @@ describe('next and random board', () => {
     for (const r of [0, 0.3, 0.6, 0.999]) expect(randomBoard(f, () => r)!.done).toBe(false);
     expect(randomBoard(f, () => 0)!.name).toBe('Half');
     expect(randomBoard(f, () => 0.99)!.name).toBe('Untouched');
-    expect(randomBoard([metas[0]], () => 0.5)!.name).toBe('Won');
+    expect(randomBoard([metas[0]!], () => 0.5)!.name).toBe('Won');
     expect(randomBoard([], () => 0.5)!).toBeNull();
   });
 });
@@ -190,7 +190,7 @@ describe('sort modes', () => {
   });
 
   it('plays the next unfinished board after the current one in the chosen order, wrapping around', () => {
-    const [p10, apple, p2, banana] = metas;
+    const [p10, apple, p2, banana] = metas as [Meta, Meta, Meta, Meta];
     expect(nextBoard(metas, banana, 'name')!.name).toBe('pic2');
     expect(nextBoard(metas, p2, 'name')!.name).toBe('pic10');
     expect(nextBoard(metas, p10, 'name')!.name).toBe('banana'); // past the end: wraps, skipping the finished Apple

@@ -31,11 +31,11 @@ describe('test boards', () => {
 
   it('sizes and colors are what the names say', () => {
     const by = Object.fromEntries(TEST_BOARDS.map((b) => [b.key, b]));
-    expect(by['many'].make().palette.length / 3).toBe(256);
-    expect(by['shades'].make().palette.length / 3).toBe(16);
-    const big = by['big'].make();
+    expect(by['many']!.make().palette.length / 3).toBe(256);
+    expect(by['shades']!.make().palette.length / 3).toBe(16);
+    const big = by['big']!.make();
     expect([big.w, big.h]).toEqual([512, 512]);
-    const islands = by['islands'].make();
+    const islands = by['islands']!.make();
     expect(islands.target.filter((t) => t === 0).length).toBeGreaterThan(0);
   });
 
@@ -45,7 +45,7 @@ describe('test boards', () => {
     const marked = (...a: Parameters<typeof syms>) => syms(...a).map((s) => s !== NO_SYMBOL);
     const rgbOf = (level: Level, c: number) => [...level.palette.subarray(c * 3 - 3, c * 3)];
     // Each color vision's band (4 colors per band, in order) holds two pairs that only look alike with that vision.
-    const vision = by['vision'].make();
+    const vision = by['vision']!.make();
     (['protan', 'deutan', 'tritan'] as const).forEach((v, band) => {
       const s = syms(vision, v);
       for (const c of [band * 4 + 1, band * 4 + 3]) {
@@ -53,12 +53,12 @@ describe('test boards', () => {
         if (c !== 11) expect(memoryDistanceRGB(rgbOf(vision, c), rgbOf(vision, c + 1))).toBeGreaterThan(SIMILARITY.close.share);
       }
     });
-    expect(marked(by['scene'].make(), 'typical').filter(Boolean).length).toBeGreaterThan(10);
-    const grays = by['grays'].make();
+    expect(marked(by['scene']!.make(), 'typical').filter(Boolean).length).toBeGreaterThan(10);
+    const grays = by['grays']!.make();
     expect(grays.palette.length / 3).toBeGreaterThan(16); // more look-alikes than symbols
     expect(marked(grays, 'typical', SIMILARITY.similar).filter((m) => !m)).toHaveLength(1); // all but one
     // Shade ramps: close colors (within the share distance) never show the same symbol.
-    const ramps = by['ramps'].make(), s = syms(ramps, 'typical'), n = s.length;
+    const ramps = by['ramps']!.make(), s = syms(ramps, 'typical'), n = s.length;
     expect(s.filter((x) => x !== NO_SYMBOL).length).toBeGreaterThan(5);
     for (let i = 1; i <= n; i++) for (let j = i + 1; j <= n; j++) {
       if (s[i - 1] === NO_SYMBOL || s[i - 1] !== s[j - 1]) continue;

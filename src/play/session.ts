@@ -63,7 +63,7 @@ function startGame(meta: Meta, level: Level, st: GameState, fit: boolean) {
   P.layout = st.layout || '';
   const n = game.n;
   P.palF = new Float32Array(n * 3 + 3);
-  for (let i = 0; i < n * 3; i++) P.palF[i + 3] = level.palette[i] / 255;
+  for (let i = 0; i < n * 3; i++) P.palF[i + 3] = level.palette[i]! / 255;
   $('levelName').textContent = meta.name;
   $('winPanel').classList.remove('show');
   showScreen('play');

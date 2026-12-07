@@ -33,7 +33,7 @@ export const PIXELS: Grid = { px: 1, ox: 0, py: 1, oy: 0 };
 function countColorsUpTo(px: Uint32Array, limit: number) {
   const set = new Set();
   for (let i = 0; i < px.length; i++) {
-    const p = px[i];
+    const p = px[i]!;
     if ((p >>> 24) < 128) continue;
     set.add(p & 0xffffff);
     if (set.size > limit) break;
@@ -85,7 +85,7 @@ export function autoSettings(w: number, h: number, px: Uint32Array, prefs: Impor
 export function trimGaps(W: number, H: number, cells: Uint32Array): Trimmed {
   let x0 = W, x1 = -1, y0 = H, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if ((cells[y * W + x] >>> 24) < 128) continue;
+    if ((cells[y * W + x]! >>> 24) < 128) continue;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
   if (x1 < 0) return { W, H, cells, x0: 0, y0: 0 };
@@ -98,8 +98,8 @@ export function trimGaps(W: number, H: number, cells: Uint32Array): Trimmed {
 /** The sampled cell under a source-pixel point (clamped to the grid), or -1 outside the picture. */
 export function cellAt(sampled: Pick<Sampled, 'xs' | 'ys' | 'W'>, sx: number, sy: number) {
   const { xs, ys, W } = sampled;
-  if (!(sx >= 0 && sy >= 0 && sx < xs[xs.length - 1] && sy < ys[ys.length - 1])) return -1;
-  const find = (spans: Float64Array, v: number) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]) return i / 2; return spans.length / 2 - 1; };
+  if (!(sx >= 0 && sy >= 0 && sx < (xs.at(-1) ?? 0) && sy < (ys.at(-1) ?? 0))) return -1;
+  const find = (spans: Float64Array, v: number) => { for (let i = 0; i < spans.length; i += 2) if (v < spans[i + 1]!) return i / 2; return spans.length / 2 - 1; };
   return find(ys, sy) * W + find(xs, sx);
 }
 
@@ -137,7 +137,8 @@ export function applyBackground(sampled: Sampled, bg: ImportBg, cache: BgCache =
 export function tapBackground(sampled: Sampled, bg: ImportBg, sx: number, sy: number,
   cur: Pick<BgResult, 'mask' | 'cache'> | null = null): ImportBg | null {
   const { W, H, cells } = sampled, i = cellAt(sampled, sx, sy);
-  if (i < 0 || (cells[i] >>> 24) < 128) return null;
+  const px = cells[i];
+  if (px === undefined || (px >>> 24) < 128) return null;
   const pt: Point = [Math.round(sx * 100) / 100, Math.round(sy * 100) / 100];
   const cut = bg.cut || [], keep = bg.keep || [];
   const cache: BgCache = cur && cur.cache && cur.cache.bgc ? cur.cache : {}, bgc = cache.bgc || (cache.bgc = backgroundCells(cells, bg));
@@ -164,7 +165,7 @@ export function tapBackground(sampled: Sampled, bg: ImportBg, sx: number, sy: nu
     on = { ...on, keep: keep.filter((p) => !inArea(p)) };
     if (removed(on)) return on;
   } else if (bg.mode === 'off' && removed(on)) return on;
-  const c = cells[i] & 0xffffff;
+  const c = px & 0xffffff;
   if (!isBackgroundColor(on, c)) {
     const picked = { ...on, colors: [...on.colors, c] };
     if (!on.colors.length || removed(picked)) return picked;

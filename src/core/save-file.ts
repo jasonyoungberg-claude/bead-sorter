@@ -29,10 +29,11 @@ export const SAVE_VERSION = 1;
 export function encodeSave({ metas, levels, states, settings }: SaveData) {
   const arrays: Record<string, PackedArray> = {}, kept: Meta[] = [];
   for (const m of metas) {
-    if (!levels[m.id] && !m.builtin) continue;
+    const level = levels[m.id], state = states[m.id];
+    if (!level && !m.builtin) continue;
     kept.push(m);
-    if (levels[m.id]) arrays['L_' + m.id] = levels[m.id];
-    if (states[m.id]) arrays['S_' + m.id] = states[m.id];
+    if (level) arrays['L_' + m.id] = level;
+    if (state) arrays['S_' + m.id] = state;
   }
   return pack({ format: SAVE_FORMAT, version: SAVE_VERSION, created: Date.now(), metas: kept, settings },
     arrays);

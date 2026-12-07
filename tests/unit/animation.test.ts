@@ -48,7 +48,7 @@ describe('openAnimation', () => {
     const a = openAnimation(gif(w, h, pal, [{ idx, interlace: true }, { idx: idx2, pal: [BLUE, WHITE] }]))!;
     const f0 = a.frame(0), f1 = a.frame(1);
     for (let i = 0; i < w * h; i++) {
-      expect(f0[i]).toBe(C(pal[idx[i]]));
+      expect(f0[i]).toBe(C(pal[idx[i]!]!));
       expect(f1[i]).toBe(C(idx2[i] ? WHITE : BLUE));
     }
     // Many repeats fill the 4096-entry code table and force clear codes

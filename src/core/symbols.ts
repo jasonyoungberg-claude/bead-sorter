@@ -1,6 +1,7 @@
 // Look-alike colors: which palette colors get a symbol, and which one, judged by memory distance (core/memory-distance.ts).
 import { seen, closePairs, simulateLinear } from './memory-distance.ts';
 import type { Vision } from './memory-distance.ts';
+import type { Triple } from './types.ts';
 
 /** A look-alike rule: colors closer than `mark` get symbols, and symbols stay apart within `share`. */
 export interface SymbolRule { mark: number; share: number }
@@ -28,9 +29,10 @@ export const SYMBOL_IDS = Array.from({ length: SYMBOLS }, (_, i) => i);
 const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** An sRGB color (0..255) as someone with the given color vision sees it. */
-export function simulate(r: number, g: number, b: number, vision: Vision) {
+export function simulate(r: number, g: number, b: number, vision: Vision): Triple {
   if (vision === 'typical' || !VISIONS.includes(vision)) return [r, g, b];
-  return simulateLinear(r, g, b, vision).map(toSrgb);
+  const [R, G, B] = simulateLinear(r, g, b, vision);
+  return [toSrgb(R), toSrgb(G), toSrgb(B)];
 }
 
 /** DSatur graph coloring: each node gets the smallest class none of its neighbors has, most constrained first. */
@@ -43,13 +45,13 @@ function dsatur(nodes: number[], adj: Graph, pick: PickClass) {
     let b = -1;
     for (let k = 0; k < m; k++) {
       if (done[k]) continue;
-      if (b < 0 || sat[k] > sat[b] || (sat[k] === sat[b] && deg[k] > deg[b])) b = k;
+      if (b < 0 || sat[k]! > sat[b]! || (sat[k] === sat[b] && deg[k]! > deg[b]!)) b = k;
     }
-    const c = pick(nodes[b], seenBy[b], cls);
-    cls.set(nodes[b], c); done[b] = 1;
-    for (const u of adj.get(nodes[b])!.keys()) {
+    const c = pick(nodes[b]!, seenBy[b]!, cls);
+    cls.set(nodes[b]!, c); done[b] = 1;
+    for (const u of adj.get(nodes[b]!)!.keys()) {
       const k = at.get(u);
-      if (k !== undefined && !done[k] && !seenBy[k].has(c)) { seenBy[k].add(c); sat[k]++; }
+      if (k !== undefined && !done[k] && !seenBy[k]!.has(c)) { seenBy[k]!.add(c); sat[k]!++; }
     }
   }
   return cls;
@@ -66,7 +68,7 @@ export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null |
   vision: Vision = 'typical', counts: ArrayLike<number> | null = null) {
   const n = palette.length / 3, out = new Uint8Array(n + 1).fill(NO_SYMBOL);
   if (!rule || !(rule.mark > 0) || n > 4096) return out;
-  const cols = Array.from({ length: n }, (_, i) => seen(palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2], vision));
+  const cols = Array.from({ length: n }, (_, i) => seen(palette[i * 3]!, palette[i * 3 + 1]!, palette[i * 3 + 2]!, vision));
   const pairs = closePairs(cols, Math.max(rule.mark, rule.share));
   const weight = (i: number) => (counts ? counts[i + 1] || 0 : 1);
 
@@ -84,7 +86,7 @@ export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null |
     const group = [s], w = new Map<number, number>();
     done.add(s);
     for (let k = 0; k < group.length; k++) {
-      for (const u of adj.get(group[k])!.keys()) if (!done.has(u)) { done.add(u); group.push(u); }
+      for (const u of adj.get(group[k]!)!.keys()) if (!done.has(u)) { done.add(u); group.push(u); }
     }
     for (const v of group) w.set(cls.get(v)!, (w.get(cls.get(v)!) || 0) + weight(v));
     let best = -1;
@@ -99,7 +101,7 @@ export function assignSymbols(palette: Uint8Array, rule: SymbolRule | 0 | null |
     const free = SYMBOL_IDS.find((id) => !taken.has(id));
     if (free !== undefined) return free;
     // Out of symbols: reuse the one whose nearest holder is farthest away.
-    let best = SYMBOL_IDS[0], bestD = -1;
+    let best = 0, bestD = -1; // SYMBOL_IDS[0]
     for (const id of SYMBOL_IDS) {
       let d = Infinity;
       for (const [u, M] of apart.get(v)!) if (given.get(u) === id) d = Math.min(d, M);

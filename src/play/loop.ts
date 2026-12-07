@@ -58,7 +58,7 @@ function frame(ts: number) {
   let k = 0;
   slots: for (const [c, cnt] of P.trayList) {
     // a color's slots: beads about to take off (lifted), beads sitting, then empty slots for beads still arriving
-    const hiddenFrom = cnt - P.pending[c], out = outgoingCount(c);
+    const hiddenFrom = cnt - P.pending[c]!, out = outgoingCount(c);
     for (let o = 0; o < cnt; o++, k++) {
       if (k >= vis) break slots;
       const p = slotPos(k);

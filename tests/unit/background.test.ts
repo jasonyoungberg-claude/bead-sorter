@@ -4,7 +4,7 @@ import { pixelsFromAscii } from './helpers.ts';
 
 const PAL = { w: [250, 250, 250], v: [246, 248, 247], r: [220, 40, 40], k: [10, 10, 10],
   a: [200, 200, 200], b: [255, 255, 255] };
-const rgbOf = (c: number[]) => (c[2] << 16) | (c[1] << 8) | c[0];
+const rgbOf = (c: number[]) => (c[2]! << 16) | (c[1]! << 8) | c[0]!;
 const gaps = (cells: Uint32Array) => [...cells].map((p) => ((p >>> 24) < 128 ? '.' : '#')).join('');
 
 const RING = pixelsFromAscii([

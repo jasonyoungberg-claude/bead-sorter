@@ -188,7 +188,7 @@ export const BG = [0.078, 0.086, 0.11];
 const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
 /** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
 const rgb565 = (r: number, g: number, b: number) => (Math.round(r * 31 / 255) << 11) | (Math.round(g * 63 / 255) << 5) | Math.round(b * 31 / 255);
-const BG565 = rgb565(BG[0] * 255, BG[1] * 255, BG[2] * 255);
+const BG565 = rgb565(BG[0]! * 255, BG[1]! * 255, BG[2]! * 255);
 export const PANEL = [0.11, 0.122, 0.153];
 
 export class Renderer {
@@ -260,7 +260,7 @@ export class Renderer {
   sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
-    d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]; d[o + 4] = rgb[1]; d[o + 5] = rgb[2];
+    d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]!; d[o + 4] = rgb[1]!; d[o + 5] = rgb[2]!;
     d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha;
   }
 
@@ -291,7 +291,7 @@ export class Renderer {
     this.w = w; this.h = h;
     const cells = new Uint8Array(w * h * 4);
     for (let i = 0; i < w * h; i++) {
-      const t = target[i], b = beads[i];
+      const t = target[i]!, b = beads[i]!;
       cells[i * 4] = t & 255; cells[i * 4 + 1] = t >> 8; cells[i * 4 + 2] = b & 255; cells[i * 4 + 3] = b >> 8;
     }
     this.cells = cells;
@@ -299,7 +299,7 @@ export class Renderer {
     this.anim = new Float32Array(w * h);
     this.palette = palette;
     this.counts = new Uint32Array(palette.length / 3 + 1); // holes per color: the most common look-alike stays plain
-    for (let i = 0; i < w * h; i++) this.counts[target[i]]++;
+    for (let i = 0; i < w * h; i++) this.counts[target[i]!]!++;
     const pd = this.paletteData();
     const tex: BoardTex = {
       cells: this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells),
@@ -317,7 +317,7 @@ export class Renderer {
     this.flat = new Uint16Array(ew * (h + 2)).fill(BG565);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, t = target[i], e = (y + 1) * ew + x + 1;
-      if (t) { tgt[e] = rgb565(palette[t * 3 - 3], palette[t * 3 - 2], palette[t * 3 - 1]); this.flat[e] = this.flatColor(t, beads[i]); }
+      if (t) { tgt[e] = rgb565(palette[t * 3 - 3]!, palette[t * 3 - 2]!, palette[t * 3 - 1]!); this.flat[e] = this.flatColor(t, beads[i]!); }
     }
     const lin = gl.LINEAR;
     tex.edge = {
@@ -329,10 +329,10 @@ export class Renderer {
   /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.ts, without selection or animation. */
   flatColor(t: number, b: number) {
     const pal = this.palette;
-    if (!b) return rgb565(pal[t * 3 - 3] * 0.75, pal[t * 3 - 2] * 0.75, pal[t * 3 - 1] * 0.75);
-    const r = pal[b * 3 - 3], g = pal[b * 3 - 2], bl = pal[b * 3 - 1];
+    if (!b) return rgb565(pal[t * 3 - 3]! * 0.75, pal[t * 3 - 2]! * 0.75, pal[t * 3 - 1]! * 0.75);
+    const r = pal[b * 3 - 3]!, g = pal[b * 3 - 2]!, bl = pal[b * 3 - 1]!;
     if (b === t) return rgb565(r, g, bl);
-    return rgb565(r * 0.55 + PLATE[0] * 255 * 0.45, g * 0.55 + PLATE[1] * 255 * 0.45, bl * 0.55 + PLATE[2] * 255 * 0.45);
+    return rgb565(r * 0.55 + PLATE[0]! * 255 * 0.45, g * 0.55 + PLATE[1]! * 255 * 0.45, bl * 0.55 + PLATE[2]! * 255 * 0.45);
   }
 
   // Palette texture: sRGB bytes (the shader works in that space, fine for a stylised look); alpha = symbol id.
@@ -341,7 +341,7 @@ export class Renderer {
     this.symbols = assignSymbols(pal, this.symbolRule.similar, this.symbolRule.vision, this.counts);
     const data = new Uint8Array(w * h * 4);
     for (let i = 0; i < n; i++) {
-      data[i * 4] = pal[i * 3]; data[i * 4 + 1] = pal[i * 3 + 1]; data[i * 4 + 2] = pal[i * 3 + 2]; data[i * 4 + 3] = this.symbols[i + 1];
+      data[i * 4] = pal[i * 3]!; data[i * 4 + 1] = pal[i * 3 + 1]!; data[i * 4 + 2] = pal[i * 3 + 2]!; data[i * 4 + 3] = this.symbols[i + 1]!;
     }
     return { w, h, data };
   }
@@ -366,7 +366,7 @@ export class Renderer {
   setBead(i: number, b: number) {
     this.cells[i * 4 + 2] = b & 255; this.cells[i * 4 + 3] = b >> 8; this.markDirty('cells', i);
     if (!this.edgeOk) return;
-    const t = this.cells[i * 4] | (this.cells[i * 4 + 1] << 8);
+    const t = this.cells[i * 4]! | (this.cells[i * 4 + 1]! << 8);
     if (t) { this.flat[((i / this.w | 0) + 1) * (this.w + 2) + i % this.w + 1] = this.flatColor(t, b); this.markDirty('flat', i); }
   }
   setFlag(i: number, v: number) { this.flags[i] = v; this.markDirty('flags', i); }
@@ -404,7 +404,7 @@ export class Renderer {
     const dpr = this.dpr, H = this.canvas.height;
     gl.viewport(0, 0, this.canvas.width, H);
     gl.disable(gl.SCISSOR_TEST);
-    gl.clearColor(BG[0], BG[1], BG[2], 1);
+    gl.clearColor(BG[0]!, BG[1]!, BG[2]!, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const tex = this.tex;
     if (tex) {
@@ -431,7 +431,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashR, s.flash ? s.flash.r : 0);
       gl.uniform2f(u.uFlashP, s.flash ? s.flash.x : 0, s.flash ? s.flash.y : 0);
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
-      gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
+      gl.uniform3f(u.uBg, BG[0]!, BG[1]!, BG[2]!);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
@@ -443,7 +443,7 @@ export class Renderer {
       const t = s.trayRect;
       if (t) {
         gl.scissor(0, 0, this.canvas.width, Math.ceil((this.cssH - t.y) * dpr));
-        gl.clearColor(PANEL[0], PANEL[1], PANEL[2], 1);
+        gl.clearColor(PANEL[0]!, PANEL[1]!, PANEL[2]!, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
       gl.disable(gl.SCISSOR_TEST);

@@ -23,6 +23,7 @@ import type { ReduceOptions } from '../core/palette-reduce.ts';
 import type { Level } from '../core/types.ts';
 
 /** The enclosed background-colored cells: an outline path, or past MAX_RECTS a tinted picture of them. */
+type XY = { x: number; y: number };
 type Enclosed = { path?: Path2D; tint?: HTMLCanvasElement };
 
 /** The editor's state (see E below). A picture's fields are null between pictures. */
@@ -234,7 +235,7 @@ function buildFrames() {
     try {
       while (i < a.count && performance.now() - t0 < 12) {
         fctx.putImageData(new ImageData(new Uint8ClampedArray(player.frame(i).buffer as ArrayBuffer), E.w, E.h), 0, 0);
-        const ctx = thumbs[i].getContext('2d')!;
+        const ctx = thumbs[i]!.getContext('2d')!;
         ctx.imageSmoothingEnabled = k < 1;
         ctx.drawImage(full, 0, 0, tw, th);
         i++;
@@ -579,7 +580,8 @@ function fitView() {
 
 /** Where the cell grid starts if every cell were whole (edge cells can be cut off by the image border). */
 function gridOrigin(spans: Float64Array, p: number) {
-  return spans.length >= 4 && spans[0] === 0 && spans[1] - spans[0] < p - 1e-6 ? spans[1] - p : spans[0];
+  const [a = 0, b = 0] = spans;
+  return spans.length >= 4 && a === 0 && b - a < p - 1e-6 ? b - p : a;
 }
 
 /** Draw a W×H RGBA picture of the cells into a canvas (cached until the step reruns). */
@@ -613,7 +615,7 @@ function draw() {
       E.beads = cellCanvas(L.w, L.h, (o) => {
         for (let i = 0; i < L.target.length; i++) {
           const t = L.target[i];
-          if (t) o[i] = (0xff000000 | (L.palette[t * 3 - 1] << 16) | (L.palette[t * 3 - 2] << 8) | L.palette[t * 3 - 3]) >>> 0;
+          if (t) o[i] = (0xff000000 | (L.palette[t * 3 - 1]! << 16) | (L.palette[t * 3 - 2]! << 8) | L.palette[t * 3 - 3]!) >>> 0;
         }
       });
     }
@@ -629,11 +631,11 @@ function draw() {
     const W = cv.clientWidth, H = cv.clientHeight;
     const top = Math.max(0, ty), bot = Math.min(H, ty + E.h * s), left = Math.max(0, tx), right = Math.min(W, tx + E.w * s);
     for (let i = 0; i <= sm.xs.length; i += 2) {
-      const X = tx + (i < sm.xs.length ? sm.xs[i] : sm.xs[i - 1]) * s;
+      const X = tx + (sm.xs[i] ?? sm.xs[i - 1]!) * s;
       if (X >= left - 1 && X <= right + 1) { ctx.moveTo(Math.round(X) + 0.5, top); ctx.lineTo(Math.round(X) + 0.5, bot); }
     }
     for (let j = 0; j <= sm.ys.length; j += 2) {
-      const Y = ty + (j < sm.ys.length ? sm.ys[j] : sm.ys[j - 1]) * s;
+      const Y = ty + (sm.ys[j] ?? sm.ys[j - 1]!) * s;
       if (Y >= top - 1 && Y <= bot + 1) { ctx.moveTo(left, Math.round(Y) + 0.5); ctx.lineTo(right, Math.round(Y) + 0.5); }
     }
     ctx.lineWidth = 1;
@@ -713,14 +715,14 @@ function zoomAt(mx: number, my: number, f: number) {
 }
 
 function initGestures() {
-  const cv = $('impCanvas'), pts = new Map<number, { x: number; y: number }>();
+  const cv = $('impCanvas'), pts = new Map<number, XY>();
   let tap: { x: number; y: number; t: number } | null = null, pinch: { d: number } | null = null;
   const pos = (e: PointerEvent | WheelEvent) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   cv.addEventListener('pointerdown', (e) => {
     cv.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, pos(e));
     if (pts.size === 1) tap = { ...pos(e), t: performance.now() };
-    else { tap = null; const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+    else { tap = null; const [a, b] = [...pts.values()] as [XY, XY]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
   });
   cv.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
@@ -730,7 +732,7 @@ function initGestures() {
       if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) > 6) tap = null;
       if (!tap) { E.view.tx += p.x - prev.x; E.view.ty += p.y - prev.y; draw(); }
     } else if (pts.size === 2 && pinch) {
-      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      const [a, b] = [...pts.values()] as [XY, XY], d = Math.hypot(a.x - b.x, a.y - b.y);
       E.view.tx += (p.x - prev.x) / 2; E.view.ty += (p.y - prev.y) / 2;
       if (pinch.d > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch.d);
       pinch.d = d;
@@ -755,10 +757,10 @@ function initGestures() {
 
 /** − / + buttons beside each slider in the import panel: one step per tap, for fine tuning on a phone. */
 function addSliderSteps() {
-  const icons: Record<number, string> = { '-1': '<svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg>',
+  const icons: Record<-1 | 1, string> = { '-1': '<svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg>',
     1: '<svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>' };
   document.querySelectorAll<HTMLInputElement>('#importer input[type=range]').forEach((el) => {
-    const box = document.createElement('span'), btn = (d: number) => {
+    const box = document.createElement('span'), btn = (d: -1 | 1) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn icon ghost'; b.title = d < 0 ? 'Less' : 'More'; b.innerHTML = icons[d];
       b.addEventListener('click', (e) => {

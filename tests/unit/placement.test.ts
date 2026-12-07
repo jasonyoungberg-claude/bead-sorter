@@ -5,7 +5,7 @@ import { sampleLevels } from '../../src/core/samples.ts';
 import { makeLevel } from './helpers.ts';
 import type { Level } from '../../src/core/types.ts';
 
-const DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
 
 /** Is the cell list one 8-connected piece? */
 function connected(w: number, h: number, list: number[]) {
@@ -26,10 +26,10 @@ function purity(level: Level, beads: Uint16Array) {
   let good = 0;
   for (let k = 0; k < u.count; k++) {
     const m = new Map();
-    for (let p = u.start[k]; p < u.start[k + 1]; p++) m.set(beads[u.cells[p]], (m.get(beads[u.cells[p]]) || 0) + 1);
+    for (let p = u.start[k]!; p < u.start[k + 1]!; p++) m.set(beads[u.cells[p]!], (m.get(beads[u.cells[p]!]) || 0) + 1);
     good += Math.max(...m.values());
   }
-  return good / u.start[u.count];
+  return good / u.start[u.count]!;
 }
 
 // Two-color stripes plus a separate blob: 1 = left column block, 2 = right block, 3 = a corner island.
@@ -85,7 +85,7 @@ describe('groupFill', () => {
         const want = new Array(n + 1).fill(0), got = new Array(n + 1).fill(0);
         let placed = 0, N = 0;
         for (let i = 0; i < beads.length; i++) {
-          want[level.target[i]]++; got[beads[i]]++;
+          want[level.target[i]!]++; got[beads[i]!]++;
           if (level.target[i]) { N++; if (beads[i] === level.target[i]) placed++; }
           else expect(beads[i]).toBe(0);
         }

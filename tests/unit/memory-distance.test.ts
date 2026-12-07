@@ -55,7 +55,7 @@ describe('closePairs', () => {
     const found = new Set(closePairs(cols, 1.2).map((p) => p.i + ',' + p.j));
     let n = 0;
     for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
-      if (memoryDistance(cols[i], cols[j]) < 1.2) { n++; expect(found.has(i + ',' + j)).toBe(true); }
+      if (memoryDistance(cols[i]!, cols[j]!) < 1.2) { n++; expect(found.has(i + ',' + j)).toBe(true); }
     }
     expect(n).toBeGreaterThan(0);
   });
@@ -65,11 +65,11 @@ describe('closePairs', () => {
     cols.push(seen(...hex('#2e7d32')), seen(...hex('#34843a'))); // two greens far from the gray crowd
     const per = 6, pairs = closePairs(cols, 3, per), n = cols.length;
     const mine = Array.from({ length: n }, (): ClosePair[] => []);
-    for (const p of pairs) { mine[p.i].push(p); mine[p.j].push(p); }
+    for (const p of pairs) { mine[p.i]!.push(p); mine[p.j]!.push(p); }
     for (const i of [0, 77, 500, 863]) {
-      const best = [...Array(n).keys()].filter((j) => j !== i).map((j) => memoryDistance(cols[i], cols[j])).sort((a, b) => a - b);
-      expect(mine[i].length).toBeGreaterThanOrEqual(per);
-      expect(Math.min(...mine[i].map((p) => p.M))).toBeLessThanOrEqual(best[0] + 1e-9);
+      const best = [...Array(n).keys()].filter((j) => j !== i).map((j) => memoryDistance(cols[i]!, cols[j]!)).sort((a, b) => a - b);
+      expect(mine[i]!.length).toBeGreaterThanOrEqual(per);
+      expect(Math.min(...mine[i]!.map((p) => p.M))).toBeLessThanOrEqual(best[0]! + 1e-9);
     }
     expect(pairs.some((p) => p.i === n - 2 && p.j === n - 1)).toBe(true);
     expect(pairs.length).toBeLessThan(n * per * 2);

@@ -30,14 +30,14 @@ export function changeLift(old: PlaySel | null, sel: PlaySel | null) {
   const board = sel && sel.src === 'board';
   let maxD = 0;
   if (board) for (let k = 0; k < sel.cells.length; k++) {
-    const j = sel.cells[k];
-    if (f[j] !== LIFTED) { const d = sel.depth ? sel.depth[k] : 0; if (d > maxD) maxD = d; }
+    const j = sel.cells[k]!;
+    if (f[j] !== LIFTED) { const d = sel.depth ? sel.depth[k]! : 0; if (d > maxD) maxD = d; }
   }
   const step = Math.min(STEP, SPREAD / Math.max(1, maxD));
   let fresh = 0;
   if (board) for (let k = 0; k < sel.cells.length; k++) {
-    const j = sel.cells[k];
-    if (f[j] !== LIFTED) { liftAt[j] = t + (sel.depth ? sel.depth[k] : 0) * step; fresh++; }
+    const j = sel.cells[k]!;
+    if (f[j] !== LIFTED) { liftAt[j] = t + (sel.depth ? sel.depth[k]! : 0) * step; fresh++; }
     r.setFlag(j, KEEP);
   }
   if (old && old.src === 'board') {
@@ -85,8 +85,8 @@ export function holdCells(cells: Int32Array) {
 
 /** 0 (resting) .. 1 (fully lifted) for cell j with flag fl at time t. */
 export function height(j: number, t: number, fl = renderer.flags[j]) {
-  if (fl === FALLING) return Math.max(0, 1 - (t - liftAt[j]) / FALL);
-  if (fl === LIFTED || fl === WAITING || fl === KEEP) { const p = Math.min(1, Math.max(0, (t - liftAt[j]) / RISE)); return p * (2 - p); }
+  if (fl === FALLING) return Math.max(0, 1 - (t - liftAt[j]!) / FALL);
+  if (fl === LIFTED || fl === WAITING || fl === KEEP) { const p = Math.min(1, Math.max(0, (t - liftAt[j]!) / RISE)); return p * (2 - p); }
   return 0;
 }
 
@@ -106,7 +106,7 @@ export function drawLifted(r: Renderer, t: number) {
     for (let x = x0, i = y * g.w + x0; x <= x1; x++, i++) {
       const f = fl[i];
       if (!f) continue;
-      const c = cells[i * 4 + 2] | (cells[i * 4 + 3] << 8);
+      const c = cells[i * 4 + 2]! | (cells[i * 4 + 3]! << 8);
       if (!c) continue;
       const e = height(i, t, f);
       r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - LIFT * e) * s, s / 2 * (1 + 0.05 * e), pal.subarray(c * 3, c * 3 + 3), 0,

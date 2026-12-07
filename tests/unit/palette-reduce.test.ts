@@ -100,10 +100,10 @@ describe('reduceColors with memory distance', () => {
   it('merges look-alikes first when capping the number of colors', () => {
     const blacks = [hx('#000000'), hx('#161616')], greens = [hx('#3a7a3a'), hx('#3a6a6a')];
     const c = counts([...blacks, ...greens].map((x): [number, number] => [x, 10]));
-    expect(reduceColors(c, { max: 3, pick: 'common' }).get(greens[1])).toBe(greens[0]); // closer in OKLab
+    expect(reduceColors(c, { max: 3, pick: 'common' }).get(greens[1]!)).toBe(greens[0]); // closer in OKLab
     const m = reduceColors(c, { max: 3, pick: 'common', alikeFirst: true });
-    expect(m.get(blacks[1])).toBe(blacks[0]); // closer in memory
-    expect(m.get(greens[1])).toBe(greens[1]);
+    expect(m.get(blacks[1]!)).toBe(blacks[0]); // closer in memory
+    expect(m.get(greens[1]!)).toBe(greens[1]);
   });
 
   it('keeps a thin outline between two big areas', () => {

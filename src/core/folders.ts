@@ -119,7 +119,7 @@ export function nextBoard<M extends Board>(metas: M[], current: Board, sort: Boa
 /** A random unfinished board from `boards`, or any of them when all are done. `rand` returns [0, 1). */
 export function randomBoard<M extends Board>(boards: M[], rand = Math.random): M | null {
   const open = boards.filter((m) => !m.done), pool = open.length ? open : boards;
-  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))] : null;
+  return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))] ?? null;
 }
 
 /** Trimmed and shortened folder name ('' when blank). */

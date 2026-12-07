@@ -24,7 +24,7 @@ export const RES_STEPS = [0.25, 0.3, 1 / 3, 0.4, 0.45, 0.5, 0.55, 0.6, 2 / 3, 0.
 /** Index of the slider stop nearest to a resolution fraction. */
 export function resStep(res: number) {
   let best = 0;
-  for (let i = 1; i < RES_STEPS.length; i++) if (Math.abs(RES_STEPS[i] - res) < Math.abs(RES_STEPS[best] - res)) best = i;
+  RES_STEPS.forEach((r, i) => { if (Math.abs(r - res) < Math.abs(RES_STEPS[best]! - res)) best = i; });
   return best;
 }
 
@@ -42,10 +42,9 @@ export function snapHz(intervalMs: number) {
 /** Median of a list of frame timestamps' deltas (robust to the odd dropped frame). */
 export function medianInterval(stamps: number[]) {
   const d: number[] = [];
-  for (let i = 1; i < stamps.length; i++) d.push(stamps[i] - stamps[i - 1]);
-  if (!d.length) return 0;
+  for (let i = 1; i < stamps.length; i++) d.push(stamps[i]! - stamps[i - 1]!);
   d.sort((a, b) => a - b);
-  return d[d.length >> 1];
+  return d[d.length >> 1] ?? 0;
 }
 
 /**
@@ -55,7 +54,7 @@ export function medianInterval(stamps: number[]) {
 export function fpsChoices(hz: number) {
   const out: number[] = [];
   for (let k = 1; hz / k >= 29.5; k++) out.push(Math.round(hz / k));
-  if (!out.length || out[out.length - 1] > 30) out.push(30);
+  if ((out.at(-1) ?? Infinity) > 30) out.push(30);
   return out;
 }
 
@@ -63,7 +62,7 @@ export function fpsChoices(hz: number) {
 export function effectiveFps(fps: number, hz: number) {
   if (!(fps > 0)) return 0;
   const ch = fpsChoices(hz);
-  let best = ch[0];
+  let best = ch[0]!; // fpsChoices always offers 30
   for (const c of ch) if (Math.abs(c - fps) <= Math.abs(best - fps)) best = c;
   return best >= hz ? 0 : best;
 }

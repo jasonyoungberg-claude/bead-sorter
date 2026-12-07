@@ -9,7 +9,7 @@ import type { TrayEntry } from './state.ts';
 export function refreshTray() {
   const g = P.game;
   const list: TrayEntry[] = [];
-  for (let c = 1; c <= g.n; c++) { const k = g.tray[c] + outgoingCount(c); if (k) list.push([asColor(c), k]); }
+  for (let c = 1; c <= g.n; c++) { const k = g.tray[c]! + outgoingCount(c); if (k) list.push([asColor(c), k]); }
   P.trayList = list;
 }
 /** Slot index of the ord-th bead of color c in a given tray list. */

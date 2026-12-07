@@ -16,6 +16,13 @@ export interface Level {
 /** Where a move's beads go, as cells or the tray (null): board to board, board to tray or tray to board. */
 export type Route = { from: Int32Array; to: Int32Array } | { from: Int32Array; to: null } | { from: null; to: Int32Array };
 
+/** Three numbers: an RGB color, or a color in another space (OKLab, linear RGB). */
+export type Triple = [number, number, number];
+
+/** A list with at least one element (check with isNonEmpty). */
+export type NonEmpty<T> = readonly [T, ...T[]];
+export const isNonEmpty = <T>(a: readonly T[]): a is NonEmpty<T> => a.length > 0;
+
 /** Just the route of a record or effect (a copy of its from and to). */
 export const routeOf = (r: Route): Route =>
   (r.from === null ? { from: null, to: r.to } : r.to === null ? { from: r.from, to: null } : { from: r.from, to: r.to });

@@ -16,9 +16,9 @@ export function lzwEncode(idx: ArrayLike<number>, minCode: number) {
   let size = minCode + 1, next = eoi + 1, acc = 0, bits = 0;
   const emit = (c: number) => { acc |= c << bits; bits += size; while (bits >= 8) { out.push(acc & 255); acc >>>= 8; bits -= 8; } };
   emit(clear);
-  let w = idx[0];
+  let w = idx[0]!;
   for (let i = 1; i < idx.length; i++) {
-    const k = idx[i], key = w * 4096 + k;
+    const k = idx[i]!, key = w * 4096 + k;
     if (dict.has(key)) { w = dict.get(key)!; continue; }
     emit(w);
     if (next < 4096) { dict.set(key, next++); if (next > 1 << size && size < 12) size++; }
@@ -73,7 +73,7 @@ const CRC = (() => {
 function chunk(type: string, data: ArrayLike<number> & Iterable<number>) {
   const td = [...type].map((c) => c.charCodeAt(0)).concat([...data]);
   let c = 0xffffffff;
-  for (const v of td) c = CRC[(c ^ v) & 255] ^ (c >>> 8);
+  for (const v of td) c = CRC[(c ^ v) & 255]! ^ (c >>> 8);
   c = (c ^ 0xffffffff) >>> 0;
   const be = (v: number) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
   return [...be(data.length), ...td, ...be(c)];
@@ -87,10 +87,10 @@ function filtered(rgba: Uint8Array, w: number, h: number, bpp = 4) {
     const ft = y % 5;
     out.push(ft);
     for (let i = 0; i < stride; i++) {
-      const x = rgba[y * stride + i], a = i >= bpp ? rgba[y * stride + i - bpp] : 0, b = y ? rgba[(y - 1) * stride + i] : 0;
-      const c = i >= bpp && y ? rgba[(y - 1) * stride + i - bpp] : 0;
+      const x = rgba[y * stride + i]!, a = i >= bpp ? rgba[y * stride + i - bpp]! : 0, b = y ? rgba[(y - 1) * stride + i]! : 0;
+      const c = i >= bpp && y ? rgba[(y - 1) * stride + i - bpp]! : 0;
       const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-      const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][ft];
+      const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][ft]!;
       out.push((x - pred) & 255);
     }
   }

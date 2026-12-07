@@ -1,7 +1,8 @@
 {
-  "//": "Hot-loop core files (per-cell work on boards up to 2048x2048) and what they import. Pure logic: no DOM, no Node.",
+  "//": "Hot-loop core files (per-cell work on boards up to 2048x2048) and what they import. Pure logic: no DOM, no Node. Indexing is unchecked here: typed-array reads in hot loops would need a check or ! on every access.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
     "outDir": "node_modules/.tsbuild/kernels",
     "tsBuildInfoFile": "node_modules/.tsbuild/kernels.tsbuildinfo"
   },

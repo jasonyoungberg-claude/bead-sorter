@@ -482,7 +482,7 @@ test('import a pasted upscaled image', async ({ page }) => {
   await expect(page.locator('#impFolderName')).toHaveText('Uploads');
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  const name = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
+  const name = await page.evaluate(() => { const m = window.__bs.metas[0]!; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
   expect(name).toBe('checker 4x4 2');
   await expect(page.locator('#folderName')).toHaveText('Uploads'); // one picture: the Uploads folder
   await expect(page.locator('#levels .card')).toHaveCount(1);
@@ -524,7 +524,7 @@ test('Add images menu: choose files, paste a picture or a link, no Paste button'
       cv.width = 2; cv.height = 2;
       const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, 2, 2); ctx.fillStyle = '#0000ff'; ctx.fillRect(0, 0, 1, 1);
-      return cv.toDataURL('image/png').split(',')[1];
+      return cv.toDataURL('image/png').split(',')[1]!;
     });
     await route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' },
       body: Buffer.from(body, 'base64') });
@@ -561,7 +561,7 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
     const small = document.createElement('canvas');
     small.width = 10; small.height = 9;
     const c = small.getContext('2d')!;
-    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x, y, 1, 1); }));
+    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]!; c.fillRect(x, y, 1, 1); }));
     const cv = document.createElement('canvas');
     cv.width = 73; cv.height = 65;
     const ctx = cv.getContext('2d')!;
@@ -614,7 +614,7 @@ test('import editor: fit a JPEG grid, remove the background, reduce colors', asy
   await page.fill('#impName', 'Smiley');
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  const meta = await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
+  const meta = await page.evaluate(() => { const m = window.__bs.metas[0]!; return `${m.name} ${m.w}x${m.h} ${m.colors}`; });
   expect(meta).toBe('Smiley 8x7 2');
 });
 
@@ -626,7 +626,7 @@ test('import editor: tap enclosed background away, keep art in the background co
     const cv = document.createElement('canvas');
     cv.width = cv.height = 56;
     const c = cv.getContext('2d')!;
-    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]; c.fillRect(x * 8, y * 8, 8, 8); }));
+    art.forEach((row, y) => [...row].forEach((ch, x) => { c.fillStyle = pal[ch]!; c.fillRect(x * 8, y * 8, 8, 8); }));
     const blob = (await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!;
     await window.__bs.importFiles([new File([blob], 'frame.png', { type: 'image/png' })]);
   });
@@ -667,7 +667,7 @@ test('import editor: tap enclosed background away, keep art in the background co
   await expect(page.locator('.imp-adv .imp-bg-areas')).toContainText('1 area picked by hand');
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  expect(await page.evaluate(() => window.__bs.metas[0].colors)).toBe(3);
+  expect(await page.evaluate(() => window.__bs.metas[0]!.colors)).toBe(3);
 });
 
 test('import editor: bulk import shows every picture with shared settings', async ({ page }) => {
@@ -680,7 +680,7 @@ test('import editor: bulk import shows every picture with shared settings', asyn
       const ctx = cv.getContext('2d')!;
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 8, 8);
       if (color === 'busy') {
-        for (let k = 0; k < 64; k++) { ctx.fillStyle = ['#e33', '#3e3', '#33e', '#ee3'][(k * 7) % 4]; ctx.fillRect(k % 8, k >> 3, 1, 1); }
+        for (let k = 0; k < 64; k++) { ctx.fillStyle = ['#e33', '#3e3', '#33e', '#ee3'][(k * 7) % 4]!; ctx.fillRect(k % 8, k >> 3, 1, 1); }
       } else { ctx.fillStyle = color; ctx.fillRect(2, 2, 4, 3); ctx.fillStyle = '#222'; ctx.fillRect(3, 3, 1, 1); }
       files.push(new File([(await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!], `pic${i + 1}.png`, { type: 'image/png' }));
     }
@@ -799,7 +799,7 @@ test('import editor: pick the frame of an animated GIF', async ({ page }) => {
   await expect(page.locator('#impView button[data-v=source]')).toHaveClass(/on/);
   await page.click('#impAdd');
   await expect(page.locator('#menu')).toHaveClass(/active/);
-  expect(await page.evaluate(() => { const m = window.__bs.metas[0]; return `${m.name} ${m.colors}`; })).toBe('walk 3');
+  expect(await page.evaluate(() => { const m = window.__bs.metas[0]!; return `${m.name} ${m.colors}`; })).toBe('walk 3');
 
   // A still picture has no Frame tab
   await page.evaluate(async () => {
@@ -848,9 +848,9 @@ async function pictures(page: Page, list: { name: string; rows: string[] }[]) {
     const files: File[] = [];
     for (const { name, rows } of list) {
       const cv = document.createElement('canvas');
-      cv.width = rows[0].length; cv.height = rows.length;
+      cv.width = rows[0]!.length; cv.height = rows.length;
       const ctx = cv.getContext('2d')!;
-      rows.forEach((row, y) => [...row].forEach((ch, x) => { ctx.fillStyle = pal[ch]; ctx.fillRect(x, y, 1, 1); }));
+      rows.forEach((row, y) => [...row].forEach((ch, x) => { ctx.fillStyle = pal[ch]!; ctx.fillRect(x, y, 1, 1); }));
       files.push(new File([(await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')))!], name + '.png', { type: 'image/png' }));
     }
     return files;
@@ -1021,7 +1021,7 @@ test('folders: saves from before built-in starters keep their pictures and progr
   await page.evaluate(async () => {
     const { store, metas } = window.__bs;
     const old = metas.map(({ folder, started, builtin, ...m }) => ({ ...m, id: 'old-' + m.id, created: 1 }));
-    old.push({ ...old[0], id: 'mine', name: 'My own art', created: 9, progress: 0 });
+    old.push({ ...old[0]!, id: 'mine', name: 'My own art', created: 9, progress: 0 });
     await store.putBytes('S_old-starter-cactus', (await store.getBytes('S_starter-cactus'))!);
     await store.del('S_starter-cactus');
     await store.putJSON('meta', old);
@@ -1199,6 +1199,6 @@ test('long press opens a card\'s menu; only the board blocks the system long-pre
   await page.mouse.click(5, 300);
 
   // The board blocks it.
-  await openBoard(page, SAMPLES[0]);
+  await openBoard(page, SAMPLES[0]!);
   expect(await press(page.locator('#gl'))).toBe(true);
 });

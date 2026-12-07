@@ -5,6 +5,7 @@
 // different names farther (Heer & Stone 2012). closePairs() adds a shade-ramp term (Bauer, Jolicoeur & Cowan 1996).
 import { nameDistribution, nameOverlap } from './color-names.ts';
 import type { NameDist } from './color-names.ts';
+import type { Triple } from './types.ts';
 
 /** Color vision to simulate: typical, the three dichromacies, or none (monochrome). */
 export type Vision = 'typical' | 'protan' | 'deutan' | 'tritan' | 'mono';
@@ -34,7 +35,7 @@ const LIN = Float64Array.from({ length: 256 }, (_, i) => { const v = i / 255; re
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Linear RGB (0..1) of an sRGB color (0..255) as seen with the given color vision. */
-export function simulateLinear(r: number, g: number, b: number, vision: Vision = 'typical') {
+export function simulateLinear(r: number, g: number, b: number, vision: Vision = 'typical'): Triple {
   let R = LIN[r | 0], G = LIN[g | 0], B = LIN[b | 0];
   if (vision === 'mono') { R = G = B = 0.2126 * R + 0.7152 * G + 0.0722 * B; }
   else if (CVD[vision]) { const m = CVD[vision]!; [R, G, B] = [m[0] * R + m[1] * G + m[2] * B, m[3] * R + m[4] * G + m[5] * B, m[6] * R + m[7] * G + m[8] * B]; }

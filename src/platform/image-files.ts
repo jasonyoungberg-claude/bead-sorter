@@ -33,10 +33,9 @@ export async function expandFiles(files: Iterable<File>): Promise<PictureFile[]>
         out.push({ name: baseName(name), error: 'Could not read zip file' });
         continue;
       }
-      const paths = Object.keys(entries).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      for (const p of paths) {
+      for (const [p, bytes] of Object.entries(entries).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))) {
         const ext = p.split('.').pop()!.toLowerCase();
-        out.push({ name: baseName(p), blob: new Blob([entries[p]], { type: MIME[ext] || '' }), zip: baseName(name) });
+        out.push({ name: baseName(p), blob: new Blob([bytes], { type: MIME[ext] || '' }), zip: baseName(name) });
       }
     } else if ((f.type || '').startsWith('image/') || IMG_EXT.test(name)) {
       out.push({ name: baseName(name), blob: f });

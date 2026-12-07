@@ -12,7 +12,7 @@ function matchRate(s: Sampled, art: Img, tol = 40) {
   if (s.W !== art.w || s.H !== art.h) return 0;
   let ok = 0;
   for (let i = 0; i < s.cells.length; i++) {
-    const a = s.cells[i], b = art.px[i];
+    const a = s.cells[i]!, b = art.px[i]!;
     if ([0, 8, 16].every((sh) => Math.abs(((a >>> sh) & 255) - ((b >>> sh) & 255)) <= tol)) ok++;
   }
   return ok / s.cells.length;
@@ -27,7 +27,7 @@ describe('fitGrid', () => {
   });
 
   it('finds a fractional, smoothed, shifted resize', () => {
-    for (const [f, shift] of [[5.5, 0], [7.3, 3], [3.25, 1]]) {
+    for (const [f, shift] of [[5.5, 0], [7.3, 3], [3.25, 1]] as const) {
       const img = addNoise(resizeSmooth(ART, f, shift), 6);
       const g = fitGrid(img.w, img.h, img.px)!;
       expect(g).not.toBeNull();

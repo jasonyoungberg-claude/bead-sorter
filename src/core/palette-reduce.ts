@@ -4,6 +4,7 @@
 // Colors are 0xBBGGRR ints (the low 24 bits of an ABGR pixel).
 import { seen, memoryDistance, confusion } from './memory-distance.ts';
 import type { Seen } from './memory-distance.ts';
+import type { Triple } from './types.ts';
 
 /** Shared borders: color → neighbor color → number of cell edges between them (countEdges). */
 export type Edges = Map<number, Map<number, number>>;
@@ -23,7 +24,7 @@ const gam = (c: number) => {
 };
 
 /** sRGB (0xBBGGRR) → OKLab [L, a, b] (Björn Ottosson, 2020). */
-export function toOklab(rgb: number, out = [0, 0, 0]) {
+export function toOklab(rgb: number, out: Triple = [0, 0, 0]): Triple {
   const r = LIN[rgb & 255], g = LIN[(rgb >>> 8) & 255], b = LIN[(rgb >>> 16) & 255];
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
@@ -128,7 +129,7 @@ export function reduceColors(counts: Map<number, number>, { merge = 0, rare = 0,
   const n = new Float64Array(n0), L = new Float64Array(n0), A = new Float64Array(n0), B = new Float64Array(n0);
   const Cm = new Float64Array(n0); // mean chroma (for pick 'vivid')
   const best = new Int32Array(n0).fill(-1), bestN = new Float64Array(n0);
-  const lab = [0, 0, 0];
+  const lab: Triple = [0, 0, 0];
   const idx = new Map<number, number>();
   colors.forEach((c, i) => {
     const g = groupOf ? groupOf.get(c)! : i, k = counts.get(c)!;

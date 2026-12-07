@@ -20,7 +20,7 @@ const opaque = (p: number) => (p >>> 24) >= 128;
 /** Perceptual matcher: is a color within `tol` (colorDistance units) of any of `colors`? Memoized per color. */
 function matcher(colors: number[], tol: number) {
   const labs = colors.map((c) => toOklab(c, [0, 0, 0])), t2 = (tol / 100) ** 2, memo = new Map<number, boolean>();
-  const q = [0, 0, 0];
+  const q: [number, number, number] = [0, 0, 0];
   let lastRgb = -1, lastR = false; // neighbouring cells mostly share a color
   return (rgb: number) => {
 

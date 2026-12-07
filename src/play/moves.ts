@@ -24,7 +24,8 @@ export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel
   startMove(res, opts.sel || null);
   if (res.completed) {
     const c = res.rec.c, k = res.rec.k;
-    const cc = res.to ? cellCenter(res.to[k - 1]) : { x: g.w / 2, y: g.h / 2 };
+    const last = res.to?.[k - 1];
+    const cc = last !== undefined ? cellCenter(last) : { x: g.w / 2, y: g.h / 2 };
     onSettled(c, () => {
       if (P.game !== g) return;
       if (g.won) celebrateWin(cc);

@@ -16,7 +16,7 @@ export function burst(p: XY, rgb: ArrayLike<number>, n: number) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
     P.sparkles.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t0: t, life: 0.6 + Math.random() * 0.4,
-      r: 4 + Math.random() * 5, rgb: [rgb[0], rgb[1], rgb[2]] });
+      r: 4 + Math.random() * 5, rgb: [rgb[0]!, rgb[1]!, rgb[2]!] });
   }
 }
 export function celebrateWin(at: XY) {

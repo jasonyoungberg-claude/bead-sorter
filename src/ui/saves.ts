@@ -96,8 +96,9 @@ async function replaceWith(save: SaveData) {
 async function importSave(save: SaveData, keepUndo: () => Promise<void>) {
   await store.clear();
   for (const m of save.metas) {
-    if (save.levels[m.id]) await store.putBytes('L_' + m.id, save.levels[m.id]);
-    if (save.states[m.id]) await store.putBytes('S_' + m.id, save.states[m.id]);
+    const level = save.levels[m.id], state = save.states[m.id];
+    if (level) await store.putBytes('L_' + m.id, level);
+    if (state) await store.putBytes('S_' + m.id, state);
   }
   await store.putJSON('meta', save.metas);
   replaceSettings(save.settings);

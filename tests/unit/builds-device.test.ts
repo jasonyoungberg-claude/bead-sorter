@@ -32,7 +32,7 @@ vi.mock('@capacitor/filesystem', () => ({
       for (const k of files.keys()) {
         if (!k.startsWith(path + '/')) continue;
         const rest = k.slice(path.length + 1).split('/');
-        names.set(rest[0], rest.length > 1 ? 'directory' : 'file');
+        names.set(rest[0]!, rest.length > 1 ? 'directory' : 'file');
       }
       if (!names.size) return err('missing');
       return { files: [...names].map(([name, type]) => ({ name, type })) };

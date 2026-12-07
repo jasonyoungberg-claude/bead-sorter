@@ -10,6 +10,7 @@ import { tunePicture, refreshPanel, viewMode, closeImporter } from './import-edi
 import type { Picture, ReadablePicture } from '../platform/image-files.ts';
 import type { ImportSettings } from '../core/import-pipeline.ts';
 import type { Auto, Shared } from '../core/import-bulk.ts';
+import { isNonEmpty } from '../core/types.ts';
 import type { Level } from '../core/types.ts';
 
 /** One picture of a bulk import: its pixels (the current frame's), automatic and own settings, and its result. */
@@ -46,7 +47,8 @@ export async function loadBulk(list: ReadablePicture[]) {
     } catch (e) { console.warn(item.name, e); }
   }
   toast(B.items.length ? 'Settings apply to every picture. Tap one to tune it on its own.' : 'Could not read the pictures', 3000);
-  if (B.items.length) B.shared = sharedDefaults(B.items.map((it) => it.auto));
+  const autos = B.items.map((it) => it.auto);
+  if (isNonEmpty(autos)) B.shared = sharedDefaults(autos);
   buildTiles();
   return B.items.length;
 }
@@ -76,7 +78,7 @@ function process(it: BulkItem) {
     it.level = r.level; it.sourceColors = r.sourceColors; it.err = '';
     // The part of the picture the beads cover (whole cells, so partial edge cells line up too)
     const { xs, ys } = r.sampled;
-    it.crop = { x: xs[2 * r.cut.x0 + 1] - gr.px, y: ys[2 * r.cut.y0 + 1] - gr.py, w: r.level.w * gr.px, h: r.level.h * gr.py };
+    it.crop = { x: xs[2 * r.cut.x0 + 1]! - gr.px, y: ys[2 * r.cut.y0 + 1]! - gr.py, w: r.level.w * gr.px, h: r.level.h * gr.py };
   } catch (e) { it.level = null; it.crop = null; it.sourceColors = 0; it.err = (e as Error).message || String(e); }
 }
 
@@ -84,13 +86,13 @@ function process(it: BulkItem) {
 export function bulkUpdate() {
   const gen = ++B.gen;
   const warns = bulkWarnings(B.items.map((it) => it.auto), B.shared);
-  B.items.forEach((it, i) => { it.warn = it.own ? '' : warns[i]; });
+  B.items.forEach((it, i) => { it.warn = it.own ? '' : warns[i] ?? ''; });
   queueText();
   let i = 0;
   const step = () => {
     if (gen !== B.gen) return;
     const t0 = performance.now();
-    while (i < B.items.length && performance.now() - t0 < 25) { process(B.items[i]); drawTile(i); i++; }
+    while (i < B.items.length && performance.now() - t0 < 25) { process(B.items[i]!); drawTile(i); i++; }
     if (i < B.items.length) { setTimeout(step, 0); return; }
     B.maxColors = Math.max(0, ...B.items.map((it) => it.sourceColors));
     refreshPanel();
@@ -140,7 +142,7 @@ export function drawTile(i?: number) {
         const row = Math.floor((y + 0.5) * L.h / H) * L.w;
         for (let x = 0; x < W; x++) {
           const t = L.target[row + Math.floor((x + 0.5) * L.w / W)];
-          if (t) o[y * W + x] = (0xff000000 | (L.palette[t * 3 - 1] << 16) | (L.palette[t * 3 - 2] << 8) | L.palette[t * 3 - 3]) >>> 0;
+          if (t) o[y * W + x] = (0xff000000 | (L.palette[t * 3 - 1]! << 16) | (L.palette[t * 3 - 2]! << 8) | L.palette[t * 3 - 3]!) >>> 0;
         }
       }
     } else {
@@ -149,7 +151,7 @@ export function drawTile(i?: number) {
         if (sy < 0 || sy >= it.h) continue;
         for (let x = 0; x < W; x++) {
           const sx = Math.floor(c.x + (x + 0.5) * c.w / W);
-          if (sx >= 0 && sx < it.w) o[y * W + x] = it.px[sy * it.w + sx];
+          if (sx >= 0 && sx < it.w) o[y * W + x] = it.px[sy * it.w + sx]!;
         }
       }
     }

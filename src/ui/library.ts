@@ -127,8 +127,8 @@ function levelThumb(level: Level) {
   for (let i = 0; i < w * h; i++) {
     const t = target[i];
     if (!t) continue;
-    img.data[i * 4] = palette[(t - 1) * 3]; img.data[i * 4 + 1] = palette[(t - 1) * 3 + 1];
-    img.data[i * 4 + 2] = palette[(t - 1) * 3 + 2]; img.data[i * 4 + 3] = 255;
+    img.data[i * 4] = palette[(t - 1) * 3]!; img.data[i * 4 + 1] = palette[(t - 1) * 3 + 1]!;
+    img.data[i * 4 + 2] = palette[(t - 1) * 3 + 2]!; img.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   const max = 160, k = Math.max(w, h) <= max ? Math.floor(max / Math.max(w, h)) : max / Math.max(w, h);
@@ -212,9 +212,9 @@ export async function restoreBoards(snap: Awaited<ReturnType<typeof snapshotBoar
 /** Ask (tier by core/confirm-tier.ts), then reset or delete boards and offer Undo. `btn` asked; false if cancelled. */
 export async function resetBoards(list: Meta[], btn: HTMLElement,
   { what, anchor, light = false }: { what?: string; anchor?: Element | null | undefined; light?: boolean | undefined } = {}) {
-  const n = list.length;
+  const n = list.length, one = n === 1 ? list[0] : undefined;
   const ok = await ask(tierFor({ count: n, light }), btn, { anchor, ok: 'Reset progress', title: 'Reset progress?',
-    text: n === 1 ? `Reset progress on “${list[0].name}”? It goes back to a fresh shuffle.`
+    text: one ? `Reset progress on “${one.name}”? It goes back to a fresh shuffle.`
       : `Reset progress on ${n} pictures${what ? ` in ${what}` : ''}? Each goes back to a fresh shuffle.` });
   if (!ok) return false;
   const snap = await snapshotBoards(list.map((m) => m.id));
@@ -223,15 +223,15 @@ export async function resetBoards(list: Meta[], btn: HTMLElement,
   return true;
 }
 export async function deleteBoards(list: Meta[], btn: HTMLElement, { what, anchor }: { what?: string; anchor?: Element | null } = {}) {
-  const n = list.length;
+  const n = list.length, one = n === 1 ? list[0] : undefined;
   const ok = await ask(tierFor({ count: n }), btn, { anchor, ok: 'Delete', title: what ? `Delete ${what}?` : 'Delete?',
-    text: n === 1 && !what ? `Delete “${list[0].name}” and its progress?`
+    text: one && !what ? `Delete “${one.name}” and its progress?`
       : `Delete ${what || 'these pictures'}? ${n === 1 ? 'Its picture' : `All ${n} pictures`} and their progress are deleted.` });
   if (!ok) return false;
   const snap = await snapshotBoards(list.map((m) => m.id), { levels: true });
   await deleteLevels(list);
   renderLibrary();
-  offerUndo(n === 1 && !what ? `Deleted “${list[0].name}”` : `Deleted ${what || n + ' pictures'}`, () => restoreBoards(snap));
+  offerUndo(one && !what ? `Deleted “${one.name}”` : `Deleted ${what || n + ' pictures'}`, () => restoreBoards(snap));
   return true;
 }
 
