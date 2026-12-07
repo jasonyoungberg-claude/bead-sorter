@@ -2,9 +2,13 @@
 import { Renderer } from '../render/renderer.ts';
 import type { Game } from '../core/game.ts';
 import type { Level, Meta, Selection } from '../core/types.ts';
+import { asCell } from '../core/brand.ts';
+import type { CellIndex, ColorIndex } from '../core/brand.ts';
 
 /** A selection on the play screen; moves from selections with the same id share a flight stream. */
 export type PlaySel = Selection & { id?: number };
+/** A tray color and how many of its beads the tray shows. */
+export type TrayEntry = [color: ColorIndex, count: number];
 /** Board → screen transform: a cell is `scale` CSS px, cell (0, 0) starts at (tx, ty). */
 export interface View { tx: number; ty: number; scale: number }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -25,10 +29,10 @@ export interface ViewAnim { from: View; to: View; t0: number; dur: number }
 export interface PlayState {
   game: Game; level: Level; meta: Meta; sel: PlaySel | null; palF: Float32Array;
   view: View; minScale: number; maxScale: number;
-  flights: Flight[]; sparkles: Sparkle[]; flash: Flash | null; pending: Uint32Array; trayList: [number, number][];
+  flights: Flight[]; sparkles: Sparkle[]; flash: Flash | null; pending: Uint32Array; trayList: TrayEntry[];
   boardRect: Rect; tray: TrayLayout; t0: number;
   vel: { vx: number; vy: number } | null; viewAnim: ViewAnim | null;
-  findCursor: number; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: string;
+  findCursor: CellIndex; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: string;
 }
 
 export const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -55,7 +59,7 @@ export const P: PlayState = {
   boardRect: { x: 0, y: 0, w: 1, h: 1 }, tray: null!, // layout rects (see view.ts layout())
   t0: performance.now(),
   vel: null, viewAnim: null, // pan inertia and animated view moves
-  findCursor: 0, seed: 0, dirtyFrame: true, raf: 0, winShown: false,
+  findCursor: asCell(0), seed: 0, dirtyFrame: true, raf: 0, winShown: false,
   layout: '',        // starting layout of the open game (core/level.ts LAYOUTS), '' for saves made before it was kept
 };
 

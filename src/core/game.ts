@@ -2,6 +2,8 @@
 // A bead in a hole of its own color is locked. Beads only move into empty holes of their color, or into the tray.
 // Two developer rules (game.rules, set by ui/dev.ts, never saved) relax that: an endless tray, and drops into any hole.
 import type { Level, GameState, MoveRecord, MoveResult, MoveEffect, Selection, BoardSel, TraySel } from './types.ts';
+import { asCell, asColor } from './brand.ts';
+import type { CellIndex, ColorIndex } from './brand.ts';
 
 type Pred = (j: number) => boolean;
 
@@ -58,8 +60,8 @@ export class Game {
   }
 
   get won() { return this.correctTotal === this.N; }
-  isLocked(i: number) { const b = this.beads[i]; return b !== 0 && b === this.target[i]; }
-  isDone(c: number) { return this.correct[c] === this.total[c]; }
+  isLocked(i: CellIndex) { const b = this.beads[i]; return b !== 0 && b === this.target[i]; }
+  isDone(c: ColorIndex) { return this.correct[c] === this.total[c]; }
   /** Beads the tray can hold now: the unlocked slots, or Infinity with the infinite-tray rule. */
   get trayCap() { return this.rules.infiniteTray ? Infinity : this.capacity; }
   trayFree() { return this.trayCap - this.trayCount; }
@@ -167,9 +169,9 @@ export class Game {
 
   /** Board selection from cell i: cells in flight order (costOrder) and each one's chessboard step count from i
    * around obstacles (depth, for the rise animation). single picks just cell i. */
-  selectBoard(i: number, single: boolean): BoardSel | null {
-    const c = this.beads[i];
-    if (!c || this.isLocked(i)) return null;
+  selectBoard(i: CellIndex, single: boolean): BoardSel | null {
+    if (!this.beads[i] || this.isLocked(i)) return null;
+    const c = asColor(this.beads[i]);
     if (single) return { src: 'board', color: c, cells: Int32Array.of(i), depth: Uint16Array.of(0), single: true };
     const { beads, target } = this;
     const pred = (j: number) => beads[j] === c && target[j] !== c;
@@ -180,7 +182,7 @@ export class Game {
     return { src: 'board', color: c, cells, depth, single: false };
   }
 
-  selectTray(c: number, single: boolean): TraySel | null {
+  selectTray(c: ColorIndex, single: boolean): TraySel | null {
     if (!this.tray[c]) return null;
     return { src: 'tray', color: c, count: single ? 1 : this.tray[c], single };
   }
@@ -188,11 +190,11 @@ export class Game {
   selCount(sel: Selection | null) { return sel ? (sel.src === 'board' ? sel.cells.length : sel.count) : 0; }
 
   /** An empty hole of the selection's color, or with the any-hole rule any empty hole. */
-  canDrop(sel: Selection | null, t: number): sel is Selection {
+  canDrop(sel: Selection | null, t: CellIndex): sel is Selection {
     return !!sel && this.beads[t] === 0 && this.target[t] !== 0 && (this.rules.anyHole || this.target[t] === sel.color);
   }
 
-  moveToBoard(sel: Selection | null, t: number, single: boolean) {
+  moveToBoard(sel: Selection | null, t: CellIndex, single: boolean) {
     if (!this.canDrop(sel, t)) return null;
     const c = sel.color;
     const want = single ? 1 : this.selCount(sel);
@@ -275,15 +277,15 @@ export class Game {
     return { completed, unlocked, from, to };
   }
 
-  /** Empty holes for color c, nearest to (x,y) first — for the "find" button. */
-  findEmpty(c: number, startIndex = 0) {
+  /** The first empty hole for color c from cell `from` on, wrapping around: for the "find" button. */
+  findEmpty(c: ColorIndex, from: CellIndex = asCell(0)): CellIndex | null {
     const { beads, target } = this;
     const L = target.length;
     for (let s = 0; s < L; s++) {
-      const i = (startIndex + s) % L;
-      if (target[i] === c && beads[i] === 0) return i;
+      const i = (from + s) % L;
+      if (target[i] === c && beads[i] === 0) return asCell(i);
     }
-    return -1;
+    return null;
   }
 
   serializeHistory() {
@@ -309,7 +311,7 @@ export function decodeHistory(arr: Int32Array | null | undefined): MoveRecord[] 
   if (!arr) return out;
   let p = 0;
   while (p < arr.length) {
-    const c = arr[p++], k = arr[p++], unlock = arr[p++], hf = arr[p++], ht = arr[p++];
+    const c = asColor(arr[p++]), k = arr[p++], unlock = arr[p++], hf = arr[p++], ht = arr[p++];
     const from = hf ? arr.slice(p, p + k) : null; if (hf) p += k;
     const to = ht ? arr.slice(p, p + k) : null; if (ht) p += k;
     out.push({ c, k, unlock, from, to });

@@ -1,6 +1,7 @@
 // Folders and board order: which folder a board is in, the order boards show in, Next board and Play random.
 // Boards are library metas ({id, name, folder, progress, done, started, created}); folders are just names on them.
 import type { Meta } from './types.ts';
+import { asBoardId } from './brand.ts';
 
 /** The fields of a library meta that folders and sorting read: tests and old saves may have only some of them. */
 export type Board = Pick<Meta, 'id' | 'name'> &
@@ -135,9 +136,9 @@ export function uniqueFolderName(metas: Pick<Board, 'folder'>[], base: string | 
 }
 
 /** Id of a built-in starter picture ('starter-little-heart'). Built-in levels come from the code, never the save. */
-export const starterId = (name: string) => 'starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const starterId = (name: string) => asBoardId('starter-' + String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 /** Id of a developer test board (core/test-boards.ts key). */
-export const debugId = (key: string) => 'debug-' + key;
+export const debugId = (key: string) => asBoardId('debug-' + key);
 export const isBuiltinId = (id: string) => /^(starter|debug)-/.test(id);
 
 /** Fields of a built-in board's meta that come from the save; everything else is rebuilt from the code. */

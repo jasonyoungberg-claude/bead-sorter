@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { Meta } from '../../src/core/types.ts';
+import type { CellIndex } from '../../src/core/brand.ts';
 import { TEST_BOARDS } from '../../src/core/test-boards.ts';
 import { gif } from '../unit/anim-encode.ts';
 
@@ -135,7 +136,7 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   // Tap a movable bead: it and its same-color neighbours get selected.
   const first = await page.evaluate(() => {
     const g = window.__bs.P.game;
-    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
     return -1;
   });
   expect(first).toBeGreaterThanOrEqual(0);
@@ -167,7 +168,7 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
     for (let hole = 0; hole < g.beads.length; hole++) {
       if (g.beads[hole] !== 0 || !g.target[hole]) continue;
       for (let b = 0; b < g.beads.length; b++) {
-        if (g.beads[b] === g.target[hole] && !g.isLocked(b)) return { hole, bead: b, before: g.correctTotal };
+        if (g.beads[b] === g.target[hole] && !g.isLocked(b as CellIndex)) return { hole, bead: b, before: g.correctTotal };
       }
     }
     return null;
@@ -227,7 +228,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#perf')).toContainText('board 12×12 · 144 beads');
 
   // Every bead starts in a hole of the other color, so one tap picks up a whole color; all of it fits in the tray.
-  const bead = await page.evaluate(() => window.__bs.P.game.beads.findIndex((b, i) => !!b && !window.__bs.P.game.isLocked(i)));
+  const bead = await page.evaluate(() => window.__bs.P.game.beads.findIndex((b, i) => !!b && !window.__bs.P.game.isLocked(i as CellIndex)));
   let p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   const picked = await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel));
@@ -305,7 +306,7 @@ async function reloadsAfter(page: Page, action: () => Promise<unknown>) {
 test('saves: export as text and file, reset progress, import, delete everything, undo', async ({ page }) => {
   // Play one move on the heart so there is progress to export.
   await openBoard(page, 'Little heart');
-  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i)); });
+  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i as CellIndex)); });
   const p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
@@ -412,7 +413,7 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   // After a move, the button asks first in a popover; Cancel keeps the board.
   const bead = await page.evaluate(() => {
     const g = window.__bs.P.game;
-    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
     return -1;
   });
   const p = await cellPoint(page, bead);
@@ -872,11 +873,11 @@ async function solve(page: Page) {
       }
       for (const h of empty) {
         for (let b = 0; b < g.beads.length; b++) {
-          if (g.beads[b] === g.target[h] && g.beads[b] !== g.target[b] && !g.isLocked(b)) return [cell(b), cell(h)];
+          if (g.beads[b] === g.target[h] && g.beads[b] !== g.target[b] && !g.isLocked(b as CellIndex)) return [cell(b), cell(h)];
         }
       }
       for (let b = 0; b < g.beads.length; b++) {
-        if (g.beads[b] && g.beads[b] !== g.target[b] && !g.isLocked(b)) return [cell(b), { x: 200, y: t.y + t.h / 2 }];
+        if (g.beads[b] && g.beads[b] !== g.target[b] && !g.isLocked(b as CellIndex)) return [cell(b), { x: 200, y: t.y + t.h / 2 }];
       }
       return [];
     });
@@ -945,7 +946,7 @@ test('folders: started boards sort first; protected starters; move, rename and p
   await openBoard(page, 'Sunset');
   const bead = await page.evaluate(() => {
     const g = window.__bs.P.game;
-    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
     return -1;
   });
   const p = await cellPoint(page, bead);
@@ -1009,7 +1010,7 @@ test('folders: saves from before built-in starters keep their pictures and progr
   await openBoard(page, 'Cactus');
   const bead = await page.evaluate(() => {
     const g = window.__bs.P.game;
-    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i)) return i;
+    for (let i = 0; i < g.beads.length; i++) if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
     return -1;
   });
   const p = await cellPoint(page, bead);
@@ -1074,7 +1075,7 @@ test('folders: the folder menu plays, renames, resets progress and deletes', asy
   // Play random, then a move so there is progress.
   await card().locator('[data-a=play]').click();
   await expect(page.locator('#play')).toHaveClass(/active/);
-  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i)); });
+  const bead = await page.evaluate(() => { const g = window.__bs.P.game; return g.beads.findIndex((b, i) => !!b && !g.isLocked(i as CellIndex)); });
   const p = await cellPoint(page, bead);
   await page.mouse.click(p.x, p.y);
   await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));

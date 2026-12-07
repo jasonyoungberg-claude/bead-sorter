@@ -1,6 +1,7 @@
 // Shared data types: levels, game state, moves, selections and library entries. Types only, no code.
 // Board cells are indexed i = y * w + x. Colors are 1-based palette indices; 0 means empty hole (in beads) or
 // no hole (in target). Palettes are RGB triples; pixels from images are Uint32 ABGR.
+import type { BoardId, ColorIndex } from './brand.ts';
 
 /** A picture as a board: its size, its colors and the color each hole wants (0 = no hole). */
 export interface Level {
@@ -13,7 +14,7 @@ export interface Level {
 
 /** One move as history keeps it: k beads of color c from cells (or the tray, null) to cells (or the tray, null). */
 export interface MoveRecord {
-  c: number;
+  c: ColorIndex;
   k: number;
   from: Int32Array | null;
   to: Int32Array | null;
@@ -39,8 +40,8 @@ export interface GameState {
 
 /** Picked-up beads: a group on the board in flight order (with each cell's step count), or beads in the tray. */
 export type Selection =
-  | { src: 'board'; color: number; cells: Int32Array; depth: Uint16Array | null; single: boolean }
-  | { src: 'tray'; color: number; count: number; single: boolean };
+  | { src: 'board'; color: ColorIndex; cells: Int32Array; depth: Uint16Array | null; single: boolean }
+  | { src: 'tray'; color: ColorIndex; count: number; single: boolean };
 
 export type BoardSel = Extract<Selection, { src: 'board' }>;
 export type TraySel = Extract<Selection, { src: 'tray' }>;
@@ -61,7 +62,7 @@ export interface MoveResult extends MoveEffect {
 
 /** Library entry ('meta' key). Built-in boards are stored as their progress fields only. */
 export interface Meta {
-  id: string;
+  id: BoardId;
   name: string;
   folder?: string;
   w: number;

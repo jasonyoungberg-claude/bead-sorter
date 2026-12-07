@@ -18,6 +18,7 @@ import { updateHud } from './hud.ts';
 import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
 import { applyDevRules } from '../ui/dev.ts';
+import { asCell } from '../core/brand.ts';
 import type { GameState, Level, Meta } from '../core/types.ts';
 
 export async function openLevel(meta: Meta) {
@@ -58,7 +59,7 @@ function startGame(meta: Meta, level: Level, st: GameState, fit: boolean) {
   const game = new Game(level, st);
   applyDevRules(game);
   Object.assign(P, { game, level, meta, sel: null, flights: [], sparkles: [], flash: null, seed: st.seed || 0,
-    pending: new Uint32Array(game.n + 1), findCursor: 0, winShown: game.won, vel: null, viewAnim: null });
+    pending: new Uint32Array(game.n + 1), findCursor: asCell(0), winShown: game.won, vel: null, viewAnim: null });
   P.layout = st.layout || '';
   const n = game.n;
   P.palF = new Float32Array(n * 3 + 3);

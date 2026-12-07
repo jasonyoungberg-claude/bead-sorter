@@ -12,7 +12,7 @@ import { newSelId } from './flights.ts';
 import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
 import type { PlaySel, View } from './state.ts';
-import type { BoardSel, TraySel } from '../core/types.ts';
+import { asCell, cellAt } from '../core/brand.ts';
 
 /** A gesture in progress. Stage 1 keeps one loose shape; a tap turns into a pan in place. */
 interface Gesture {
@@ -43,12 +43,13 @@ function tapAt(x: number, y: number, long: boolean) {
     if (P.sel) { setSel(null); sfx.deselect(); }
     return;
   }
-  const i = by * g.w + bx;
+  const i = cellAt(g.w, bx, by);
   const b = g.beads[i];
   if (b) {
     if (g.isLocked(i)) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
     if (!long && selHas(i)) { setSel(null); sfx.deselect(); return; }
-    const sel = g.selectBoard(i, long) as BoardSel & { id?: number };
+    const sel: PlaySel | null = g.selectBoard(i, long);
+    if (!sel) return;
     sel.id = newSelId();
     setSel(sel); // the beads rise in waves from here, with their own ticks
     return;
@@ -62,7 +63,7 @@ function tapAt(x: number, y: number, long: boolean) {
   // remaining selection
   let rest: PlaySel | null = null;
   if (sel.src === 'board') {
-    const left = sel.cells.slice(res.rec.k).filter((j) => g.beads[j] === sel.color && !g.isLocked(j));
+    const left = sel.cells.slice(res.rec.k).filter((j) => g.beads[j] === sel.color && !g.isLocked(asCell(j)));
     if (left.length) rest = { ...sel, cells: Int32Array.from(left), depth: null };
   } else {
     const left = Math.min(sel.count - res.rec.k, g.tray[sel.color]);
@@ -93,7 +94,7 @@ function tapTray(x: number, y: number, long: boolean) {
   const hit = k >= 0 && k < g.trayCount ? slotColor(k) : null;
   if (!hit) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
   if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { setSel(null); sfx.deselect(); return; }
-  const sel = g.selectTray(hit.c, long) as (TraySel & { id?: number }) | null;
+  const sel: PlaySel | null = g.selectTray(hit.c, long);
   if (!sel) return; // a slot whose beads are already on their way out
   sel.id = newSelId();
   setSel(sel);
@@ -109,8 +110,8 @@ function initToolbar() {
     const g = P.game;
     if (!g || !P.sel) return;
     const i = g.findEmpty(P.sel.color, P.findCursor);
-    if (i < 0) { toast('No empty holes for this color'); return; }
-    P.findCursor = i + 1;
+    if (i === null) { toast('No empty holes for this color'); return; }
+    P.findCursor = asCell(i + 1);
     centerOnCell(i, 28);
   });
   window.addEventListener('keydown', (e) => {

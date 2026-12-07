@@ -16,6 +16,8 @@ import { showTestBoards } from './dev.ts';
 import { boardSort, boardSortReverse } from './board-sort.ts';
 import { confirmTier as ask, tierFor } from './confirm.ts';
 import { offerUndo } from './undo.ts';
+import { asBoardId } from '../core/brand.ts';
+import type { BoardId } from '../core/brand.ts';
 import type { Level, Meta } from '../core/types.ts';
 import type { TestBoard } from '../core/test-boards.ts';
 
@@ -41,7 +43,7 @@ export const saveMetas = () => store.putJSON('meta', savedMetas());
 export const anyProgress = () => savedMetas().some(hasProgress);
 
 const countCells = (level: Level) => { let n = 0; for (let i = 0; i < level.target.length; i++) if (level.target[i]) n++; return n; };
-const builtinMeta = (id: string, name: string, folder: string, level: Level): Meta => ({ id, name, folder, builtin: true, w: level.w, h: level.h,
+const builtinMeta = (id: BoardId, name: string, folder: string, level: Level): Meta => ({ id, name, folder, builtin: true, w: level.w, h: level.h,
   colors: level.palette.length / 3, cells: countCells(level), progress: 0, done: false, started: false, created: 0, thumb: '' });
 
 /** The starter pictures, built from core/samples.ts once: Map(id → {meta, level}). */
@@ -138,7 +140,7 @@ function levelThumb(level: Level) {
 
 /** Save a new board into `folder`. */
 export async function addLevel(name: string, level: Level, folder = UPLOADS) {
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const id = asBoardId(Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   let cells = 0;
   for (let i = 0; i < level.target.length; i++) if (level.target[i]) cells++;
   await store.putBytes('L_' + id, pack({ w: level.w, h: level.h }, { palette: level.palette, target: level.target }));
