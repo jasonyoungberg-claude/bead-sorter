@@ -49,8 +49,8 @@ describe('flights', () => {
     expect(total).toBeLessThan(LAUNCH_CAP);
     let ten = 0;
     for (let k = 0; k < 9; k++) ten += launchGap(k);
-    expect(ten).toBeGreaterThan(0.6); // a small move is easy to follow
-    expect(ten).toBeLessThan(1.1);
+    expect(ten).toBeGreaterThan(9 * LAUNCH_STEADY); // a small move starts slower than the steady pace
+    expect(ten).toBeLessThan(9 * LAUNCH_START);
   });
 });
 

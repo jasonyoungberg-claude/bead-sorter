@@ -12,7 +12,7 @@ export const RING_STEP = 0.02, RING_SPREAD = 0.3;
 /** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing smoothly to a
  * steady LAUNCH_STEADY; after LAUNCH_HOLD beads the gaps shrink smoothly, so even a huge move has launched within
  * LAUNCH_CAP s. A steady pace lets fast players have several colors in the air at once. */
-export const LAUNCH_START = 0.12, LAUNCH_STEADY = 0.06, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_RAMP = 20, LAUNCH_CAP = 5;
+export const LAUNCH_START = 0.06, LAUNCH_STEADY = 0.03, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_RAMP = 20, LAUNCH_CAP = 5;
 /** Seconds a landing melody note rings (chords ring longer), and how long notes stay quiet after a chord. */
 export const NOTE_RING = 0.4, CHORD_HUSH = 0.5;
 /** Pause between the last bead of a color landing and its ripple, chord and haptic (a beat of stillness). */
