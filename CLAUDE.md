@@ -68,7 +68,7 @@ src/
                        size thresholds, color names, shade ramps); closePairs() for whole palettes.
     color-names.ts     Color-name distributions (c3 / XKCD survey data) for the memory distance's name term.
     color-names-data.ts  Generated name table (scripts/color-names-data.ts); don't edit by hand.
-    pixelize/          Prototype import pipeline (the import lab; see the research doc). Hot-loop files (kernels).
+    pixelize/          Prototype import pipeline behind the import lab (see PR #34). Hot-loop files (kernels).
       types.ts         Routes (pixel art, drawing, photo), PixelizeOptions, Cells, Grid, Metrics, PixelizeResult.
       oklab.ts         sRGB ⇄ linear RGB ⇄ OKLab.
       grid.ts          Pixel grid from edge profiles: largest well-fitting cell size, multiples check, line snapping.
@@ -106,7 +106,7 @@ src/
                        Ctrl+V and drag-and-drop entry points.
     import-editor.ts   Import editor screen: simple/advanced settings panel and one picture's preview canvas.
     import-bulk.ts     Bulk import view: picture tiles with shared settings, warnings, tune one, add all.
-    import-lab.ts      Import lab (Developer → New import): the pixelize pipeline with preview, settings and metrics.
+    import-lab.ts      Import lab (Developer → New import (prototype)): the pixelize pipeline with preview, settings and metrics.
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
