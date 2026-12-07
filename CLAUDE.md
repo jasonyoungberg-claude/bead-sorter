@@ -37,10 +37,11 @@ src/
     placement.js       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill).
     pixel-art.js       Exact upscale detection (detectScale) and level building (buildLevel).
     animation.js       Animated GIF / APNG: frame count and exact composited frames (openAnimation), PNG unfiltering.
-    import-pipeline.js Import steps (grid → background → colors), autoSettings defaults, imageToLevel.
+    import-pipeline.js Import steps (grid → background → colors), autoSettings defaults, imageToLevel, tapBackground.
     import-bulk.js     Shared settings for many pictures (sharedDefaults, applyShared) and bulkWarnings.
     grid-fit.js        Fitted grids for noisy/fractional upscales (fitGrid) and per-cell color sampling.
-    background.js      Background guess from the border and removal (edge flood fill or everywhere).
+    background.js      Background guess from the border and removal (edge flood fill or everywhere, plus areas
+                       picked by hand: enclosed background to cut, art to keep).
     palette-reduce.js  OKLab colors; merge similar / drop rare / max colors clustering; merge look-alikes (memory
                        distance), keep outlines (shared edges, countEdges) and keep saturation options.
     pack.js            Binary save container (JSON header + typed arrays).
