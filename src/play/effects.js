@@ -1,7 +1,7 @@
 // Celebration effects: color-complete ripple, sparkle bursts, and the win sequence.
 import { $ } from '../ui/dom.js';
-import { sfx } from '../platform/audio.js';
-import { haptic } from '../platform/haptics.js';
+import { sfx } from '../platform/audio.ts';
+import { haptic } from '../platform/haptics.ts';
 import { P, canvas, now } from './state.js';
 import { saveNow, prepareWinPanel } from './session.js';
 

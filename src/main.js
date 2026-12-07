@@ -2,7 +2,7 @@
 // new behavior belongs in the module that owns it (see CLAUDE.md for the module map).
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { store } from './platform/storage.js';
+import { store } from './platform/storage.ts';
 import { applySettings, initSettings, isSettingsOpen, closeSettings } from './ui/settings.js';
 import { initLibrary, loadLibrary, renderLibrary, metas } from './ui/library.js';
 import { initFolders, isFolderOpen, closeFolder, isPickerOpen, closePicker } from './ui/folders.js';
@@ -10,7 +10,7 @@ import { initBoardSort } from './ui/board-sort.js';
 import { initImport, importFiles } from './ui/import.js';
 import { initUpdate } from './ui/update.js';
 import { initBuilds, isBuildsOpen, closeBuilds } from './ui/builds.js';
-import { resumeSavedMain } from './platform/builds.js';
+import { resumeSavedMain } from './platform/builds.ts';
 import { initBusy, isBusy, cancelBusy } from './ui/busy.js';
 import { initImportEditor, isImporterOpen, closeImporter } from './ui/import-editor.js';
 import { initGraphics } from './ui/graphics.js';

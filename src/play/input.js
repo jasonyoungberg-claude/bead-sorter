@@ -1,8 +1,8 @@
 // Play-screen input: taps and long-presses on board and tray, pan/pinch/wheel, keyboard, toolbar buttons.
 // Long-press (LONG_MS) means "just one bead"; dragging past MOVE_TOL pixels turns a tap into a pan.
 import { $, toast } from '../ui/dom.js';
-import { sfx, unlockAudio } from '../platform/audio.js';
-import { haptic, gameHaptics } from '../platform/haptics.js';
+import { sfx, unlockAudio } from '../platform/audio.ts';
+import { haptic, gameHaptics } from '../platform/haptics.ts';
 import { P, canvas } from './state.js';
 import { clampView, fitView, zoomAt, centerOnCell } from './view.js';
 import { slotAt, slotColor } from './tray.js';

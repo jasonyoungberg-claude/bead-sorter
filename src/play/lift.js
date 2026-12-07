@@ -1,8 +1,8 @@
 // Lifted board beads: a new selection rises cell by cell from the tapped bead, beads waiting to fly stay up, and
 // deselected beads fall back. Drawn as sprites over the board so a lifted bead is never clipped by its cell.
 import { P, renderer, now } from './state.js';
-import { sfx } from '../platform/audio.js';
-import { haptic } from '../platform/haptics.js';
+import { sfx } from '../platform/audio.ts';
+import { haptic } from '../platform/haptics.ts';
 
 // Renderer flag values per cell (the board shader leaves lifted cells as empty holes when zoomed in).
 export const LIFTED = 1, WAITING = 2, FALLING = 3;

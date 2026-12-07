@@ -7,10 +7,10 @@ import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
 import { closeSettings } from './settings.js';
 import { withBusy } from './busy.js';
-import { BUILD } from '../platform/build-info.js';
+import { BUILD } from '../platform/build-info.ts';
 import { buildSwitchSupported, isCompatible, listPreviews, runningDownload, switchToPreview, switchToMain,
   confirmBuild, savedMain, installedBuild, cachedPreviews, forgetClosedPreviews, startupReport,
-} from '../platform/builds.js';
+} from '../platform/builds.ts';
 
 const prNumber = Number((/^pr-(\d+)$/.exec(BUILD.channel) || [])[1]) || 0;
 let running = false; // true while this is a downloaded PR build (not main, not the APK's own build)

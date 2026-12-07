@@ -6,8 +6,8 @@ import { P, renderer, now } from './state.js';
 import { slotOf, slotPos, refreshTray } from './tray.js';
 import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.js';
 import { setArrival } from './loop.js';
-import { sfx } from '../platform/audio.js';
-import { haptic } from '../platform/haptics.js';
+import { sfx } from '../platform/audio.ts';
+import { haptic } from '../platform/haptics.ts';
 
 const TOTAL = 1.6;       // a whole stream launches within about this long...
 const GAP = 0.05;        // ...with at most this between two beads

@@ -6,7 +6,7 @@ import { addLevel } from './library.js';
 import { showFolder, pickFolder, bulkFolderName } from './folders.js';
 import { UPLOADS } from '../core/folders.ts';
 import { settings, saveSettings } from './settings.js';
-import { decodePicture } from '../platform/image-files.js';
+import { decodePicture } from '../platform/image-files.ts';
 import { autoSettings, applyBackground, applyColors, tapBackground, sameBgCache, PIXELS } from '../core/import-pipeline.ts';
 import { sampleGrid } from '../core/grid-fit.ts';
 import { buildLevel } from '../core/pixel-art.ts';

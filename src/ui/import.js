@@ -2,7 +2,7 @@
 // funnel into importFiles(). Nothing calls navigator.clipboard, so there is never a clipboard permission prompt.
 // Pictures open in the import editor (ui/import-editor.js), one after another; addPictures() adds without it.
 import { $, toast } from './dom.js';
-import { expandFiles, decodeBlob } from '../platform/image-files.js';
+import { expandFiles, decodeBlob } from '../platform/image-files.ts';
 import { imageToLevel } from '../core/import-pipeline.ts';
 import { addLevel, renderLibrary } from './library.js';
 import { showFolder, bulkFolderName } from './folders.js';

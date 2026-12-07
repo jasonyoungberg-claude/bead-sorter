@@ -3,7 +3,7 @@
 
 /** Bead shapes as stored in settings; the index is the shader's uShape. */
 export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'];
-export const shapeIndex = (name) => Math.max(0, BEAD_SHAPES.indexOf(name));
+export const shapeIndex = (name: string) => Math.max(0, BEAD_SHAPES.indexOf(name));
 
 /** Shared GLSL: bead shape, symbols and lighting, for the board and the tray/flight sprites. Needs COMMON and uDpr. */
 export const STYLE_COMMON = `

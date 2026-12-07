@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BUILD, versionLabel, STORAGE_SUFFIX } from '../../src/platform/build-info.js';
+import { BUILD, versionLabel, STORAGE_SUFFIX } from '../../src/platform/build-info.ts';
 import pkg from '../../package.json' with { type: 'json' };
 
 describe('build info', () => {

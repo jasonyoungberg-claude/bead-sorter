@@ -1,5 +1,5 @@
 // Shared play-screen state. Every play/ module reads and writes `P`; keep new fields documented here.
-import { Renderer } from '../render/renderer.js';
+import { Renderer } from '../render/renderer.ts';
 
 export const canvas = document.getElementById('gl');
 

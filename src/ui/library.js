@@ -2,7 +2,7 @@
 // Boards live in folders (meta.folder); the folder cards and the open folder's bar are ui/folders.js.
 // Storage keys: 'meta' = array of metas, 'L_<id>' = packed level, 'S_<id>' = packed game state.
 import { $, toast, longPressMenu } from './dom.js';
-import { store } from '../platform/storage.js';
+import { store } from '../platform/storage.ts';
 import { pack, unpack } from '../core/pack.ts';
 import { sampleLevels } from '../core/samples.ts';
 import { openLevel } from '../play/session.js';

@@ -3,7 +3,7 @@
 import { App } from '@capacitor/app';
 import { $, toast } from './dom.js';
 import { withBusy } from './busy.js';
-import { updatesSupported, checkForUpdate, installUpdate } from '../platform/updater.js';
+import { updatesSupported, checkForUpdate, installUpdate } from '../platform/updater.ts';
 
 let pending = null;
 

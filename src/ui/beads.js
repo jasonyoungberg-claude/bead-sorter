@@ -2,7 +2,7 @@
 import { $ } from './dom.js';
 import { settings, saveSettings } from './settings.js';
 import { kick } from '../play/loop.js';
-import { BEAD_SHAPES } from '../render/bead-styles.js';
+import { BEAD_SHAPES } from '../render/bead-styles.ts';
 import { SIMILARITY, DEFAULT_SIMILARITY, VISIONS } from '../core/symbols.ts';
 
 /** Per frame: give the renderer the current bead look. */

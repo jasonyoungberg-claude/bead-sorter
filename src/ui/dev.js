@@ -5,7 +5,7 @@ import { $, toast } from './dom.js';
 import { settings } from './settings.js';
 import { syncDebugBoards } from './library.js';
 import { buildsAvailable, openBuilds } from './builds.js';
-import { STORAGE_SUFFIX } from '../platform/build-info.js';
+import { STORAGE_SUFFIX } from '../platform/build-info.ts';
 import { P } from '../play/state.js';
 import { layout } from '../play/view.js';
 import { updateHud } from '../play/hud.js';

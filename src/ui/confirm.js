@@ -6,7 +6,7 @@
 // ui/undo.js.
 import { $ } from './dom.js';
 import { confirmTier as tierOf } from '../core/confirm-tier.ts';
-import { STORAGE_SUFFIX } from '../platform/build-info.js';
+import { STORAGE_SUFFIX } from '../platform/build-info.ts';
 
 const ICON_CHECK = '<svg viewBox="0 0 24 24" data-lucide="check"><path d="M20 6 9 17l-5-5"/></svg>';
 const ICON_X = '<svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';

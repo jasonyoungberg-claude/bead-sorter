@@ -1,7 +1,10 @@
 // WebGL2 renderer. The board is one full-screen fragment shader that reads per-cell data from
 // integer textures, so cost depends on screen pixels, not board size. Tray and flying beads are instanced sprites.
-import { STYLE_COMMON, BOARD_STYLED, shapeIndex } from './bead-styles.js';
+import { STYLE_COMMON, BOARD_STYLED, shapeIndex } from './bead-styles.ts';
 import { assignSymbols, NO_SYMBOL } from '../core/symbols.ts';
+import type { SymbolRule } from '../core/symbols.ts';
+import type { Level } from '../core/types.ts';
+
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);
@@ -136,22 +139,37 @@ void main(){
   o = res * alpha;
 }`;
 
-function compile(gl, type, src) {
-  const s = gl.createShader(type);
+type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
+type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat';
+interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
+/** What one frame shows, besides the textures: the view, the layout rects and effect state (play/loop.ts). */
+export interface DrawState {
+  dpr?: number;
+  time: number;
+  view: { tx: number; ty: number; scale: number };
+  boardRect: { x: number; y: number; w: number; h: number };
+  trayRect?: { y: number } | null;
+  selColor?: number;
+  flash?: { color: number; r: number; x: number; y: number; w: number } | null;
+  liftMin?: number;
+}
+
+function compile(gl: WebGL2RenderingContext, type: number, src: string) {
+  const s = gl.createShader(type)!;
   gl.shaderSource(s, src);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => i + 1 + ': ' + l).join('\n'));
   return s;
 }
-function program(gl, vs, fs) {
+function program(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   const p = gl.createProgram();
   gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
   gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  const u = {};
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)!);
+  const u: Program['u'] = {};
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i)!; u[info.name] = gl.getUniformLocation(p, info.name); }
   return { p, u };
 }
 
@@ -159,12 +177,34 @@ const FLOATS = 9;
 export const BG = [0.078, 0.086, 0.11];
 const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
 /** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
-const rgb565 = (r, g, b) => (Math.round(r * 31 / 255) << 11) | (Math.round(g * 63 / 255) << 5) | Math.round(b * 31 / 255);
+const rgb565 = (r: number, g: number, b: number) => (Math.round(r * 31 / 255) << 11) | (Math.round(g * 63 / 255) << 5) | Math.round(b * 31 / 255);
 const BG565 = rgb565(BG[0] * 255, BG[1] * 255, BG[2] * 255);
 export const PANEL = [0.11, 0.122, 0.153];
 
 export class Renderer {
-  constructor(canvas) {
+  declare canvas: HTMLCanvasElement;
+  declare gl: WebGL2RenderingContext;
+  declare maxTex: number;
+  declare board: Program; declare spriteProg: Program;
+  declare emptyVao: WebGLVertexArrayObject; declare vao: WebGLVertexArrayObject; declare inst: WebGLBuffer;
+  /** Sprite instances: FLOATS numbers each. */
+  declare instData: Float32Array; declare instCount: number;
+  declare tex: Record<string, WebGLTexture>;
+  declare dirty: Record<DirtyKind, Dirty>;
+  /** Bead shape, a name from BEAD_SHAPES (bead-styles.ts). */
+  declare shape: string;
+  declare symbolRule: { similar: SymbolRule | 0; vision: string };
+  /** Per color: symbol id, or NO_SYMBOL. */
+  declare symbols: Uint8Array;
+  // The open level: its size, per-cell textures' data (cells: target and bead, 2 bytes each), palette and hole counts.
+  declare w: number; declare h: number;
+  declare cells: Uint8Array; declare flags: Uint8Array; declare anim: Float32Array;
+  declare palette: Uint8Array; declare counts: Uint32Array;
+  /** Border-color textures fit on this GPU; flat holds each cell's color seen from afar (RGB565, 1-cell border). */
+  declare edgeOk: boolean; declare flat: Uint16Array;
+  declare dpr: number; declare cssW: number; declare cssH: number;
+
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false,
       premultipliedAlpha: true, powerPreference: 'high-performance' });
@@ -192,13 +232,13 @@ export class Renderer {
     this.instData = new Float32Array(FLOATS * 1024);
     this.instCount = 0;
     this.tex = {};
-    this.dirty = { cells: null, flags: null, anim: null };
+    this.dirty = { cells: null, flags: null, anim: null } as Renderer['dirty'];
     this.shape = 'circle'; // bead shape, a name from BEAD_SHAPES (bead-styles.js)
     this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.js)
     this.symbols = new Uint8Array(1).fill(NO_SYMBOL); // per color: symbol id, or NO_SYMBOL
   }
 
-  ensureInst(n) {
+  ensureInst(n: number) {
     if (this.instData.length < n * FLOATS) {
       const a = new Float32Array(Math.max(n, this.instData.length / FLOATS * 2) * FLOATS);
       a.set(this.instData.subarray(0, this.instCount * FLOATS));
@@ -207,14 +247,15 @@ export class Renderer {
   }
   beginSprites() { this.instCount = 0; }
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
-  sprite(x, y, r, rgb, kind, sel = 0, alpha = 1, sym = NO_SYMBOL) {
+  sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]; d[o + 4] = rgb[1]; d[o + 5] = rgb[2];
     d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha;
   }
 
-  makeTex(internal, format, type, w, h, data, filter = this.gl.NEAREST) {
+  makeTex(internal: number, format: number, type: number, w: number, h: number, data: ArrayBufferView,
+    filter: number = this.gl.NEAREST) {
     const gl = this.gl;
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -227,7 +268,7 @@ export class Renderer {
     return t;
   }
 
-  setLevel(level, beads) {
+  setLevel(level: Level, beads: Uint16Array) {
     const gl = this.gl;
     const { w, h, target, palette } = level;
     if (w > this.maxTex || h > this.maxTex) throw new Error(`Board ${w}×${h} is larger than this device's GPU limit (${this.maxTex})`);
@@ -265,7 +306,7 @@ export class Renderer {
   }
 
   /** A cell's color seen from afar, as RGB565: like flatCell() in bead-styles.js, without selection or animation. */
-  flatColor(t, b) {
+  flatColor(t: number, b: number) {
     const pal = this.palette;
     if (!b) return rgb565(pal[t * 3 - 3] * 0.75, pal[t * 3 - 2] * 0.75, pal[t * 3 - 1] * 0.75);
     const r = pal[b * 3 - 3], g = pal[b * 3 - 2], bl = pal[b * 3 - 1];
@@ -284,7 +325,7 @@ export class Renderer {
     return { w, h, data };
   }
   /** Which colors get symbols: a SIMILARITY rule from core/symbols.js (0: none), judged as seen with `vision`. */
-  setSymbolRule(similar, vision) {
+  setSymbolRule(similar: SymbolRule | 0, vision: string) {
     const r = this.symbolRule;
     if (r.similar === similar && r.vision === vision) return;
     this.symbolRule = { similar, vision };
@@ -295,23 +336,23 @@ export class Renderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, pd.w, pd.h, gl.RGBA, gl.UNSIGNED_BYTE, pd.data);
   }
 
-  markDirty(kind, i) {
+  markDirty(kind: DirtyKind, i: number) {
     const x = i % this.w, y = (i / this.w) | 0;
     const d = this.dirty[kind];
     if (!d) this.dirty[kind] = [x, y, x, y];
     else { if (x < d[0]) d[0] = x; if (y < d[1]) d[1] = y; if (x > d[2]) d[2] = x; if (y > d[3]) d[3] = y; }
   }
-  setBead(i, b) {
+  setBead(i: number, b: number) {
     this.cells[i * 4 + 2] = b & 255; this.cells[i * 4 + 3] = b >> 8; this.markDirty('cells', i);
     if (!this.edgeOk) return;
     const t = this.cells[i * 4] | (this.cells[i * 4 + 1] << 8);
     if (t) { this.flat[((i / this.w | 0) + 1) * (this.w + 2) + i % this.w + 1] = this.flatColor(t, b); this.markDirty('flat', i); }
   }
-  setFlag(i, v) { this.flags[i] = v; this.markDirty('flags', i); }
-  setArrival(i, t) { this.anim[i] = t; this.markDirty('anim', i); }
+  setFlag(i: number, v: number) { this.flags[i] = v; this.markDirty('flags', i); }
+  setArrival(i: number, t: number) { this.anim[i] = t; this.markDirty('anim', i); }
 
   // pad: the texture has a border of this many texels around the board (the border-color textures have one).
-  upload(kind, tex, format, type, data, pad = 0) {
+  upload(kind: DirtyKind, tex: WebGLTexture, format: number, type: number, data: ArrayBufferView, pad = 0) {
     const d = this.dirty[kind];
     if (!d) return;
     const gl = this.gl;
@@ -336,7 +377,7 @@ export class Renderer {
     this.cssW = cw; this.cssH = ch;
   }
 
-  draw(s) {
+  draw(s: DrawState) {
     const gl = this.gl;
     this.resize(s.dpr);
     const dpr = this.dpr, H = this.canvas.height;
@@ -354,7 +395,8 @@ export class Renderer {
       gl.scissor(Math.floor(r.x * dpr), Math.floor(H - (r.y + r.h) * dpr), Math.ceil(r.w * dpr), Math.ceil(r.h * dpr));
       const { p, u } = this.board;
       gl.useProgram(p);
-      const bind = (unit, tex, loc) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); };
+      const bind = (unit: number, tex: WebGLTexture | null, loc: WebGLUniformLocation | null) =>
+ { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); };
       bind(0, this.tex.cells, u.uCells); bind(1, this.tex.flags, u.uFlags); bind(2, this.tex.anim, u.uAnim); bind(3, this.tex.pal, u.uPal);
       gl.uniform2f(u.uT, s.view.tx, s.view.ty);
       gl.uniform1f(u.uScale, s.view.scale);

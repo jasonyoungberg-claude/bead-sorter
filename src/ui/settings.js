@@ -1,8 +1,8 @@
 // Player settings (sound, haptics) persisted in localStorage, plus the settings modal.
 import { $ } from './dom.js';
-import { setSoundEnabled } from '../platform/audio.js';
-import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.js';
-import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.js';
+import { setSoundEnabled } from '../platform/audio.ts';
+import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.ts';
+import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.ts';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
 

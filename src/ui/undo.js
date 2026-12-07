@@ -2,9 +2,9 @@
 // offerUndo() takes a restore function; withUndoAfterReload() survives the reload that whole-save actions (delete
 // everything, import, copy from main) end with, by keeping a copy of every save under '_undo' until it expires.
 import { $, toast } from './dom.js';
-import { store } from '../platform/storage.js';
-import { reloadApp } from '../platform/builds.js';
-import { STORAGE_SUFFIX } from '../platform/build-info.js';
+import { store } from '../platform/storage.ts';
+import { reloadApp } from '../platform/builds.ts';
+import { STORAGE_SUFFIX } from '../platform/build-info.ts';
 import { P } from '../play/state.js';
 
 const SHOW_MS = 8000; // how long the button stays

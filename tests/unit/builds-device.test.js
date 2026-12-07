@@ -39,8 +39,8 @@ vi.mock('@capacitor/filesystem', () => ({
   },
 }));
 
-const { BUILD } = await import('../../src/platform/build-info.js');
-const B = await import('../../src/platform/builds.js');
+const { BUILD } = await import('../../src/platform/build-info.ts');
+const B = await import('../../src/platform/builds.ts');
 
 // Pages: main and two PRs, each a build.json and its files.
 const site = new Map();

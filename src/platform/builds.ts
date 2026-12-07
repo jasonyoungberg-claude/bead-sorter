@@ -10,9 +10,21 @@
 import { Capacitor, WebView } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
-import { BUILD } from './build-info.js';
+import { BUILD } from './build-info.ts';
 import { MAIN_ROOT, PR_ROOT, absPath, writeInfo, listFolders, removeFolder, pathExists, cachedPr, prKeep,
-  bestMain, trimSlash } from './build-cache.js';
+  bestMain, trimSlash } from './build-cache.ts';
+import type { RemoteBuild, SavedInfo, CacheEntry } from './build-cache.ts';
+
+/** An open PR preview in pr/index.json (scripts/pages-index.mjs). */
+export interface Preview {
+  number: number; title: string; branch: string; sha: string; updated: string; build?: number; apk?: string;
+  native?: string; commit?: string;
+}
+/** The main update to come back to: where it is and which build it is. */
+export interface MainRecord {
+  path: string; dir: string; build: number; commit: string; version: string; native?: string;
+}
+type Progress = (done: number, total: number) => void;
 
 const BUNDLED = 'public'; // Capacitor's asset path for the web build inside the APK
 // localStorage: {path, dir, build, commit, version, native} of the last booted main update. The update's own folder
@@ -25,7 +37,7 @@ const ERROR_KEY = 'bs-build-error'; // localStorage: why the last confirmBuild()
 export const buildSwitchSupported = () => Capacitor.isNativePlatform() && !!BUILD.siteUrl && !!BUILD.native;
 
 /** Can this app run that build without a new APK? `build` is a build.json (or its entry in pr/index.json). */
-export const isCompatible = (build) => !!build && !!build.native && build.native === BUILD.native;
+export const isCompatible = (build: { native?: string } | null | undefined) => !!build && !!build.native && build.native === BUILD.native;
 
 const LIST_TIMEOUT = 8000, FILE_TIMEOUT = 30000; // ms; offline, Android's WebView can wait a long time before failing
 
@@ -38,7 +50,9 @@ export class Cancelled extends Error {
  * fetch() without caches that gives up after `ms` ("No connection") or when `signal` aborts (Cancelled), and reads the
  * body with `read` within the same time.
  */
-async function fetchFresh(url, { signal, ms = LIST_TIMEOUT, read = (res) => res.arrayBuffer() } = {}) {
+async function fetchFresh<T = ArrayBuffer>(url: string, { signal, ms = LIST_TIMEOUT,
+  read = (res: Response) => res.arrayBuffer() as Promise<T> }: { signal?: AbortSignal; ms?: number;
+  read?: (res: Response) => Promise<T> } = {}): Promise<T> {
   if (signal && signal.aborted) throw new Cancelled();
   const ctl = new AbortController();
   let timedOut = false;
@@ -59,20 +73,21 @@ async function fetchFresh(url, { signal, ms = LIST_TIMEOUT, read = (res) => res.
     if (signal) signal.removeEventListener('abort', stop);
   }
 }
-const getJSON = (url, signal) => fetchFresh(url, { signal, read: (res) => res.json() });
+/** JSON from the site, as it is there: callers check its shape. */
+const getJSON = (url: string, signal?: AbortSignal) => fetchFresh<unknown>(url, { signal, read: (res) => res.json() });
 
 /** A downloaded build's folder can be served only while its index.html is there: Capacitor answers a missing one
  * with "Webpage not available (ERR_CONNECTION_REFUSED)". */
-const hasIndex = (dir) => pathExists(`${dir}/index.html`);
+const hasIndex = (dir: string) => pathExists(`${dir}/index.html`);
 
 /** Reload into a downloaded build's folder, after checking that its files are still there. */
-async function serveFolder(dir) {
+async function serveFolder(dir: string) {
   if (!await hasIndex(dir)) throw new Error("That build's files are missing; download it again");
   await WebView.setServerBasePath({ path: await absPath(dir) });
 }
 
 /** Open PR previews, newest first: [{number, title, branch, sha, updated, build, apk}]. Throws when offline. */
-export async function listPreviews(signal) {
+export async function listPreviews(signal?: AbortSignal): Promise<Preview[]> {
   const list = await getJSON(new URL('pr/index.json', BUILD.siteUrl).href, signal);
   return Array.isArray(list) ? list : [];
 }
@@ -88,20 +103,22 @@ export async function runningDownload() {
 }
 
 /** The folder in app files (e.g. builds/main-…) of an absolute build path. */
-export function dirOf(path) {
+export function dirOf(path: string) {
   path = trimSlash(path);
   const i = path.indexOf(`/${PR_ROOT}/`);
   return i >= 0 ? path.slice(i + 1) : path.slice(path.lastIndexOf(`/${MAIN_ROOT}/`) + 1);
 }
 
-function toB64(u8) {
+function toB64(u8: Uint8Array) {
   let s = '';
-  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  for (let i = 0; i < u8.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000) as unknown as number[]);
+  }
   return btoa(s);
 }
 
 /** Every asset index.html loads must be in the file list, or Pages is still publishing a newer push. */
-export function missingAssets(indexHtml, files) {
+export function missingAssets(indexHtml: string, files: string[]) {
   const have = new Set(files);
   return [...indexHtml.matchAll(/(?:src|href)="(?:\.\/)?([^":?#]+)"/g)].map((m) => m[1])
     .filter((f) => !have.has(f));
@@ -111,7 +128,8 @@ export function missingAssets(indexHtml, files) {
  * Download the build described by `build` (its build.json) from `base` into <root>/<name>-…, finishing with its
  * saved.json (`build` plus `extra`); returns the folder's absolute path.
  */
-async function download(base, build, root, name, extra, onProgress, signal) {
+async function download(base: string, build: RemoteBuild, root: string, name: string, extra: Partial<SavedInfo>,
+  onProgress: Progress, signal?: AbortSignal) {
   if (!isCompatible(build)) throw new Error('This build needs a new APK');
   const files = build.files || [];
   if (!files.includes('index.html')) throw new Error('The build has no index.html');
@@ -121,7 +139,7 @@ async function download(base, build, root, name, extra, onProgress, signal) {
     for (let i = 0; i < files.length; i++) {
       let bytes;
       try { bytes = new Uint8Array(await fetchFresh(base + files[i], { signal, ms: FILE_TIMEOUT })); } catch (e) {
-        throw e instanceof Cancelled ? e : new Error(`Download failed: ${e.message || e}`);
+        throw e instanceof Cancelled ? e : new Error(`Download failed: ${(e as Error).message || e}`);
       }
       if (files[i] === 'index.html') indexHtml = new TextDecoder().decode(bytes);
       await Filesystem.writeFile({ path: `${dir}/${files[i]}`, data: toB64(bytes), directory: Directory.Data,
@@ -146,13 +164,16 @@ export async function cachedPreviews() {
   if (!Capacitor.isNativePlatform()) return [];
   const entries = await listFolders(PR_ROOT);
   const keep = prKeep(entries, { native: BUILD.native });
-  return entries.filter((e) => keep.has(e.dir)).map(({ info }) => ({ number: info.pr, title: info.title || '',
-    branch: info.branch || '', commit: info.commit, build: info.build, used: info.used || 0 }))
+  // Without `running`, prKeep keeps only folders that have their saved.json.
+  return (entries.filter((e) => keep.has(e.dir)) as (CacheEntry & { info: SavedInfo })[]).map(({ info }) => ({
+    number: info.pr!, title: info.title || '', branch: info.branch || '', commit: info.commit, build: info.build,
+    used: info.used || 0 }))
+
     .sort((a, b) => b.used - a.used);
 }
 
 /** Delete cached builds of PRs that are no longer open (`open`: their numbers, from listPreviews()). */
-export async function forgetClosedPreviews(open) {
+export async function forgetClosedPreviews(open: Iterable<number>) {
   if (!Capacitor.isNativePlatform()) return;
   const entries = await listFolders(PR_ROOT);
   const keep = prKeep(entries, { native: BUILD.native, running: await runningDownload(), open: new Set(open) });
@@ -166,17 +187,18 @@ export async function forgetClosedPreviews(open) {
  * cancels (rejects with Cancelled, nothing changes). Resolves with {cached, offline} just before the reload; rejects
  * with a readable message.
  */
-export async function switchToPreview(n, { onProgress = () => {}, about = {}, signal } = {}) {
+export async function switchToPreview(n: number, { onProgress = () => {}, about = {}, signal }:
+  { onProgress?: Progress; about?: { title?: string; branch?: string }; signal?: AbortSignal } = {}) {
   const base = new URL(`pr/${n}/`, BUILD.siteUrl).href;
   let cached = cachedPr(await listFolders(PR_ROOT), n, BUILD.native);
   if (cached && !await hasIndex(cached.dir)) cached = null;
-  let build = null;
-  try { build = await getJSON(base + 'build.json', signal); } catch (e) {
+  let build: RemoteBuild | null = null;
+  try { build = await getJSON(base + 'build.json', signal) as RemoteBuild; } catch (e) {
     if (!cached || e instanceof Cancelled) throw e;
   }
   if (build && !isCompatible(build)) throw new Error(`PR #${n} needs a new APK`);
-  const was = cached ? cached.info : {};
-  const extra = { pr: n, title: about.title || was.title || '', branch: about.branch || was.branch || '',
+  const was: Partial<SavedInfo> = cached ? cached.info : {};
+  const extra: Partial<SavedInfo> = { pr: n, title: about.title || was.title || '', branch: about.branch || was.branch || '',
     used: Date.now() };
   if (cached && (!build || build.commit === cached.info.commit)) {
     if (signal && signal.aborted) throw new Cancelled();
@@ -185,7 +207,7 @@ export async function switchToPreview(n, { onProgress = () => {}, about = {}, si
     return { cached: true, offline: !build };
   }
   extra.saved = Date.now(); // the newest download of a PR is the one it keeps
-  const path = await download(base, build, PR_ROOT, `pr-${n}`, extra, onProgress, signal);
+  const path = await download(base, build!, PR_ROOT, `pr-${n}`, extra, onProgress, signal);
   if (signal && signal.aborted) throw new Cancelled();
   await WebView.setServerBasePath({ path });
   return { cached: false, offline: false };
@@ -194,11 +216,13 @@ export async function switchToPreview(n, { onProgress = () => {}, about = {}, si
 // ---------- main: updates without reinstalling ----------
 
 /** Main's current build.json on Pages (with its file list). Throws when offline. */
-export const latestMain = (signal) => getJSON(new URL('build.json', BUILD.siteUrl).href, signal);
+export const latestMain = (signal?: AbortSignal) =>
+  getJSON(new URL('build.json', BUILD.siteUrl).href, signal) as Promise<RemoteBuild>;
 
 /** Download a newer main web build (a build.json from latestMain()) and reload into it. Same options and contract
  * as switchToPreview(). */
-export async function installMain(build, { onProgress = () => {}, signal } = {}) {
+export async function installMain(build: RemoteBuild,
+  { onProgress = () => {}, signal }: { onProgress?: Progress; signal?: AbortSignal } = {}) {
   const path = await download(new URL('./', BUILD.siteUrl).href, build, MAIN_ROOT, 'main', {}, onProgress, signal);
   if (signal && signal.aborted) throw new Cancelled();
   await WebView.setServerBasePath({ path });
@@ -214,11 +238,11 @@ export async function installedBuild() {
  * APK's own build: {path, dir, build, commit, version, native}. Read from localStorage, or else from the update
  * folders themselves, so it is not lost with the WebView's storage.
  */
-export async function savedMain() {
+export async function savedMain(): Promise<MainRecord | null> {
   if (!Capacitor.isNativePlatform()) return null;
   const installed = await installedBuild();
-  let m = null;
-  try { m = JSON.parse(localStorage.getItem(MAIN_KEY)); } catch {}
+  let m: MainRecord | null = null;
+  try { m = JSON.parse(localStorage.getItem(MAIN_KEY)!); } catch {}
   if (m && m.path && m.native === BUILD.native && m.build > installed) {
     const dir = dirOf(m.path); // also mends records saved with a trailing '/'
     if (await hasIndex(dir)) return { ...m, path: trimSlash(m.path), dir };
@@ -278,7 +302,7 @@ export async function confirmBuild() {
     for (const e of prs) if (!keep.has(e.dir)) await removeFolder(e.dir);
     localStorage.removeItem(ERROR_KEY);
   } catch (e) { // try again next launch; the PR builds dialog shows why
-    try { localStorage.setItem(ERROR_KEY, String((e && e.message) || e)); } catch {}
+    try { localStorage.setItem(ERROR_KEY, String((e && (e as Error).message) || e)); } catch {}
   }
 }
 
@@ -297,7 +321,7 @@ export async function resumeSavedMain() {
     if (localStorage.getItem(TRY_KEY) === m.dir) { // reopened last time and didn't boot: forget it
       localStorage.removeItem(TRY_KEY);
       localStorage.removeItem(MAIN_KEY);
-      await writeInfo(m.dir, m, { confirmed: false });
+      await writeInfo(m.dir, m as unknown as RemoteBuild, { confirmed: false });
       return false;
     }
     localStorage.setItem(TRY_KEY, m.dir);
@@ -309,7 +333,8 @@ export async function resumeSavedMain() {
 
 /** For the PR builds dialog: did this session reopen the saved update at startup, and the last confirmBuild error. */
 export function startupReport() {
-  let restored = null, error = null;
+  let restored: string | null = null, error: string | null = null;
+
   try { restored = sessionStorage.getItem(RESTORED_KEY); error = localStorage.getItem(ERROR_KEY); } catch {}
   return { restored: restored ? Number(restored) : 0, error: error || '' };
 }

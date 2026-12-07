@@ -2,16 +2,22 @@
 // Turning those pixels into a level is core/import-pipeline.js.
 import { unzipSync } from 'fflate';
 import { openAnimation } from '../core/animation.ts';
+import type { Animation } from '../core/animation.ts';
+
+/** A picture from expandFiles(): its name and data, the zip it came from, or why it couldn't be read. */
+export interface PictureFile { name: string; blob?: Blob; zip?: string; error?: string }
+/** A decoded picture as ABGR pixels; anim holds an animation's frames (px is its first). */
+export interface Picture { w: number; h: number; px: Uint32Array; anim: Animation | null }
 
 const IMG_EXT = /\.(png|gif|bmp|webp|jpe?g|avif|ico)$/i;
-const MIME = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', jpg: 'image/jpeg',
+const MIME: Record<string, string> = { png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', jpg: 'image/jpeg',
   jpeg: 'image/jpeg', avif: 'image/avif', ico: 'image/x-icon' };
 
-function baseName(p) { return (p.split('/').pop() || '').replace(/\.[^.]+$/, '') || 'Untitled'; }
+function baseName(p: string) { return (p.split('/').pop() || '').replace(/\.[^.]+$/, '') || 'Untitled'; }
 
 /** Turn a FileList / array of Files (images or zips) into [{name, blob, zip?}]; `zip` names the zip it came from. */
-export async function expandFiles(files) {
-  const out = [];
+export async function expandFiles(files: Iterable<File>): Promise<PictureFile[]> {
+  const out: PictureFile[] = [];
   for (const f of files) {
     const name = f.name || 'Pasted image';
     if (/\.zip$/i.test(name) || /zip/.test(f.type || '')) {
@@ -25,7 +31,7 @@ export async function expandFiles(files) {
       }
       const paths = Object.keys(entries).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       for (const p of paths) {
-        const ext = p.split('.').pop().toLowerCase();
+        const ext = p.split('.').pop()!.toLowerCase();
         out.push({ name: baseName(p), blob: new Blob([entries[p]], { type: MIME[ext] || '' }), zip: baseName(name) });
       }
     } else if ((f.type || '').startsWith('image/') || IMG_EXT.test(name)) {
@@ -35,7 +41,7 @@ export async function expandFiles(files) {
   return out;
 }
 
-async function loadViaImg(blob) {
+async function loadViaImg(blob: Blob) {
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
@@ -46,24 +52,27 @@ async function loadViaImg(blob) {
 }
 
 /** Decode a blob to raw RGBA */
-export async function decodeBlob(blob) {
-  let src;
+export async function decodeBlob(blob: Blob) {
+  let src: ImageBitmap | HTMLImageElement;
   try { src = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
   catch { src = await loadViaImg(blob); }
-  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
+  const w = src.width || (src as HTMLImageElement).naturalWidth;
+  const h = src.height || (src as HTMLImageElement).naturalHeight;
+
+
   if (!w || !h) throw new Error('Empty image');
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const ctx = cv.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(src, 0, 0);
   const data = ctx.getImageData(0, 0, w, h).data;
-  if (src.close) src.close();
+  if ((src as ImageBitmap).close) (src as ImageBitmap).close();
   return { w, h, data };
 }
 
 /** An animated GIF or APNG's frames (see core/animation.js), or null for a still picture or a file it can't read. */
-export async function readAnimation(blob) {
+export async function readAnimation(blob: Blob) {
   try {
     const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
     const gif = head[0] === 71 && head[1] === 73 && head[2] === 70, png = head[0] === 137 && head[1] === 80;
@@ -75,7 +84,8 @@ export async function readAnimation(blob) {
 }
 
 /** A picture as ABGR pixels {w, h, px, anim}: an animation's first frame (anim: its frames) or the still (anim null). */
-export async function decodePicture(blob) {
+export async function decodePicture(blob: Blob): Promise<Picture> {
+
   const anim = await readAnimation(blob);
   if (anim) return { w: anim.w, h: anim.h, px: anim.frame(0), anim };
   const { w, h, data } = await decodeBlob(blob);

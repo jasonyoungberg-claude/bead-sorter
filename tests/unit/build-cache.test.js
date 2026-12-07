@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { cachedPr, prKeep, bestMain, PR_ROOT, MAIN_ROOT } from '../../src/platform/build-cache.js';
-import { dirOf } from '../../src/platform/builds.js';
+import { cachedPr, prKeep, bestMain, PR_ROOT, MAIN_ROOT } from '../../src/platform/build-cache.ts';
+import { dirOf } from '../../src/platform/builds.ts';
 
 const NATIVE = 'aaaaaaaaaaaa';
 const pr = (name, pr, saved, extra = {}) => ({ dir: `${PR_ROOT}/${name}`, name,
