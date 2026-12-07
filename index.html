@@ -20,7 +20,7 @@
             <svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
             <span>Add images</span>
           </button>
-          <!-- Add images menu (ui/import.js): choose files, or paste a picture or a link into the box. -->
+          <!-- Add images menu (ui/import.ts): choose files, or paste a picture or a link into the box. -->
           <div id="addMenu" class="add-menu" role="dialog" aria-label="Add images">
             <label class="btn primary" title="Choose images or .zip files">
               <svg viewBox="0 0 24 24" data-lucide="folder-open"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
@@ -46,7 +46,7 @@
         <button class="btn" id="buildBarBtn">Switch</button>
       </div>
       <p class="hint">Drop pixel art here, paste it, or add images, zip files and links. Every pixel becomes a bead.</p>
-      <!-- Open folder (ui/folders.js) -->
+      <!-- Open folder (ui/folders.ts) -->
       <div id="folderBar" class="folder-bar">
         <button class="btn icon ghost" id="folderBack" title="All folders">
           <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
@@ -127,7 +127,7 @@
       </div>
     </section>
 
-    <!-- Import editor (ui/import-editor.js) -->
+    <!-- Import editor (ui/import-editor.ts) -->
     <section id="importer" class="screen">
       <header class="imp-top">
         <button class="btn icon ghost" id="impCancel" title="Cancel">
@@ -269,7 +269,7 @@
       </div>
     </div>
 
-    <!-- Folder picker (ui/folders.js) -->
+    <!-- Folder picker (ui/folders.ts) -->
     <div id="folderPick" class="modal">
       <div class="modal-card">
         <h2 id="folderPickTitle">Choose a folder</h2>
@@ -280,7 +280,7 @@
       </div>
     </div>
 
-    <!-- Build switcher (Android app only, ui/builds.js) -->
+    <!-- Build switcher (Android app only, ui/builds.ts) -->
     <div id="builds" class="modal">
       <div class="modal-card">
         <h2>Pull request builds</h2>
@@ -293,7 +293,7 @@
       </div>
     </div>
 
-    <!-- Download lock for PR builds and updates (ui/busy.js) -->
+    <!-- Download lock for PR builds and updates (ui/busy.ts) -->
     <div id="busy" class="modal">
       <div class="modal-card">
         <h2 id="busyTitle">Downloading</h2>
@@ -303,7 +303,7 @@
       </div>
     </div>
 
-    <!-- Developer menu (ui/dev.js): tap the version line in Settings 5 times to show it -->
+    <!-- Developer menu (ui/dev.ts): tap the version line in Settings 5 times to show it -->
     <div id="dev" class="modal">
       <div class="modal-card">
         <h2>Developer</h2>
@@ -319,7 +319,7 @@
       </div>
     </div>
 
-    <!-- Save management (ui/saves.js) -->
+    <!-- Save management (ui/saves.ts) -->
     <div id="saves" class="modal">
       <div class="modal-card saves-card">
         <h2>Saves</h2>
@@ -342,14 +342,14 @@
       </div>
     </div>
 
-    <!-- Tier 2 confirmation: a popover next to the button that asked (ui/confirm.js) -->
+    <!-- Tier 2 confirmation: a popover next to the button that asked (ui/confirm.ts) -->
     <div id="popover" class="popover" role="dialog">
       <p id="popoverText"></p>
       <div class="popover-actions"><button class="btn" id="popoverCancel">Cancel</button>
         <button class="btn danger" id="popoverOk"></button></div>
     </div>
 
-    <!-- Undo after a destructive action (ui/undo.js) -->
+    <!-- Undo after a destructive action (ui/undo.ts) -->
     <div id="undoBar" class="undo-bar" role="status">
       <span id="undoText"></span>
       <button class="btn" id="undoLast">
@@ -358,7 +358,7 @@
       </button>
     </div>
 
-    <!-- Tier 3 confirmation popup (ui/confirm.js) -->
+    <!-- Tier 3 confirmation popup (ui/confirm.ts) -->
     <div id="confirm" class="modal">
       <div class="modal-card">
         <h2 id="confirmTitle"></h2>
@@ -370,6 +370,6 @@
 
     <div id="toast"></div>
   </div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

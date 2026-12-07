@@ -1,0 +1,13 @@
+{
+  "//": "The browser app: platform/, render/, ui/, play/ and main. DOM and Vite client types.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["vite/client"],
+    "outDir": "node_modules/.tsbuild/app",
+    "tsBuildInfoFile": "node_modules/.tsbuild/app.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/core/**/*"],
+  "references": [{ "path": "./tsconfig.kernels.json" }, { "path": "./tsconfig.core.json" }]
+}

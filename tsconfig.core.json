@@ -1,0 +1,25 @@
+{
+  "//": "The rest of src/core: pure logic. Only ES2023 plus the three globals in src/core/env.d.ts, so DOM use fails.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "node_modules/.tsbuild/core",
+    "tsBuildInfoFile": "node_modules/.tsbuild/core.tsbuildinfo"
+  },
+  "include": ["src/core/**/*"],
+  "exclude": [
+    "src/core/types.ts",
+    "src/core/brand.ts",
+    "src/core/game.*",
+    "src/core/level.*",
+    "src/core/placement.*",
+    "src/core/pixel-art.*",
+    "src/core/grid-fit.*",
+    "src/core/background.*",
+    "src/core/palette-reduce.*",
+    "src/core/memory-distance.*",
+    "src/core/color-names.*",
+    "src/core/color-names-data.*",
+    "src/core/animation.*"
+  ],
+  "references": [{ "path": "./tsconfig.kernels.json" }]
+}
