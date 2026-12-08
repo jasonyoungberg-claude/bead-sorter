@@ -147,11 +147,12 @@ function redirect(c: number, r: number, cells: Int32Array, t: number) {
   }
 }
 
-/** Is anything of color c still waiting to launch or in the air? */
+/** Is anything of color c (any color: c < 0) still waiting to launch or in the air? */
 function busy(c: number) {
+  if (c < 0) return streams.some((s) => s.next < s.n) || P.flights.length > 0;
   return streams.some((s) => s.c === c && s.next < s.n) || P.flights.some((f) => f.c === c);
 }
-/** Run fn once every bead of color c has landed (for the color-complete and win effects). */
+/** Run fn once every bead of color c (every bead at all: c < 0) has landed (color-complete and win effects). */
 export function onSettled(c: number, fn: () => void) { ensure(); settle.push({ c, fn }); }
 
 /** Land everything at once, without animation (before undo/redo, so the board matches the game again). */

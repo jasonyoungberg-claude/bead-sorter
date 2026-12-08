@@ -56,12 +56,12 @@ const predefined = (id: string): Effect => ({ type: 'predefined', id });
 // vibration fallback on purpose: a buzzy haptic is worse than none, so phones without primitives stay quiet for them.
 const UNLOCK_MS = Math.round(UNLOCK_DELAY * 1000);
 const FX = {
-  tap: [prims(['tick', 0.4]), predefined('tick')],
-  long: [prims(['tick', 0.55]), predefined('tick')],
-  complete: [prims(['quickRise', 0.25], ['click', 0.7]), predefined('click')],
-  unlock: [prims(['quickRise', 0.25], ['click', 0.7], ['click', 0.5, UNLOCK_MS - 150]),
-    prims(['click', 0.7], ['click', 0.5, UNLOCK_MS]), predefined('doubleClick')],
-  win: [prims(['slowRise', 0.45], ['thud', 0.8, 40]), prims(['slowRise', 0.45], ['click', 0.9, 40]), predefined('heavyClick')],
+  tap: [prims(['tick', 0.65]), predefined('tick')],
+  long: [prims(['tick', 0.8]), predefined('tick')],
+  complete: [prims(['quickRise', 0.4], ['click', 0.95]), predefined('click')],
+  unlock: [prims(['quickRise', 0.4], ['click', 0.95], ['click', 0.7, UNLOCK_MS - 150]),
+    prims(['click', 0.95], ['click', 0.7, UNLOCK_MS]), predefined('doubleClick')],
+  win: [prims(['slowRise', 0.7], ['thud', 1, 40]), prims(['slowRise', 0.7], ['click', 1, 40]), predefined('heavyClick')],
 } satisfies Record<string, Effect[]>;
 
 /** Pulses at the given times (ms from now), each `len` ms long: [pause before each, ...]. */
@@ -86,13 +86,13 @@ export const haptic = {
   rise(waves: number[]) {
     const ms = waves.slice(0, 6).map((d) => Math.round(d * 1000));
     const len = (p: string) => Math.max(0, hapticsInfo()?.primitives?.[p] ?? 10);
-    const scale = (k: number) => (k ? 0.24 * Math.pow(0.8, k - 1) : 0.4);
+    const scale = (k: number) => (k ? 0.45 * Math.pow(0.82, k - 1) : 0.65);
     const rich = pauses(ms, len('lowTick')).map((d, k): [string, number, number] => [k ? 'lowTick' : 'tick', scale(k), d]);
     const plain = pauses(ms, len('tick')).map((d, k): [string, number, number] => ['tick', scale(k) * (k ? 0.5 : 1), d]);
     play([prims(...rich), prims(...plain), predefined('tick')], 'touch');
   },
   /** Putting a selection back down: a soft tick, like the click it pairs with. */
-  deselect() { beat(0.2); },
+  deselect() { beat(0.4); },
   /** Undo or redo: beads picked back up. */
   undo() { play(FX.tap, 'touch'); },
   /** A tap that can't be used: one soft, low tick that matches the dull knock (never a buzz). */
@@ -100,10 +100,10 @@ export const haptic = {
     const t = performance.now();
     if (t - lastMistake < 150) return;
     lastMistake = t;
-    play([prims(['lowTick', 0.35]), prims(['tick', 0.15])], 'touch');
+    play([prims(['lowTick', 0.6]), prims(['tick', 0.3])], 'touch');
   },
   /** A bead landing: a soft tick that grows a little as its color nears done (progress 0..1). */
-  land(progress: number, tray = false) { beat(tray ? 0.15 : landingTick(progress)); },
+  land(progress: number, tray = false) { beat(tray ? 0.3 : landingTick(progress)); },
   /** A color is finished (after the same pause as its chord); unlocked adds the tray-slot click, in one effect so
    * neither cuts the other off. */
   complete(unlocked: boolean) {

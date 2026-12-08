@@ -10,12 +10,12 @@ import { COMPLETE_PAUSE, WIN_PANEL_AT, WIN_PRESENT_AT, presentAt } from '../core
 
 type XY = { x: number; y: number };
 
-/** Start a ripple through color `color`'s placed beads (-1: all of them) from board point `at`, after `delay` s. */
-export function startFlash(color: number, at: XY, delay = COMPLETE_PAUSE, slow = 1) {
+/** Start a ripple through color `color`'s placed beads (-1: all of them) from board point `at`, after `delay` s. It
+ * crosses the board in about `cross` s, and each bead glows and hops for about `hop` s as it passes. */
+export function startFlash(color: number, at: XY, delay = COMPLETE_PAUSE, cross = 1, hop = 0.25) {
   if (reducedMotion()) return;
-  const g = P.game, D = Math.max(g.w, g.h);
-  P.flash = { color, x: at.x, y: at.y, r: 0, w: Math.max(1.5, D * 0.07), t0: now() + delay, speed: Math.max(14, D * 1.5) * slow,
-    end: D * 1.5 };
+  const g = P.game, D = Math.max(g.w, g.h), speed = Math.max(12, D * 1.5 / cross);
+  P.flash = { color, x: at.x, y: at.y, r: 0, w: Math.max(1.2, speed * hop / 2), t0: now() + delay, speed, end: D * 1.5 };
 }
 /** A few sparkles in the board's own colors (where new tray slots open). */
 export function burst(p: XY, rgb: ArrayLike<number>, n: number) {
@@ -56,7 +56,7 @@ export function skipWin() {
  * board eases out to fit, and the top bar and tray fade away so the picture sits alone; then the panel. */
 export function celebrateWin(at: XY) {
   const g = P.game;
-  startFlash(-1, at, 0.05, 0.6);
+  startFlash(-1, at, 0.05, 1.4, 0.35);
   P.winT = now(); P.winPanelAt = null;
   fitView(true, 0.9);
   sfx.win(); haptic.win();

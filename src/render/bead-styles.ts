@@ -179,11 +179,13 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
 // A cell holding a bead (no hole shows). The bead sits flush with the cell, so instead of a drop shadow there is
 // only a thin seam around it, darker on the side away from the light. settle: 0 = loose, 1 = placed in its own
 // hole, faded toward its plain color. sheen: 0..1 while a highlight sweeps across a bead that just fused (else < 0).
-vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym, float sheen){
+// up: how far the bead has hopped up (cells, in f's units), for the shadow it leaves on its hole.
+vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym, float sheen, float up){
   float d = sdBead(f, BEAD_R);
   float away = dot(sdGrad(f, BEAD_R, d, 0.0), -normalize(LIGHT.xy));
   float seam = smoothstep(0.028 + 0.8 * cssPx(aa), 0.0, d) * (0.5 + 0.5 * away);
   vec3 col = tc * (1.0 - 0.4 * seam);
+  if (up > 0.0) col *= 1.0 - 0.5 * min(1.0, up * 14.0) * smoothstep(0.07, -0.05, sdBead(f - vec2(0.02, up + 0.04), BEAD_R));
   vec4 bb = beadShape(f, BEAD_R, bc, aa);
   bb.rgb = withSymbol(bb.rgb, f, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
   col = mix(col, bb.rgb, bb.a);
@@ -209,6 +211,13 @@ float flashGlow(ivec2 c, uint t, bool fused){
   float w = (uFlashR - d) / uFlashW;
   return 0.45 * exp(-w * w * 2.0);
 }
+// The ripple's hop: 0 before its front reaches a placed bead, then up and back down (0..1..0) as the front moves
+// on by two ripple widths, so every bead jumps once as the wave passes.
+float flashHop(ivec2 c, uint t, bool fused){
+  if (uFlash == 0 || !fused || (uFlash > 0 && int(t) != uFlash)) return 0.0;
+  float p = (uFlashR - length(vec2(c) + 0.5 - uFlashP)) / (2.0 * uFlashW);
+  return p > 0.0 && p < 1.0 ? sin(3.14159 * p) : 0.0;
+}
 // How far the close-up look has replaced the flat one at this zoom.
 float detail(){ return smoothstep(2.5, 6.0, uScale); }
 
@@ -232,11 +241,14 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
     // color-complete ripple (and the win's wave) makes each bead hop and swell a little as it passes.
     float tau = uTime - arr;
     bool landing = arr > 0.0 && tau >= 0.0 && tau < 0.3;
-    float sc = (landing ? 1.0 - 0.08 * exp(-tau * 14.0) * cos(tau * 38.0) : 1.0) * (1.0 + 0.25 * g);
+    float hop = flashHop(c, t, fused);
+    float sc = (landing ? 1.0 - 0.08 * exp(-tau * 14.0) * cos(tau * 38.0) : 1.0) * (1.0 + 0.12 * hop);
     float settle = fused ? (arr > 0.0 ? smoothstep(0.0, 0.35, tau) : 1.0) : 0.0;
     float sheen = fused && arr > 0.0 ? (tau - 0.06) / 0.3 : -1.0;
-    vec2 fh = (f + vec2(0.0, 0.16 * g)) / sc; // hop: up by up to 0.07 cells at the ripple's crest
-    col = beadCell(fh, tc, bc, aa / sc, settle, sel && !fused, palSymbol(bd), sheen) + g * vec3(1.0, 0.95, 0.85);
+    // hop: up 0.07 cells and 12% larger at the top (so it stays in its cell), over a shadow left on the hole
+    vec2 fh = (f + vec2(0.0, 0.07 * hop)) / sc;
+    col = beadCell(fh, tc, bc, aa / sc, settle, sel && !fused, palSymbol(bd), sheen, 0.07 * hop / sc)
+      + g * vec3(1.0, 0.95, 0.85);
     if (landing) col += vec3(0.08) * exp(-tau * 30.0);
   }
   return mix(flatCol, col, k);

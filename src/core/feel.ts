@@ -51,16 +51,21 @@ export function flightTime(dist: number, reduced = false) {
 export const flightArc = (dist: number, reduced = false) => (reduced ? 0 : Math.min(44, Math.max(0, dist) * 0.16));
 
 const easeGap = (k: number) => LAUNCH_STEADY + (LAUNCH_START - LAUNCH_STEADY) * Math.exp(-Math.max(0, k) / LAUNCH_EASE);
+/** How much faster than the steady pace a move launches x = (k - LAUNCH_HOLD) / ramp beads into its speed-up:
+ * 1 + x² / (1 + x). It starts with zero slope (no visible step) and then grows in proportion to x, which in time
+ * is a steady exponential speed-up: the launch rate keeps doubling at an even pace instead of exploding at the
+ * end (a 1 + x² curve sends most of a big move off in the last instant). */
+const speedUp = (x: number) => 1 + (x * x) / (1 + x);
+/** Its integral, for summing a move's gaps in closed form: ∫ dx / speedUp(x) = ∫ (1 + x) / (x² + x + 1) dx. */
+const speedUpInt = (x: number) => 0.5 * Math.log(x * x + x + 1) + Math.atan((2 * x + 1) / Math.sqrt(3)) / Math.sqrt(3);
 /** Seconds between the launch of bead k of a move and bead k + 1. One smooth curve: slow at first, easing to a
- * steady pace, then, for a move with a finite `ramp` (launchRamp), shrinking past LAUNCH_HOLD beads; the shrink
- * starts with zero slope, so there is no visible step. */
+ * steady pace, then, for a move with a finite `ramp` (launchRamp), speeding up gradually past LAUNCH_HOLD beads. */
 export function launchGap(k: number, ramp = Infinity) {
-  const over = ramp === Infinity ? 0 : Math.max(0, k - LAUNCH_HOLD) / ramp;
-  return easeGap(k) / (1 + over * over);
+  return ramp === Infinity ? easeGap(k) : easeGap(k) / speedUp(Math.max(0, k - LAUNCH_HOLD) / ramp);
 }
 /** The ramp for launchGap that lets beads `from` .. n - 1 of a move all launch within `budget` s: Infinity when the
- * steady pace already fits, else the gentlest speed-up that does (smaller ramp: faster). Uses the closed form of
- * the shrinking tail, sum of 1 / (1 + (j / r)^2) ≈ r * atan(j / r), so it costs the same for any move size. */
+ * steady pace already fits, else the gentlest speed-up that does (smaller ramp: faster). Sums the speed-up in
+ * closed form (speedUpInt), so it costs the same for any move size. */
 export function launchRamp(from: number, n: number, budget = LAUNCH_CAP) {
   const last = n - 1; // gaps run from bead `from` to bead n - 1
   let head = 0;
@@ -70,7 +75,7 @@ export function launchRamp(from: number, n: number, budget = LAUNCH_CAP) {
   const left = budget - head;
   if (head + LAUNCH_STEADY * (b - a) <= budget) return Infinity;
   if (left <= 0) return 1e-3;
-  const tail = (r: number) => LAUNCH_STEADY * r * (Math.atan(b / r) - Math.atan(a / r));
+  const tail = (r: number) => LAUNCH_STEADY * r * (speedUpInt(b / r) - speedUpInt(a / r));
   let lo = Math.log(1e-3), hi = Math.log(1e8);
   for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (tail(Math.exp(m)) > left) hi = m; else lo = m; }
   return Math.exp(lo);
@@ -96,18 +101,19 @@ export const HOME_NOTE = 10;
 /** The completion chord (major triad below the home note, then the home note on top). */
 export const CHORD_NOTES = [5, 7, 8, HOME_NOTE] as const;
 /** Which note a landing plays: it starts higher the fuller its color already is (progress 0..1) and climbs one note
- * per landing within a run, staying below the home note; the bead that finishes the color lands on the home note. */
+ * per landing within a run, rolling back down after five like a harp (a long run never sticks on one note), staying
+ * below the home note; the bead that finishes the color lands on the home note. */
 export function landingNote(progress: number, run: number) {
   if (progress >= 1) return HOME_NOTE;
   const base = Math.floor(clamp01(progress) * 6);
-  return Math.min(HOME_NOTE - 1, base + Math.min(Math.max(0, Math.floor(run)), 4));
+  return Math.min(HOME_NOTE - 1, base + (Math.max(0, Math.floor(run)) % 5));
 }
 /** Gain for one landing click when `rate` landings a second are playing: stacked clicks add up roughly with the
  * square root of their number, so a big move sounds denser, not louder. */
 export const clickGain = (rate: number) => 1 / Math.sqrt(Math.max(1, rate / 8));
 
-/** Haptic strength (primitive scale) for a landing: soft, a little stronger as the color nears done. */
-export const landingTick = (progress: number) => 0.2 + 0.15 * clamp01(progress);
+/** Haptic strength (primitive scale) for a landing: light, a little stronger as the color nears done. */
+export const landingTick = (progress: number) => 0.4 + 0.25 * clamp01(progress);
 
 /** How far the top bar and tray have faded away for the win, t s after it started; panelT s after the panel
  * showed (negative: not yet). 0: all there, 1: gone. */

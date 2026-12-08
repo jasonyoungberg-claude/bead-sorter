@@ -27,9 +27,11 @@ export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel
     const c = res.rec.c, k = res.rec.k;
     const last = res.to?.[k - 1];
     const cc = last !== undefined ? cellCenter(last) : { x: g.w / 2, y: g.h / 2 };
-    onSettled(c, () => {
+    // The win waits for every bead in the air (other colors can still be flying), a color for its own beads.
+    const won = g.won;
+    onSettled(won ? -1 : c, () => {
       if (P.game !== g) return;
-      if (g.won) celebrateWin(cc);
+      if (won) { if (g.won) celebrateWin(cc); }
       else {
         // A beat of stillness, then the ripple, chord and click together (all delayed by COMPLETE_PAUSE); new tray
         // slots open a moment later. No toast for the color itself: the ripple says it.

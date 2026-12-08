@@ -16,7 +16,7 @@ const landTimes: number[] = []; // recent landing times (s), for the landing rat
 const PANS = [-0.3, -0.15, 0, 0.15, 0.3];
 const MAX_VOICES = 48;   // clicks are skipped past this many sounds at once (notes and chords always play)
 const CLICK_GAP = 1 / 60; // at most 60 landing clicks a second: denser than that sounds the same
-const NOTE_GAP = 0.07;   // at most one melody note per this many seconds
+const NOTE_GAP = 0.09;   // at most one melody note per this many seconds
 const RUN_RESET = 0.35;  // a pause this long starts a new run of notes
 const TONE_MIDI = 72, ROOT = 67; // the pluck and bell are rendered at C5; the melody's root is G4
 
@@ -184,7 +184,8 @@ export const sfx = {
       if (t - lastNote > RUN_RESET) run = 0;
       lastNote = t;
       const k = landingNote(l.progress, run++);
-      note(bank!.pluck, t, noteSemitones(k), last ? 0.08 : 0.05 + 0.025 * l.progress, l.pan * 0.6);
+      const busy = Math.min(1, clickGain(landTimes.length / 0.25) * 1.4); // softer in a long, fast run
+      note(bank!.pluck, t, noteSemitones(k), last ? 0.08 : (0.05 + 0.025 * l.progress) * busy, l.pan * 0.6);
     }
   },
   /** A tap that can't be used (wrong hole, full tray): a soft, dull knock, not a scolding. */

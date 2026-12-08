@@ -65,6 +65,18 @@ describe('flights', () => {
       expect(t).toBeGreaterThan(LAUNCH_CAP - 0.2);
     }
     expect(launchRamp(0, 1000)).toBeGreaterThan(launchRamp(0, 100_000)); // more beads: a stronger speed-up
+  });
+  it('a big move speeds up gradually: the launch rate never more than doubles in a quarter second', () => {
+    for (const n of [300, 2000, 100_000]) {
+      const r = launchRamp(0, n), at: number[] = [0];
+      for (let k = 0; k < n - 1; k++) at.push(at[k]! + launchGap(k, r));
+      let j = 0;
+      for (let k = 0; k < n - 1; k++) {
+        while (j < n - 2 && at[j]! - at[k]! < 0.25) j++;
+        if (at[j]! - at[k]! < 0.25) break;
+        expect(launchGap(k, r) / launchGap(j, r)).toBeLessThan(2.2);
+      }
+    }
     expect(duration(1000, 300)).toBeLessThan(LAUNCH_CAP + 0.05); // beads joining later get their own 5 s
   });
 });
@@ -87,7 +99,8 @@ describe('landing', () => {
   it('a run climbs below the home note, starts higher the fuller its color is, and ends on the home note', () => {
     expect(landingNote(0, 1)).toBeGreaterThan(landingNote(0, 0));
     expect(landingNote(0.9, 0)).toBeGreaterThan(landingNote(0.1, 0));
-    expect(landingNote(0.99, 100)).toBe(HOME_NOTE - 1);
+    for (let r = 0; r < 50; r++) expect(landingNote(0.99, r)).toBeLessThan(HOME_NOTE);
+    expect(landingNote(0.3, 5)).toBe(landingNote(0.3, 0)); // a long run rolls back down instead of sticking
     expect(landingNote(1, 0)).toBe(HOME_NOTE);
     expect(landingNote(-1, -1)).toBe(0);
     expect(CHORD_NOTES[CHORD_NOTES.length - 1]).toBe(HOME_NOTE); // the chord is built up to the last bead's note
@@ -99,8 +112,8 @@ describe('landing', () => {
     expect(clickGain(200) * 200).toBeGreaterThan(clickGain(20) * 20); // denser, though not louder per click
   });
   it('haptic ticks stay soft', () => {
-    expect(landingTick(0)).toBeCloseTo(0.2);
-    expect(landingTick(1)).toBeCloseTo(0.35);
+    expect(landingTick(0)).toBeCloseTo(0.4);
+    expect(landingTick(1)).toBeCloseTo(0.65);
   });
 });
 
