@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { scramble, trayPlan, rng, LAYOUTS, isLayout } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
+import { makeLevel } from './helpers.ts';
 
 const counts = (arr: ArrayLike<number> & Iterable<number>, n: number) => {
   const c = new Array(n + 1).fill(0);
@@ -58,6 +59,27 @@ describe('scramble', () => {
       });
     }
   }
+});
+
+describe('scramble own-color repair', () => {
+  it('leaves the fewest beads possible in their own color, in every layout', () => {
+    // Checkerboards (where the random search alone could miss a partner), the samples, and a dominant color.
+    const checker = makeLevel(12, 12, Array.from({ length: 144 }, (_, i) => ((i % 12) + ((i / 12) | 0)) % 2 + 1));
+    const dominant = makeLevel(10, 10, Array.from({ length: 100 }, (_, i) => (i % 10 < 7 ? 1 : 2 + (i % 3))));
+    for (const level of [checker, dominant, ...sampleLevels().map((s) => s.level)]) {
+      const n = level.palette.length / 3, c = counts(level.target, n);
+      const N = level.target.length - c[0];
+      const least = Math.max(0, 2 * Math.max(...c.slice(1)) - N);
+      for (const layout of LAYOUTS) {
+        for (let seed = 1; seed <= 6; seed++) {
+          const { beads } = scramble(level, seed, layout);
+          let own = 0;
+          for (let i = 0; i < beads.length; i++) if (level.target[i] && beads[i] === level.target[i]) own++;
+          expect(own, `${layout} seed ${seed}`).toBe(least);
+        }
+      }
+    }
+  });
 });
 
 describe('scramble layouts', () => {

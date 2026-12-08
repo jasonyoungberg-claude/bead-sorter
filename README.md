@@ -27,7 +27,11 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The ⋯ menu in the top bar has **Reset progress** (it asks first and offers Undo) and **Settings**, so you don't
   have to go back to the levels. Before your first move it says **Reshuffle** instead and just deals a new shuffle,
   with no question and no Undo. A picture you haven't touched yet gets a fresh shuffle every time you open it.
-- Starting layout: each connected group of same-color holes starts filled mostly with one other color.
+- Starting layout (Settings → Bead layout, for new games and Reset progress). The default, **Color blobs**: each
+  connected group of same-color holes starts filled mostly with one other color; a group that needs several colors
+  gets them as compact blobs, and small groups merge with their neighbours into blobs of one color. The others:
+  Color groups (one color per group, filled outward from a point), Patches, Swapped colors, Clumpy and Scattered.
+  No bead starts in a hole of its own color unless one color covers more than half the picture.
 
 ## Folders
 - Pictures live in folders. Adding several pictures at once makes a new folder (named after the zip, or the date);

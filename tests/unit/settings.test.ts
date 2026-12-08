@@ -9,8 +9,10 @@ describe('parseSettings', () => {
 
   it('keeps valid fields and replaces invalid ones with their defaults', () => {
     const s = parseSettings({ sound: false, haptics: 'yes', boardSort: 'colors', boardSortReverse: true,
-      beadShape: 'pegboard', symbols: 'similar', colorVision: 'martian', importAdvanced: 1 });
-    expect(s).toEqual({ ...DEFAULT_SETTINGS, sound: false, boardSort: 'colors', boardSortReverse: true, symbols: 'similar' });
+      beadShape: 'pegboard', symbols: 'similar', colorVision: 'martian', importAdvanced: 1, layout: 'clumpy' });
+    expect(s).toEqual({ ...DEFAULT_SETTINGS, sound: false, boardSort: 'colors', boardSortReverse: true, symbols: 'similar',
+      layout: 'clumpy' });
+    expect(parseSettings({ layout: 'rings' }).layout).toBe(DEFAULT_SETTINGS.layout);
   });
 
   it('never reverses the default order', () => {
@@ -24,6 +26,7 @@ describe('parseSettings', () => {
   });
 
   it("doesn't take prototype keys for choices", () => {
-    expect(parseSettings({ symbols: 'toString', colorVision: 'constructor', beadShape: '__proto__' })).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings({ symbols: 'toString', colorVision: 'constructor', beadShape: '__proto__', layout: 'toString' }))
+      .toEqual(DEFAULT_SETTINGS);
   });
 });

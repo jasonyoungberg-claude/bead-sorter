@@ -4,7 +4,7 @@ import type { Rand } from './placement.ts';
 import type { Level, GameState } from './types.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
-export const LAYOUTS = ['groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
+export const LAYOUTS = ['blobs', 'groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 export const isLayout = (x: unknown): x is Layout => (LAYOUTS as readonly unknown[]).includes(x);
 
@@ -90,11 +90,20 @@ export function scramble(level: Level, seed: number, layout: Layout = LAYOUTS[0]
   const beads = mode === 'clumpy' || mode === 'scattered'
     ? orderedFill(level, rand, cells, counts, mode === 'clumpy') : groupFill(level, rand, mode);
 
-  // Fix beads that landed in their own color: swap with a nearby compatible bead.
+  // Fix beads that landed in their own color: swap with a nearby compatible bead, else with any compatible one.
+  // A partner for a bead of color c is a hole where neither the bead nor the hole is c, and there are exactly
+  // N - 2 * counts[c] + own[c] of those, so the scan below runs only when one exists and always finds it.
+  const own = new Uint32Array(n + 1), scan = new Uint32Array(n + 1);
+  for (let k = 0; k < N; k++) if (beads[cells[k]] === target[cells[k]]) own[beads[cells[k]]]++;
+  const swap = (a: number, b: number) => {
+    own[beads[a]]--;
+    if (beads[b] === target[b]) own[beads[b]]--;
+    const tmp = beads[a]; beads[a] = beads[b]; beads[b] = tmp;
+  };
   const R = Math.max(3, Math.round(Math.sqrt(N) / 4));
   for (let k = 0; k < N; k++) {
-    const a = cells[k];
-    if (beads[a] !== target[a]) continue;
+    const a = cells[k], c = beads[a];
+    if (c !== target[a] || N - 2 * counts[c] + own[c] === 0) continue; // fine, or no partner exists
     const ax = a % w, ay = (a / w) | 0;
     for (let t = 0; t < 60; t++) {
       let b: number;
@@ -105,14 +114,16 @@ export function scramble(level: Level, seed: number, layout: Layout = LAYOUTS[0]
         b = by * w + bx;
         if (!target[b]) continue;
       } else b = cells[Math.floor(rand() * N)];
-      if (beads[b] !== target[a] && beads[a] !== target[b]) {
-        const tmp = beads[a]; beads[a] = beads[b]; beads[b] = tmp;
-        break;
-      }
+      if (beads[b] !== target[a] && beads[a] !== target[b]) { swap(a, b); break; }
+    }
+    if (beads[a] !== c) continue;
+    for (let q = scan[c]; ; q = q + 1 === N ? 0 : q + 1) {
+      const b = cells[q];
+      if (beads[b] !== c && target[b] !== c) { swap(a, b); scan[c] = q; break; }
     }
   }
-  // If one color covers over half the picture, some of its beads can't start elsewhere.
-  // Those few simply start already in place.
+  // If one color covers over half the picture, some of its beads can't start elsewhere: then exactly
+  // 2 * counts[c] - N of them start in place, the fewest possible (the partner count above reached 0).
   const tray = new Uint32Array(n + 1);
   const plan = trayPlan(N);
   return { beads, tray, capacity: plan.base, step: plan.step, maxCap: plan.maxCap };

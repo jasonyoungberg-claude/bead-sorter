@@ -143,6 +143,12 @@ export const TEST_BOARDS: TestBoard[] = [
   { key: 'islands', name: 'Islands and gaps', make: () => grid(26, 26, rainbow(4),
     (x, y) => (x % 3 === 2 || y % 3 === 2 ? 0 : ((x / 3 | 0) + (y / 3 | 0)) % 4 + 1)) },
   { key: 'rings', name: 'Rings', make: () => rings(31) },
+  // Starting layouts: a 20x20 group that must take four colors (the Color groups layout lays them in rings around
+  // one point; Color blobs gives each a compact blob), and 64 small groups (Color blobs merges them into blobs).
+  { key: 'one-group', name: 'One group, four colors', make: () => grid(40, 20, rainbow(5),
+    (x, y) => (x < 20 ? 1 : 2 + (y / 5 | 0))) },
+  { key: 'blocks', name: 'Small groups', make: () => grid(16, 16, rainbow(4),
+    (x, y) => 1 + ((x >> 1) % 2) + 2 * ((y >> 1) % 2)) },
   { key: 'wide', name: 'Wide strip', make: () => grid(300, 3, rainbow(10), (x) => (x / 30 | 0) + 1) },
   { key: 'tall', name: 'Tall strip', make: () => grid(3, 200, rainbow(8), (_x, y) => (y / 25 | 0) + 1) },
   { key: 'big', name: '512 × 512', make: () => plasma(512, 512, 24) },
