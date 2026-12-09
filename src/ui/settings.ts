@@ -1,10 +1,9 @@
-// Player settings (sound, haptics, bead layout) persisted in localStorage, plus the settings modal.
+// Player settings (sound, haptics) persisted in localStorage, plus the settings modal.
 import { $ } from './dom.ts';
 import { setSoundEnabled } from '../platform/audio.ts';
 import { setHapticsEnabled, hapticsAvailable } from '../platform/haptics.ts';
 import { versionLabel, STORAGE_SUFFIX } from '../platform/build-info.ts';
 import { parseSettings } from '../core/settings.ts';
-import { isLayout } from '../core/level.ts';
 import type { Settings } from '../core/settings.ts';
 
 const KEY = 'bs-settings' + STORAGE_SUFFIX;
@@ -16,7 +15,6 @@ export const settings: Settings = parseSettings(
 export function applySettings() {
   setSoundEnabled(settings.sound); setHapticsEnabled(settings.haptics);
   $('optSound').checked = settings.sound; $('optHaptics').checked = settings.haptics;
-  $('optLayout').value = settings.layout;
 }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} applySettings(); }
 
@@ -35,10 +33,6 @@ export function initSettings() {
   $('settings').addEventListener('click', (e) => { if ((e.target as HTMLElement).id === 'settings') closeSettings(); });
   $('optSound').addEventListener('change', (e) => { settings.sound = (e.target as HTMLInputElement).checked; saveSettings(); });
   $('optHaptics').addEventListener('change', (e) => { settings.haptics = (e.target as HTMLInputElement).checked; saveSettings(); });
-  $('optLayout').addEventListener('change', (e) => {
-    const v = (e.target as HTMLSelectElement).value;
-    if (isLayout(v)) { settings.layout = v; saveSettings(); }
-  });
   // Haptics exist only in the Android app; the web version has no vibration at all.
   if (!hapticsAvailable) $('optHaptics').closest('label')!.style.display = 'none';
 

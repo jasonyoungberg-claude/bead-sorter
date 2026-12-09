@@ -5,8 +5,6 @@ import { DEFAULT_SIMILARITY, isSimilarity, isVision } from './symbols.ts';
 import type { Similarity } from './symbols.ts';
 import type { Vision } from './memory-distance.ts';
 import type { GraphicsSettings } from './graphics.ts';
-import { LAYOUTS, isLayout } from './level.ts';
-import type { Layout } from './level.ts';
 
 /** Bead shapes the player can pick; the index is the shader's uShape (render/bead-styles.ts). */
 export const BEAD_SHAPES = ['circle', 'square', 'octagon', 'gem'] as const;
@@ -29,14 +27,11 @@ export interface Settings extends GraphicsSettings {
   colorVision: Vision;
   /** The import editor opens in its advanced view. */
   importAdvanced: boolean;
-  /** Starting layout for new games and Reset progress (core/level.ts LAYOUTS). */
-  layout: Layout;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true, haptics: true, boardSort: 'default', boardSortReverse: false,
   beadShape: 'circle', symbols: DEFAULT_SIMILARITY, colorVision: 'typical', importAdvanced: false,
-  layout: LAYOUTS[0],
 };
 
 /**
@@ -57,7 +52,6 @@ export function parseSettings(raw: unknown): Settings {
     symbols: pick(o['symbols'], isSimilarity, d.symbols),
     colorVision: pick(o['colorVision'], isVision, d.colorVision),
     importAdvanced: bool('importAdvanced', d.importAdvanced),
-    layout: pick(o['layout'], isLayout, d.layout),
   };
   if (s.boardSort === 'default') s.boardSortReverse = false;
   const { gfx, fps, res } = o;

@@ -1,6 +1,6 @@
 // Developer menu: hidden until the version line in Settings is tapped 5 times, and always there in PR builds. Lasts
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
-// the performance overlay, tap correction tuning (ui/dev-tap.ts), game feel tuning (ui/dev-feel.ts) and the pull
+// the starting bead layout (players always get the default layout and the fixed seed), the performance overlay, tap correction tuning (ui/dev-tap.ts), game feel tuning (ui/dev-feel.ts) and the pull
 // request builds list. The Debug folder
 // of test boards shows whenever it's on.
 import { $, toast } from './dom.ts';
@@ -14,10 +14,13 @@ import { kick } from '../play/loop.ts';
 import { setPerfOverlay } from '../play/perf.ts';
 import { resetTapTuning } from './dev-tap.ts';
 import { applyFeelTuning, resetFeelTuning } from './dev-feel.ts';
+import { LAYOUTS, isLayout } from '../core/level.ts';
+import type { Layout } from '../core/level.ts';
 import type { Game } from '../core/game.ts';
 
 const KEY = 'bs-dev'; // sessionStorage: survives reloads and build switches, not a fresh start of the app or tab
-const DEFAULTS = { unlocked: false, infiniteTray: false, perf: false, anyHole: false };
+const DEFAULTS: { unlocked: boolean; infiniteTray: boolean; perf: boolean; anyHole: boolean; layout: Layout } =
+  { unlocked: false, infiniteTray: false, perf: false, anyHole: false, layout: LAYOUTS[0] };
 const TAPS = 5; // taps on the version line that unlock the menu
 const SWITCHES = { devTray: 'infiniteTray', devPerf: 'perf', devAnyHole: 'anyHole' } as const;
 const inPr = !!STORAGE_SUFFIX; // PR builds (web previews and PR builds in the app) are always in developer mode
@@ -25,6 +28,7 @@ const inPr = !!STORAGE_SUFFIX; // PR builds (web previews and PR builds in the a
 let dev = { ...DEFAULTS };
 function load() {
   try { dev = { ...DEFAULTS, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch { dev = { ...DEFAULTS }; }
+  if (!isLayout(dev.layout)) dev.layout = DEFAULTS.layout;
   if (inPr) dev.unlocked = true;
 }
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(dev)); } catch {} }
@@ -38,6 +42,9 @@ export function applyDevRules(game: Game) {
   game.rules.anyHole = dev.unlocked && dev.anyHole;
 }
 
+/** Starting layout for new games, resets and Reshuffle: the developer menu's pick, else the default. */
+export const devLayout = (): Layout => (dev.unlocked ? dev.layout : DEFAULTS.layout);
+
 /** Whether the library lists the test boards (the Debug folder): whenever developer mode is on. */
 export const showTestBoards = () => dev.unlocked;
 
@@ -46,6 +53,7 @@ function apply() {
   $('devHide').hidden = inPr;
   $('buildsRow').hidden = !buildsAvailable();
   for (const [id, key] of Object.entries(SWITCHES) as [keyof typeof SWITCHES, (typeof SWITCHES)[keyof typeof SWITCHES]][]) $(id).checked = dev[key];
+  $('devLayout').value = dev.layout;
   setPerfOverlay(dev.unlocked && dev.perf);
   applyFeelTuning();
   if (P.game) { applyDevRules(P.game); layout(); updateHud(); kick(); }
@@ -75,6 +83,10 @@ export function initDev() {
       dev[key] = (e.target as HTMLInputElement).checked; save(); apply();
     });
   }
+  $('devLayout').addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    if (isLayout(v)) { dev.layout = v; save(); }
+  });
   // Hiding turns every switch off too, so a player who found the menu by accident gets the normal game back.
   $('devHide').addEventListener('click', () => {
     dev = { ...DEFAULTS }; save(); resetTapTuning(); resetFeelTuning(); apply(); syncDebugBoards(); closeDev();

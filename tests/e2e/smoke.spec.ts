@@ -468,7 +468,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#levels .fcard .name')).toHaveText([STARTERS]); // the Debug folder is gone
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
-  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
+  expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false, layout: 'blobs' });
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
     .toMatchObject({ reachMm: 4, show: false, mouse: false });
 });
@@ -571,42 +571,34 @@ test('saves: export as text and file, reset progress, import, delete everything,
   await expect(page.locator('#toast')).toHaveText("That isn't a Bead Sorter save");
 });
 
-test('reset progress: reshuffles, asks only after a move, undo; untouched boards reshuffle on open', async ({ page }) => {
+test('reset progress: one fixed seed, asks only after a move, undo; reshuffle and layouts only in developer mode', async ({ page }) => {
   const open = async () => {
     await openBoard(page, 'Sunset');
   };
   const beads = () => page.evaluate(() => Array.from(window.__bs.P.game.beads).join(','));
   await open();
   const first = await beads();
+  const seed = () => page.evaluate(() => window.__bs.P.seed);
   expect(await page.evaluate(() => window.__bs.P.layout)).toBe('blobs');
+  const fixed = await seed();
 
-  // The ⋯ menu opens Settings over the game.
+  // The ⋯ menu opens Settings over the game; the bead layout is not a player setting.
   await page.click('#playMore');
+  await expect(page.locator('#playMenu [data-a=reset]')).toBeHidden(); // untouched: nothing to reset
+  await expect(page.locator('#playMenu [data-a=reshuffle]')).toBeHidden(); // and no reshuffle outside developer mode
   await page.click('#playMenu [data-a=settings]');
   await expect(page.locator('#settings')).toHaveClass(/show/);
   await expect(page.locator('#play')).toHaveClass(/active/);
-  // The bead layout picked there is used by the next shuffle (and kept in the settings).
-  await expect(page.locator('#optLayout')).toHaveValue('blobs');
-  await page.selectOption('#optLayout', 'scattered');
+  await expect(page.locator('#settings select#devLayout, #settings #optLayout')).toHaveCount(0);
   await page.click('#settingsClose');
-  await page.click('#playMore');
-  await page.click('#playMenu [data-a=reset]');
-  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('scattered');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings') || '{}').layout)).toBe('scattered');
 
-  // Untouched: Reshuffle, with no question and no Undo.
-  await page.click('#playMore');
-  await expect(page.locator('#playMenu [data-a=reset]')).toHaveText('Reshuffle');
-  await page.click('#playMenu [data-a=reset]');
-  await expect(page.locator('#popover')).not.toHaveClass(/show/);
-  await expect(page.locator('#undoBar')).toBeHidden();
-  const second = await beads();
-  expect(second).not.toBe(first);
-
-  // Leaving and coming back without a move shuffles again.
+  // Leaving and coming back without a move gives the same board, and every board uses the same seed.
+  await page.click('#backBtn');
+  await openBoard(page, 'Cactus');
+  expect(await seed()).toBe(fixed);
   await page.click('#backBtn');
   await open();
-  expect(await beads()).not.toBe(second);
+  expect(await beads()).toBe(first);
 
   // After a move, the button asks first in a popover; Cancel keeps the board.
   const bead = await page.evaluate(() => {
@@ -635,6 +627,7 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await page.click('#playMenu [data-a=reset]');
   await page.click('#popoverOk');
   expect(await page.evaluate(() => window.__bs.P.game.moves)).toBe(0);
+  expect(await beads()).toBe(first); // back to the same starting layout
   await expect(page.locator('#undoBar')).toBeVisible();
   const bar = (await page.locator('#undoBar').boundingBox())!;
   const trayTop = await page.evaluate(() => window.__bs.P.tray.y);
@@ -656,6 +649,29 @@ test('reset progress: reshuffles, asks only after a move, undo; untouched boards
   await page.click('#popoverOk');
   await expect(page.locator('#popover')).not.toHaveClass(/show/);
   expect(await page.evaluate(() => [window.__bs.P.game.moves, window.__bs.P.game.trayCount])).toEqual([0, 0]);
+  expect(await beads()).toBe(first);
+
+  // Developer mode: the bead layout picker, and Reshuffle (a random seed) on an untouched board.
+  await page.click('#backBtn');
+  await page.click('#settingsBtn');
+  for (let k = 0; k < 5; k++) await page.click('#versionInfo');
+  await page.click('#devBtn');
+  await expect(page.locator('#devLayout')).toHaveValue('blobs');
+  await page.selectOption('#devLayout', 'scattered');
+  await page.click('#devClose');
+  await page.click('#settingsClose');
+  await open();
+  expect(await page.evaluate(() => window.__bs.P.layout)).toBe('scattered'); // untouched boards take the new layout
+  expect(await seed()).toBe(fixed);
+  const scattered = await beads();
+  await page.click('#playMore');
+  await expect(page.locator('#playMenu [data-a=reset]')).toBeHidden();
+  await page.click('#playMenu [data-a=reshuffle]');
+  await expect(page.locator('#popover')).not.toHaveClass(/show/); // no question
+  expect(await beads()).not.toBe(scattered);
+  expect(await seed()).not.toBe(fixed);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!).layout)).toBe('scattered');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bs-settings') || '{}').layout)).toBeUndefined();
 });
 
 test('import a pasted upscaled image', async ({ page }) => {

@@ -43,7 +43,7 @@ src/
     settings.ts        The Settings type, DEFAULT_SETTINGS and parseSettings (any stored JSON → valid settings).
     env.d.ts           The few globals core may use (TextEncoder/TextDecoder, atob).
     game.ts            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
-    level.ts           Seeded RNG, scramble (starting layout, LAYOUTS), tray size plan.
+    level.ts           Seeded RNG, scramble (starting layout, LAYOUTS), LEVEL_SEED (every level's seed), tray size plan.
     placement.ts       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill);
                        'blobs' carves big groups into compact blobs and spills small groups into neighbours.
     pixel-art.ts       Exact upscale detection (detectScale) and level building (buildLevel).
@@ -118,7 +118,7 @@ src/
     dev-feel.ts        Developer menu → Game feel: live sliders for core/feel-tuning.ts by section, Reset, Copy values
                        (the changed numbers as JSON); session only, defaults outside developer mode.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
-                       perf overlay, PR builds; the Debug folder shows while it's on.
+                       bead layout picker (devLayout), perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
     confirm.ts         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
                        tierFor() picks one (always inline in PR builds).
@@ -139,7 +139,8 @@ src/
     tap-map.ts         Developer overlay: lines where a tap's meaning changes, scored per pixel in a WebGL2 shader from
                        core/tap-field.ts; window.__bs.tap compares it with real taps (e2e).
     loop.ts            requestAnimationFrame loop (kick, setArrival).
-    menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
+    menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel), Reshuffle (developer
+                       mode, untouched boards) and Settings.
     perf.ts            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons, c3 color-name data).
 tests/

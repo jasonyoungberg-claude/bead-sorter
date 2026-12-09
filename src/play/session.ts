@@ -10,8 +10,7 @@ import { store } from '../platform/storage.ts';
 import { unlockAudio } from '../platform/audio.ts';
 import { pack } from '../core/pack.ts';
 import { parseGameState, loadErrorMessage } from '../core/parse.ts';
-import { scramble } from '../core/level.ts';
-import { settings } from '../ui/settings.ts';
+import { scramble, LEVEL_SEED } from '../core/level.ts';
 import { Game } from '../core/game.ts';
 import { P, ensureRenderer } from './state.ts';
 import { layout, fitView } from './view.ts';
@@ -19,7 +18,7 @@ import { refreshTray } from './tray.ts';
 import { updateHud } from './hud.ts';
 import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
-import { applyDevRules } from '../ui/dev.ts';
+import { applyDevRules, devLayout } from '../ui/dev.ts';
 import { asCell } from '../core/brand.ts';
 import type { GameState, Level, Meta } from '../core/types.ts';
 
@@ -37,7 +36,8 @@ export async function openLevel(meta: Meta) {
       if (parsed.ok) st = parsed.value;
       else console.warn(`Saved game: ${loadErrorMessage(parsed.error)}; shuffling a fresh board`);
     }
-    // A board nobody has touched yet (no moves, not even an undo) gets a fresh shuffle every time it opens.
+    // A board nobody has touched yet (no moves, not even an undo) is laid out again every time it opens, from the
+    // fixed seed in the current layout, so older random shuffles and developer reshuffles don't stick.
     if (!st || !st.moves) st = newGame(level);
     startGame(meta, level, st, true);
     perfNote('open', performance.now() - t0);
@@ -47,9 +47,9 @@ export async function openLevel(meta: Meta) {
   }
 }
 
-/** A fresh, scrambled game state for `level`, in the player's bead layout (Settings). */
-function newGame(level: Level): GameState {
-  const seed = (Math.random() * 2 ** 31) | 0, layout = settings.layout;
+/** A fresh, scrambled game state for `level`: the fixed seed unless given one, in the developer menu's layout. */
+function newGame(level: Level, seed: number = LEVEL_SEED): GameState {
+  const layout = devLayout();
   return { ...scramble(level, seed, layout), seed, layout, moves: 0 };
 }
 
@@ -79,11 +79,17 @@ function startGame(meta: Meta, level: Level, st: GameState, fit: boolean) {
   placeUndo();
 }
 
-/** Start the open picture over with a fresh shuffle. Keeps the view unless `fit`. */
-export function resetLevel(fit = false) {
+/** Start the open picture over from its fixed starting layout, or from `seed`. Keeps the view unless `fit`. */
+export function resetLevel(fit = false, seed = LEVEL_SEED) {
   if (!P.game) return;
-  startGame(P.meta, P.level, newGame(P.level), fit);
+  startGame(P.meta, P.level, newGame(P.level, seed), fit);
   saveNow();
+}
+
+/** Developer mode: lay the open, untouched picture out again from a random seed (the play menu's Reshuffle). */
+export function reshuffleLevel() {
+  if (!P.game || P.game.moves) return;
+  resetLevel(false, (Math.random() * 2 ** 31) | 0);
 }
 
 /**
