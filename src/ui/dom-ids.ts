@@ -132,11 +132,16 @@ export interface ElementIds {
   devTray: 'input';
   devPerf: 'input';
   devAnyHole: 'input';
-  devTap: 'div';
+  devTapShow: 'input';
+  devTapBtn: 'button';
   buildsRow: 'div';
   buildsBtn: 'button';
   devHide: 'button';
   devClose: 'button';
+  devTapScreen: 'div';
+  devTap: 'div';
+  devTapReset: 'button';
+  devTapBack: 'button';
   saves: 'div';
   savesWhere: 'p';
   saveCopy: 'button';

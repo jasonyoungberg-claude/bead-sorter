@@ -334,6 +334,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .dev-row { display: none; }
 .dev-row.show { display: flex; }
 .dev-opt span small { display: block; margin-top: 2px; }
+.dev-opt input[type=checkbox] { flex: none; }
 .small.version { cursor: default; user-select: none; }
 .levels > .hint, .levels-head { grid-column: 1 / -1; }
 .levels-head { margin: 18px 2px 0; font-size: 16px; color: var(--muted); }
@@ -342,8 +343,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   pointer-events: none; z-index: 5; }
 .perf.show { display: block; }
 #dev .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
-.dev-tap { border-bottom: 1px solid var(--line); }
-.dev-tap summary { padding: 12px 0; font-size: 14px; cursor: pointer; }
+#devTapScreen .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
 .dev-tap-row span small { display: block; margin-top: 2px; font-size: 11px; }
 .dev-tap-row output { min-width: 58px; }
 /* Tap decisions overlay (play/tap-target.ts, developer menu) */

@@ -1,4 +1,4 @@
-// Developer overlay (Developer menu → Tap correction → Show decision borders): every pixel scores its own tap on the
+// Developer overlay (Developer menu → Show tap decisions): every pixel scores its own tap on the
 // GPU and a line is drawn wherever the meaning of a tap changes, with a light tint for drops, put-downs and the tray.
 // The CPU builds the tap field (core/tap-field.ts: each cell's kind, group and depth) over the screen and the shader
 // runs core/tap-resolve.ts's scoring per pixel, so the map follows panning and zooming live. Own WebGL2 canvas.

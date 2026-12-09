@@ -317,10 +317,22 @@
           <input type="checkbox" id="devPerf" /></label>
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
-        <details class="dev-tap"><summary>Tap correction</summary><div id="devTap"></div></details>
+        <label class="row dev-opt"><span>Show tap decisions<small class="small">Marks each tap with its scores and draws
+          where a tap's meaning changes</small></span><input type="checkbox" id="devTapShow" /></label>
+        <div class="row"><span>Tap correction</span><button class="btn" id="devTapBtn">Tune…</button></div>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu → Tap correction: the tuning (ui/dev-tap.ts) -->
+    <div id="devTapScreen" class="modal">
+      <div class="modal-card">
+        <h2>Tap correction</h2>
+        <div id="devTap"></div>
+        <div class="modal-actions"><button class="btn" id="devTapReset">Reset to defaults</button>
+          <button class="btn primary" id="devTapBack">Back</button></div>
       </div>
     </div>
 

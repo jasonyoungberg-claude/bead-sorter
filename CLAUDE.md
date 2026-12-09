@@ -106,8 +106,8 @@ src/
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
-    dev-tap.ts         Developer menu → Tap correction: sliders for the tuning, Show tap decisions, decision borders,
-                       all distances ×10 (session only).
+    dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders) and the Tap
+                       correction screen of tuning sliders (session only).
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.

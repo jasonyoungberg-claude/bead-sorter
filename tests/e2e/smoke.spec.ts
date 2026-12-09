@@ -204,7 +204,7 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
 test('play: the decision borders map (GPU) agrees with real tap decisions', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('bs-dev', JSON.stringify({ unlocked: true }));
-    sessionStorage.setItem('bs-dev-tap', JSON.stringify({ map: true }));
+    sessionStorage.setItem('bs-dev-tap', JSON.stringify({ show: true }));
   });
   await page.goto('/');
   await openBoard(page, 'Ringed planet');
@@ -321,11 +321,16 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#buildsRow')).toBeVisible(); // on the web, the PR list links to the preview pages
   await expect(page.locator('#devBoards')).toHaveCount(0); // the Debug folder simply shows in developer mode
   for (const id of ['#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
-  // Tap correction's tuning: sliders that last for the session.
-  await page.click('.dev-tap summary');
+  // Tap correction's tuning: its own screen of sliders that last for the session; Back returns to the menu.
+  await page.locator('#devTapShow').check();
+  await page.click('#devTapBtn');
+  await expect(page.locator('#devTapScreen')).toHaveClass(/show/);
   await page.locator('#devTap input[data-k=reachMm]').fill('3');
   await expect(page.locator('#devTap input[data-k=reachMm] + output')).toHaveText('3 mm');
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!).reachMm)).toBe(3);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
+    .toMatchObject({ reachMm: 3, show: true });
+  await page.click('#devTapBack');
+  await expect(page.locator('#dev')).toHaveClass(/show/);
   await page.click('#devClose');
   await page.click('#settingsClose');
 
@@ -395,7 +400,8 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
   expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!).reachMm)).toBe(4);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
+    .toMatchObject({ reachMm: 4, show: false });
 });
 
 test('developer mode lasts for the session only', async ({ page, context }) => {
