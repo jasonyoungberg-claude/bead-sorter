@@ -77,10 +77,23 @@ describe('tap correction', () => {
   it('weighs the tray against holes near its edge', () => {
     const g = board(['111', '122'], ['2..', '1..']);
     const sel = g.selectBoard(asCell(0), false)!;
-    // Just inside the tray, below a hole the selection fits: the hole wins.
-    expect(tap(g, 1.5, 2.2, sel, { trayMm: -0.5 }).target).toEqual({ kind: 'drop', cell: 4 });
-    // Deep in the tray: the tray.
-    expect(tap(g, 1.5, 4, sel, { trayMm: -3.5 }).target).toEqual({ kind: 'tray' });
+    // On a hole the selection fits, 1.4 mm above the tray: the hole.
+    expect(tap(g, 1.5, 1.3, sel, { trayMm: 1.4 }).target).toEqual({ kind: 'drop', cell: 4 });
+    // Just inside the tray, below that hole: the tray (it competes like a drop, with the same prior).
+    expect(tap(g, 1.5, 2.2, sel, { trayMm: -0.4 }).target).toEqual({ kind: 'tray' });
+    expect(tap(g, 1.5, 4, sel, { trayMm: -4 }).target).toEqual({ kind: 'tray' });
+  });
+
+  it('gives the tray every cell that lies wholly within the aim margin of its edge', () => {
+    const g = board(['111', '122'], ['2..', '1..']);
+    const sel = g.selectBoard(asCell(0), false)!;
+    // 0.5 mm beads: both rows are within 1.5 mm of the tray, so even the middle of a hole goes to the tray.
+    const d = tap(g, 1.5, 1.5, sel, { cellMm: 0.5, trayMm: 0.25 });
+    expect(d.target).toEqual({ kind: 'tray' });
+    expect(d.options.map((o) => o.target.kind)).toEqual(['tray']);
+    // With no aim margin the strip is empty and the hole under the finger wins.
+    expect(tap(g, 1.5, 1.5, sel, { cellMm: 0.5, trayMm: 0.25 }, { aimMarginMm: 0 }).target)
+      .toEqual({ kind: 'drop', cell: 4 });
   });
 
   it('weights down a group whose color has nowhere to go', () => {

@@ -235,6 +235,40 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null)).toBe(true);
   await page.waitForTimeout(200);
   expect((await compare()).bad).toBe(0);
+  // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
+  await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
+  const fit = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    const h = g.beads.findIndex((b, h) => !b && g.target[h]! > 0);
+    return { h, bead: g.beads.findIndex((b, i) => b === g.target[h] && b !== g.target[i]) };
+  });
+  expect(fit.h).toBeGreaterThanOrEqual(0);
+  expect(fit.bead).toBeGreaterThanOrEqual(0);
+  const q = await cellPoint(page, fit.bead);
+  await page.mouse.click(q.x, q.y);
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel?.src)).toBe('board');
+  // Zoomed far out with that hole's row just above the tray: the strip within the aim margin of the tray's edge
+  // belongs to the tray, even the hole.
+  const bottom = await page.evaluate((h) => {
+    const { P } = window.__bs, v = P.view, g = P.game, hx = h % g.w, hy = (h - hx) / g.w;
+    v.scale = 4; v.tx = 20; v.ty = P.tray.y - (hy + 1) * v.scale;
+    return { x: v.tx + (hx + 0.5) * v.scale, y: P.tray.y - 0.5 * v.scale };
+  }, fit.h);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(({ x, y }) => window.__bs.tap.real(x, y), bottom)).toBe('tray');
+  expect((await compare()).bad).toBe(0);
+  const strip = await page.evaluate(() => {
+    const { P, tap } = window.__bs, out: string[] = [];
+    for (let y = P.tray.y - 14; y < P.tray.y; y += 1) {
+      for (let x = 20; x < 20 + P.game.w * 4; x += 2) {
+        const gpu = tap.map(x, y), cpu = tap.real(x, y);
+        if (gpu !== null && cpu !== gpu && ![[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]
+          .some(([dx, dy]) => tap.real(x + dx!, y + dy!) === gpu)) out.push(`${x},${y}: ${cpu} vs ${gpu}`);
+      }
+    }
+    return out;
+  });
+  expect(strip).toEqual([]);
 });
 
 test('play: a tap that just misses a hole still drops into it', async ({ page }) => {

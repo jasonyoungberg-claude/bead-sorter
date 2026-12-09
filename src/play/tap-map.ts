@@ -43,7 +43,9 @@ void main() {
   if (css.y < uBand.x || css.y >= uBand.y) { o = vec4(0.0); return; }
   vec2 uv = (css - uView.xy) / uView.z;
   ivec2 c = ivec2(floor(uv));
-  float bestDrop = 0.0, dropId = 0.0, bestOther = 0.0, otherId = 0.0, otherKind = 0.0;
+  float bestDrop = 0.0, dropId = 0.0, dropKind = 1.0, bestOther = 0.0, otherId = 0.0, otherKind = 0.0;
+  // Rows whose top edge lies within the aim margin above the tray belong to the tray (as in resolveTap).
+  float trayRow = uTray.z > 0.5 ? uv.y + ((uTray.x - css.y) * uTray.w - uTrayMm.y) / (uView.z * uTray.w) : 1e9;
   for (int dy = -${MAX_R}; dy <= ${MAX_R}; dy++) {
     if (dy < -uR || dy > uR) continue;
     for (int dx = -${MAX_R}; dx <= ${MAX_R}; dx++) {
@@ -52,7 +54,7 @@ void main() {
       if (f.x < 0 || f.y < 0 || f.x >= int(uRect.z) || f.y >= int(uRect.w)) continue;
       vec4 a = texelFetch(uField, f, 0);
       int k = int(a.x + 0.5);
-      if (k == 0) continue;
+      if (k == 0 || float(b.y) >= trayRow) continue;
       vec2 bf = vec2(b);
       vec2 r = max(max(bf - uv, vec2(0.0)), uv - bf - 1.0);
       if (length(r) > uCells.x) continue;
@@ -69,10 +71,10 @@ void main() {
     float mm = (uTray.x - css.y) * uTray.w;
     if (max(0.0, mm) <= uTrayMm.x) {
       float s = uTray.y * exp(-0.5 * pow(max(0.0, mm + uTrayMm.y) / uTrayMm.z, 2.0));
-      if (s > bestOther) { bestOther = s; otherKind = 4.0; otherId = 16777213.0; }
+      if (s > bestDrop) { bestDrop = s; dropKind = 4.0; dropId = 16777213.0; }
     }
   }
-  if (bestDrop > 0.0 && bestOther <= uRule.y * bestDrop) o = key(dropId, 1.0);
+  if (bestDrop > 0.0 && bestOther <= uRule.y * bestDrop) o = key(dropId, dropKind);
   else if (bestOther > 0.0) o = key(otherId, otherKind);
   else if (css.y >= uTray.x) o = key(16777213.0, 4.0); // nothing on the board: the tray takes the tap
   else o = vec4(0.0);
