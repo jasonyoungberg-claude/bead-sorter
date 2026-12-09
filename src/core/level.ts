@@ -1,7 +1,7 @@
 // Starting layout: every bead begins in a hole of a different color.
 import { groupFill } from './placement.ts';
 import type { Rand } from './placement.ts';
-import type { Level, GameState } from './types.ts';
+import type { Level, GameState, MoveRecord } from './types.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
 export const LAYOUTS = ['blobs', 'groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
@@ -43,6 +43,30 @@ export function trayPlan(N: number, C: number) {
   const base = Math.max(6, Math.round(0.2 * N ** 0.7));
   const step = Math.max(2, Math.round(0.25 * base));
   return { base, step, maxCap: base + C * step };
+}
+
+/**
+ * Puts a saved game on the current tray plan, so a plan change reaches games already in progress: the tray is the
+ * plan's start plus one step per finished color, and every color-finishing move in the history unlocks one step (so
+ * undo and redo stay in balance). The tray may then hold more beads than it has slots; beads can still leave it.
+ */
+export function applyTrayPlan(level: Level, st: GameState): GameState {
+  const { target } = level, n = level.palette.length / 3;
+  const total = new Uint32Array(n + 1), correct = new Uint32Array(n + 1);
+  for (let i = 0; i < target.length; i++) {
+    const t = target[i]!;
+    if (!t) continue;
+    total[t]!++;
+    if (st.beads[i] === t) correct[t]!++;
+  }
+  let N = 0, C = 0, done = 0;
+  for (let c = 1; c <= n; c++) if (total[c]) { N += total[c]!; C++; if (correct[c] === total[c]) done++; }
+  const plan = trayPlan(N, C);
+  const relock = (r: MoveRecord): MoveRecord => (r.unlock >= 0 ? { ...r, unlock: plan.step } : r);
+  const out: GameState = { ...st, capacity: plan.base + done * plan.step, step: plan.step, maxCap: plan.maxCap };
+  if (st.undo) out.undo = st.undo.map(relock);
+  if (st.redo) out.redo = st.redo.map(relock);
+  return out;
 }
 
 /**

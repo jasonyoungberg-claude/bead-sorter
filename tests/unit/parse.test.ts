@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { parseLevel, parseGameState, parseHistory, parseMeta, parseMetas, loadErrorMessage } from '../../src/core/parse.ts';
 import { pack } from '../../src/core/pack.ts';
 import { Game } from '../../src/core/game.ts';
-import { scramble } from '../../src/core/level.ts';
+import { scramble, trayPlan } from '../../src/core/level.ts';
 import { asCell } from '../../src/core/brand.ts';
 import { makeLevel } from './helpers.ts';
 import type { LoadError } from '../../src/core/parse.ts';
@@ -61,6 +61,26 @@ describe('parseGameState', () => {
     expect(r.value.undo).toHaveLength(1);
     const g = new Game(level, r.value);
     expect(g.undo()).not.toBeNull(); // the history plays back
+  });
+
+  it('puts saves from an older tray plan on the current one, history included', () => {
+    // A 2-color board: finishing color 1 is one move from the tray. The save has the old sizes (start 9, step 3).
+    const lv = makeLevel(4, 1, [1, 1, 2, 2]);
+    const g = new Game(lv, { beads: Uint16Array.of(2, 2, 1, 1), tray: new Uint32Array(3), capacity: 9, step: 3, maxCap: 12 });
+    g.moveToTray(g.selectBoard(asCell(2), false), false); // 1s to the tray
+    g.moveToBoard(g.selectBoard(asCell(0), false), asCell(2), false); // 2s home: color 2 done, unlocks 3
+    expect(g.capacity).toBe(12);
+    const h = g.serializeHistory();
+    const r = parseGameState(pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap }, { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo }), lv);
+    if (!r.ok) throw new Error('not read');
+    const plan = trayPlan(4, 2);
+    expect(r.value).toMatchObject({ capacity: plan.base + plan.step, step: plan.step, maxCap: plan.maxCap });
+    expect(r.value.undo?.map((m) => m.unlock)).toEqual([-1, plan.step]);
+    const back = new Game(lv, r.value);
+    back.undo(); // color 2 not done any more: one step comes off
+    expect(back.capacity).toBe(plan.base);
+    back.redo();
+    expect(back.capacity).toBe(plan.base + plan.step);
   });
 
   it('reads old saves without history, moves, seed or layout', () => {
