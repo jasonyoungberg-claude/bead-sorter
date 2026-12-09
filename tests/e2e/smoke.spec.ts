@@ -230,6 +230,9 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
     for (let i = 0; i < g.w * g.h; i++) if (g.beads[i] && g.beads[i] !== g.target[i]) return i;
     return -1;
   });
+  // A press stops the opening zoom, so wait until the view is still before aiming at a cell.
+  const still = () => expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel)).toBe(true);
+  await still();
   const p = await cellPoint(page, i);
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null)).toBe(true);
@@ -244,6 +247,8 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   });
   expect(fit.h).toBeGreaterThanOrEqual(0);
   expect(fit.bead).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape'); // beads the tray had no room for stay selected
+  await still();
   const q = await cellPoint(page, fit.bead);
   await page.mouse.click(q.x, q.y);
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel?.src)).toBe('board');
