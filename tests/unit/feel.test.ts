@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   liftCurve, fallCurve, fallStart, jumpCurve, ringGap, ringTimes, ringClicks, outlineAmount, RING_STEP,
-  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, OUTLINE_DELAY, OUTLINE_FADE, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -104,12 +104,14 @@ describe('selection rise', () => {
     }
     expect(ringClicks(ringTimes(3000), 3000).length).toBe(RING_CLICKS); // a big group gets a full ripple, not one click
   });
-  it('fades the outline in over the top of the rise', () => {
+  it('fades the outline in just after the bead finishes rising', () => {
     expect(outlineAmount(0)).toBe(0);
-    expect(outlineAmount(0.3)).toBe(0);
-    expect(outlineAmount(1)).toBe(1);
-    expect(outlineAmount(1.1)).toBe(1); // the overshoot
-    for (let e = 0.01; e <= 1; e += 0.01) expect(outlineAmount(e)).toBeGreaterThanOrEqual(outlineAmount(e - 0.01));
+    expect(outlineAmount(LIFT_TIME)).toBe(0); // still nothing when the rise ends
+    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY)).toBeCloseTo(0, 6);
+    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY + OUTLINE_FADE / 2)).toBeCloseTo(0.5);
+    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY + OUTLINE_FADE)).toBeCloseTo(1, 6);
+    expect(outlineAmount(10)).toBe(1);
+    for (let a = 0.01; a <= 0.5; a += 0.01) expect(outlineAmount(a)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01));
   });
 });
 

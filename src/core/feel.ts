@@ -107,9 +107,14 @@ export function ringClicks(times: ArrayLike<number>, n: number) {
   }
   return out;
 }
-/** How strongly a lifted bead shows its selection outline (and the small extra lift that goes with it) at height
- * e: fades in over the top of the rise, so the outline spreads with the lift instead of popping on. */
-export const outlineAmount = (e: number) => { const x = clamp01((e - 0.35) / 0.6); return x * x * (3 - 2 * x); };
+/** A lifted bead's selection outline fades in OUTLINE_DELAY s after its rise ends, over OUTLINE_FADE s: the lift
+ * reads first, then the outline settles on, following the same wave. */
+export const OUTLINE_DELAY = 0.04, OUTLINE_FADE = 0.12;
+/** How strongly a bead shows its selection outline `age` s after it started to lift (0 .. 1, eased). */
+export const outlineAmount = (age: number) => {
+  const x = clamp01((age - LIFT_TIME - OUTLINE_DELAY) / OUTLINE_FADE);
+  return x * x * (3 - 2 * x);
+};
 
 /** Scale of a bead that landed tau s ago: squashes to 0.92 on contact, overshoots a little, rests at 1. */
 export function landScale(tau: number) {

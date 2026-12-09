@@ -120,10 +120,12 @@ export function drawLifted(r: Renderer, t: number) {
       if (!f) continue;
       const c = cells[i * 4 + 2]! | (cells[i * 4 + 3]! << 8);
       if (!c) continue;
-      const e = height(i, t, f);
-      r.sprite(v.tx + (x + 0.5) * s + (f === LIFTED ? wx : 0), v.ty + (y + 0.5 - LIFT * e) * s, s / 2 * (1 + 0.08 * e),
-        pal.subarray(c * 3, c * 3 + 3), 0,
-        f === LIFTED ? outlineAmount(e) : 0, 1, r.symbols[c]); // the outline fades in with the rise
+      const e = height(i, t, f), rad = s / 2 * (1 + 0.08 * e);
+      // The outline fades in just after the rise (outlineAmount). The sprite shader lifts an outlined bead by 0.06 of
+      // its size; that nudge follows the height instead, so the bead doesn't step up again when its outline appears.
+      const sel = f === LIFTED ? outlineAmount(t - liftAt[i]!) : 0, nudge = f === LIFTED ? Math.min(1, Math.max(0, e)) : 0;
+      r.sprite(v.tx + (x + 0.5) * s + (f === LIFTED ? wx : 0), v.ty + (y + 0.5 - LIFT * e) * s - (nudge - sel) * 0.12 * rad, rad,
+        pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.symbols[c]);
     }
   }
 }

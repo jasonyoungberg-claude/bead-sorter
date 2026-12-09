@@ -211,7 +211,7 @@ function land(f: Flight, t: number, silent = false) {
   const progress = g.total[c] ? Math.max(0, g.correct[c]! - incoming[c]!) / g.total[c]! : 0;
   const x = f.dst.kind === 'cell' ? cellScreen(f.dst.i).x : trayTarget(c, 0).x, w = Math.max(1, P.boardRect.w);
   const tray = f.dst.kind === 'tray';
-  sfx.land({ tray, own, progress, pan: ((x - P.boardRect.x) / w * 2 - 1) * 0.35 });
+  sfx.land({ tray, own, progress, pan: ((x - P.boardRect.x) / w * 2 - 1) * 0.35, ago: t - (f.t0 + f.dur) });
   haptic.land(progress, tray);
 }
 

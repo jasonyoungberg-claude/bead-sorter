@@ -10,8 +10,9 @@ let buses: GainNode[] = [];
 /** Pre-rendered sounds: variants of each click, a short pluck for the melody and a longer bell for chords. */
 let bank: { pick: AudioBuffer[]; land: AudioBuffer[]; tray: AudioBuffer[]; knock: AudioBuffer[]; pluck: AudioBuffer;
   bell: AudioBuffer } | null = null;
-let voices = 0, lastVariant = -1, lastClick = 0, lastNote = -1, run = 0, hushUntil = 0, lastMistake = 0;
-const landTimes: number[] = []; // recent landing times (s), for the landing rate
+let voices = 0, lastVariant = -1, lastClick = -1, lastNote = -1, run = 0, hushUntil = 0, lastMistake = 0;
+/** Landings per second lately: a count that decays with RATE_TIME (O(1) per landing, however many land). */
+let landCount = 0, landCountAt = 0;
 
 const PANS = [-0.3, -0.15, 0, 0.15, 0.3];
 const MAX_VOICES = 48;   // clicks are skipped past this many sounds at once (notes and chords always play)
@@ -19,6 +20,10 @@ const CLICK_GAP = 1 / 60; // at most 60 landing clicks a second: denser than tha
 const NOTE_GAP = 0.09;   // at most one melody note per this many seconds
 const RUN_RESET = 0.35;  // a pause this long starts a new run of notes
 const TONE_MIDI = 72, ROOT = 67; // the pluck and bell are rendered at C5; the melody's root is G4
+const RATE_TIME = 0.25;  // seconds the landing rate looks back over
+/** Landing sounds play this long after the bead lands, minus how late the frame noticed it, so they keep their real
+ * spacing when frames are slow or uneven instead of bunching up on frame boundaries. */
+const LOOKAHEAD = 0.04;
 
 export function setSoundEnabled(v: boolean) { enabled = v; }
 export function unlockAudio() {
@@ -151,9 +156,9 @@ function note(buf: AudioBuffer, t: number, semis: number, gain: number, pan = 0,
   play(buf, t, Math.pow(2, (ROOT + semis - TONE_MIDI) / 12), gain, pan, attack, true);
 }
 
-/** A landing, for its sound: into the tray or a hole of its own color, how full that color is now (0..1), and
- * where it is in the stereo field (-1..1). */
-export interface Landing { tray: boolean; own: boolean; progress: number; pan: number }
+/** A landing, for its sound: into the tray or a hole of its own color, how full that color is now (0..1), where it
+ * is in the stereo field (-1..1), and how many seconds ago it landed (the frame loop sees it a little late). */
+export interface Landing { tray: boolean; own: boolean; progress: number; pan: number; ago: number }
 
 export const sfx = {
   /** Picking up beads from the tray. */
@@ -167,25 +172,26 @@ export const sfx = {
     const now = ctx!.currentTime;
     waves.forEach((d, k) => click(bank!.pick, now + d, cents(k * 40), 0.32 * Math.pow(0.8, k)));
   },
-  /** A bead landing in a hole or the tray: one click each (up to 60 a second), quieter the more are landing so a big
-   * move sounds denser rather than louder. Landings in their own color also play the next melody note. */
+  /** A bead landing in a hole or the tray: one click each (up to 60 a second), at its real landing time, quieter the
+   * more clicks play so a big move sounds denser rather than louder. Landings in their own color also play the next
+   * melody note. */
   land(l: Landing) {
     if (!ok()) return;
-    const t = ctx!.currentTime;
-    landTimes.push(t);
-    while (landTimes.length && landTimes[0]! < t - 0.25) landTimes.shift();
+    const now = ctx!.currentTime, t = now + Math.max(0, LOOKAHEAD - Math.max(0, l.ago));
+    landCount = landCount * Math.exp(-Math.max(0, now - landCountAt) / RATE_TIME) + 1; landCountAt = now;
+    // Loudness follows the clicks actually heard: past 60 a second the extra landings are skipped, not heard.
+    const heard = clickGain(Math.min(landCount / RATE_TIME, 1 / CLICK_GAP));
     if (t - lastClick >= CLICK_GAP) {
       lastClick = t;
-      const g = clickGain(landTimes.length / 0.25);
-      if (l.tray) click(bank!.tray, t, 1, 0.34 * g, l.pan);
-      else click(bank!.land, t, l.own ? 1 : 0.92, 0.45 * g, l.pan);
+      if (l.tray) click(bank!.tray, t, 1, 0.34 * heard, l.pan);
+      else click(bank!.land, t, l.own ? 1 : 0.92, 0.45 * heard, l.pan);
     }
     const last = l.progress >= 1; // the bead that finishes its color always gets its note: the home note
     if (l.own && !l.tray && (last || (t - lastNote >= NOTE_GAP && t >= hushUntil))) {
       if (t - lastNote > RUN_RESET) run = 0;
       lastNote = t;
       const k = landingNote(l.progress, run++);
-      const busy = Math.min(1, clickGain(landTimes.length / 0.25) * 1.4); // softer in a long, fast run
+      const busy = Math.min(1, heard * 1.4); // softer in a long, fast run
       note(bank!.pluck, t, noteSemitones(k), last ? 0.08 : (0.05 + 0.025 * l.progress) * busy, l.pan * 0.6);
     }
   },
