@@ -1,7 +1,7 @@
 // Starting layout: every bead begins in a hole of a different color.
 import { groupFill } from './placement.ts';
 import type { Rand } from './placement.ts';
-import type { Level, GameState } from './types.ts';
+import type { Level, GameState, MoveRecord } from './types.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
 export const LAYOUTS = ['blobs', 'groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
@@ -34,10 +34,39 @@ function valueNoise(w: number, h: number, G: number, rand: Rand) {
   };
 }
 
-export function trayPlan(N: number) {
-  const base = Math.max(6, Math.min(40, Math.round(Math.sqrt(N) * 0.6)));
-  const step = Math.max(2, Math.round(base * 0.3));
-  return { base, step, maxCap: base * 4 };
+/**
+ * Tray size for N beads in C colors: the tray starts at 0.2 × N^0.7 slots (at least 6) and every finished color adds
+ * the same step, 25% of the start (at least 2). Colors grow faster than √N on bigger pictures (their color count
+ * barely changes), so the start does too. maxCap is the size once every color is done, so no color is cut short.
+ */
+export function trayPlan(N: number, C: number) {
+  const base = Math.max(6, Math.round(0.2 * N ** 0.7));
+  const step = Math.max(2, Math.round(0.25 * base));
+  return { base, step, maxCap: base + C * step };
+}
+
+/**
+ * Puts a saved game on the current tray plan, so a plan change reaches games already in progress: the tray is the
+ * plan's start plus one step per finished color, and every color-finishing move in the history unlocks one step (so
+ * undo and redo stay in balance). The tray may then hold more beads than it has slots; beads can still leave it.
+ */
+export function applyTrayPlan(level: Level, st: GameState): GameState {
+  const { target } = level, n = level.palette.length / 3;
+  const total = new Uint32Array(n + 1), correct = new Uint32Array(n + 1);
+  for (let i = 0; i < target.length; i++) {
+    const t = target[i]!;
+    if (!t) continue;
+    total[t]!++;
+    if (st.beads[i] === t) correct[t]!++;
+  }
+  let N = 0, C = 0, done = 0;
+  for (let c = 1; c <= n; c++) if (total[c]) { N += total[c]!; C++; if (correct[c] === total[c]) done++; }
+  const plan = trayPlan(N, C);
+  const relock = (r: MoveRecord): MoveRecord => (r.unlock >= 0 ? { ...r, unlock: plan.step } : r);
+  const out: GameState = { ...st, capacity: plan.base + done * plan.step, step: plan.step, maxCap: plan.maxCap };
+  if (st.undo) out.undo = st.undo.map(relock);
+  if (st.redo) out.redo = st.redo.map(relock);
+  return out;
 }
 
 /**
@@ -127,6 +156,8 @@ export function scramble(level: Level, seed: number, layout: Layout = LAYOUTS[0]
   // If one color covers over half the picture, some of its beads can't start elsewhere: then exactly
   // 2 * counts[c] - N of them start in place, the fewest possible (the partner count above reached 0).
   const tray = new Uint32Array(n + 1);
-  const plan = trayPlan(N);
+  let C = 0;
+  for (let c = 1; c <= n; c++) if (counts[c]) C++;
+  const plan = trayPlan(N, C);
   return { beads, tray, capacity: plan.base, step: plan.step, maxCap: plan.maxCap };
 }

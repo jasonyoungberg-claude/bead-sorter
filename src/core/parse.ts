@@ -3,7 +3,7 @@
 import { unpack } from './pack.ts';
 import type { PackedArray, Unpacked } from './pack.ts';
 import { stateFitsLevel } from './game.ts';
-import { isLayout } from './level.ts';
+import { isLayout, applyTrayPlan } from './level.ts';
 import { ok, err, attempt } from './result.ts';
 import type { Result } from './result.ts';
 import { asBoardId, asColor } from './brand.ts';
@@ -95,7 +95,8 @@ export function parseHistory(arr: Int32Array | null, level: Level): Result<MoveR
   return ok(out);
 }
 
-/** A stored game state ('S_<id>' bytes) for `level`: it must fit the level (see stateFitsLevel), history included. */
+/** A stored game state ('S_<id>' bytes) for `level`: it must fit the level (see stateFitsLevel), history included.
+ * Its tray sizes are replaced by the current plan's (applyTrayPlan). */
 export function parseGameState(bytes: Uint8Array, level: Level): Result<GameState, LoadError> {
   const u = unpackBytes(bytes);
   if (!u.ok) return u;
@@ -114,7 +115,7 @@ export function parseGameState(bytes: Uint8Array, level: Level): Result<GameStat
   if (isNum(seed)) st.seed = seed;
   if (isLayout(layout)) st.layout = layout;
   if (!stateFitsLevel(level, st)) return invalid("the beads don't fit the picture");
-  return ok(st);
+  return ok(applyTrayPlan(level, st)); // saves made under an older tray plan get the current one
 }
 
 /**

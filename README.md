@@ -29,7 +29,8 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
   the cursor.
 - Beads in a hole of their own color are fused in place and can't move.
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
-- Finishing every hole of a color unlocks more tray slots.
+- Finishing every hole of a color unlocks more tray slots, the same number for every color of a picture: a quarter
+  of the tray's starting size (which grows with the picture: 6 slots for small ones, about 50 for 2,500 beads).
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
 - The ⋯ menu in the top bar has **Reset progress** once you've made a move (it asks first and offers Undo) and
   **Settings**, so you don't have to go back to the levels.

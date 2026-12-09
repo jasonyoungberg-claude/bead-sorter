@@ -23,9 +23,18 @@ describe('rng', () => {
 });
 
 describe('trayPlan', () => {
-  it('scales with board size within limits', () => {
-    expect(trayPlan(100)).toEqual({ base: 6, step: 2, maxCap: 24 });
-    expect(trayPlan(10000)).toEqual({ base: 40, step: 12, maxCap: 160 });
+  it('starts at 0.2 × N^0.7 and adds a quarter of that per color, with floors of 6 and 2', () => {
+    expect(trayPlan(105, 4)).toEqual({ base: 6, step: 2, maxCap: 14 });
+    expect(trayPlan(250, 11)).toEqual({ base: 10, step: 3, maxCap: 43 });
+    expect(trayPlan(2500, 14)).toEqual({ base: 48, step: 12, maxCap: 216 });
+    expect(trayPlan(44496, 16)).toEqual({ base: 359, step: 90, maxCap: 1799 });
+  });
+  it('lets every color unlock the same step', () => {
+    for (const [N, C] of [[2, 2], [105, 4], [279, 12], [2287, 15], [4096, 256], [1 << 22, 32]] as const) {
+      const p = trayPlan(N, C);
+      expect(p.step).toBeGreaterThanOrEqual(2);
+      expect(p.maxCap).toBe(p.base + C * p.step);
+    }
   });
 });
 
@@ -50,7 +59,7 @@ describe('scramble', () => {
         const f = Math.max(...counts(level.target, n).slice(1)) / N;
         expect(placed / N).toBeLessThan(Math.max(0, 2 * f - 1) + 0.05);
 
-        const plan = trayPlan(N);
+        const plan = trayPlan(N, counts(level.target, n).slice(1).filter(Boolean).length);
         expect(st).toMatchObject({ capacity: plan.base, step: plan.step, maxCap: plan.maxCap });
         expect([...st.tray].every((v) => v === 0)).toBe(true);
 
