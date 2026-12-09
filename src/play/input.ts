@@ -1,4 +1,5 @@
-// Play-screen input: taps and long-presses on board and tray, pan/pinch/wheel, keyboard, toolbar buttons.
+// Play-screen input: taps and long-presses on board and tray, pan/pinch/wheel, keyboard, toolbar buttons. What a board
+// tap means (near misses included) comes from play/tap-target.ts.
 // Long-press (LONG_MS) means "just one bead"; dragging past MOVE_TOL pixels turns a tap into a pan.
 import { $, toast } from '../ui/dom.ts';
 import { sfx, unlockAudio } from '../platform/audio.ts';
@@ -11,8 +12,10 @@ import { afterMove, doUndo } from './moves.ts';
 import { newSelId } from './flights.ts';
 import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
+import { tapTarget, trayBandPx } from './tap-target.ts';
 import type { PlaySel, View } from './state.ts';
 import { asCell, cellAt } from '../core/brand.ts';
+import type { CellIndex } from '../core/brand.ts';
 import { assertNever } from '../core/result.ts';
 
 type Point = { x: number; y: number };
@@ -44,8 +47,20 @@ function tapAt(x: number, y: number, long: boolean) {
   const g = P.game;
   if (!g) return;
   unlockAudio();
-  if (y >= P.tray.y) return tapTray(x, y, long);
+  // Near the tray's top edge, a board selection weighs the holes above against the tray (play/tap-target.ts).
+  if (y >= P.tray.y + trayBandPx()) return tapTray(x, y, long);
   if (y < P.boardRect.y) return;
+  const t = tapTarget(x, y);
+  switch (t.kind) {
+    case 'drop': return dropAt(t.cell, long);
+    case 'pick': return pickAt(t.cell, long);
+    case 'own': if (long) pickAt(t.cell, true); else { setSel(null); sfx.deselect(); } return;
+    case 'tray': return tapTray(x, y, long);
+    case 'none': break;
+    default: assertNever(t);
+  }
+  // Nothing useful in reach (or tap correction off): the cell under the finger, as it always was.
+  if (y >= P.tray.y) return tapTray(x, y, long);
   const v = P.view;
   const bx = Math.floor((x - v.tx) / v.scale), by = Math.floor((y - v.ty) / v.scale);
   if (bx < 0 || by < 0 || bx >= g.w || by >= g.h || !g.target[by * g.w + bx]) {
@@ -57,16 +72,26 @@ function tapAt(x: number, y: number, long: boolean) {
   if (b) {
     if (g.isLocked(i)) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
     if (!long && selHas(i)) { setSel(null); sfx.deselect(); return; }
-    const sel: PlaySel | null = g.selectBoard(i, long);
-    if (!sel) return;
-    sel.id = newSelId();
-    setSel(sel); // the beads rise in waves from here, with their own ticks
-    return;
+    return pickAt(i, long);
   }
   // empty hole
   if (!P.sel) return;
   if (!g.canDrop(P.sel, i)) { errorFx(); return; }
-  const sel = P.sel;
+  dropAt(i, long);
+}
+
+/** Pick up the group of the loose bead in cell i (just that bead on a long press). */
+function pickAt(i: CellIndex, long: boolean) {
+  const sel: PlaySel | null = P.game.selectBoard(i, long);
+  if (!sel) return;
+  sel.id = newSelId();
+  setSel(sel); // the beads rise in waves from here, with their own ticks
+}
+
+/** Drop the selection into the empty hole in cell i, filling its region from there (one bead on a long press). */
+function dropAt(i: CellIndex, long: boolean) {
+  const g = P.game, sel = P.sel;
+  if (!sel || !g.canDrop(sel, i)) { errorFx(); return; }
   const res = g.moveToBoard(sel, i, long);
   if (!res) return;
   // remaining selection

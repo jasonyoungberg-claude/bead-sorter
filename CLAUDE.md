@@ -60,6 +60,8 @@ src/
     folders.ts         Folders and their order (Uploads, by name, Built-in, Debug), board order (in progress by %,
                        untouched, completed; or by name, colors, beads, completion), Next board, Play random.
     graphics.ts        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
+    tap-resolve.ts     Tap correction: which hole, bead group, selection or tray a near-miss tap meant (scored by
+                       where a player aims, priors per action, drops preferred when unsure); its tuning and parser.
     test-boards.ts     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.ts    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
@@ -99,6 +101,7 @@ src/
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
+    dev-tap.ts         Developer menu → Tap correction: sliders for the tuning, Show tap decisions (session only).
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
@@ -117,6 +120,7 @@ src/
     effects.ts         Color-complete ripple, sparkles, win celebration.
     hud.ts             Top bar and tray label.
     input.ts           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
+    tap-target.ts      A board tap's meaning (core/tap-resolve.ts) from its screen point; the tap decisions overlay.
     loop.ts            requestAnimationFrame loop (kick, setArrival).
     menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.ts            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.

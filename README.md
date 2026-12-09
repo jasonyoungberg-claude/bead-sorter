@@ -20,6 +20,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count). Long-press to pick up just one.
 - Tap an empty hole of that color: the selected beads fill that hole and the touching empty holes of the same color.
   Long-press a hole to drop just one bead. Leftover beads stay selected.
+- A tap that just misses still counts: it goes to the nearest hole the selection fits, bead group or tray, judged by
+  where you'd aim for each (a lone bead's center, well inside a big group). A tap in the middle of a bead always
+  means that bead.
 - Beads in a hole of their own color are fused in place and can't move.
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.

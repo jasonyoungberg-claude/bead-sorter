@@ -1,0 +1,113 @@
+import { describe, it, expect } from 'vitest';
+import { Game } from '../../src/core/game.ts';
+import { resolveTap, parseTapTuning, TAP_DEFAULTS } from '../../src/core/tap-resolve.ts';
+import type { TapQuery, TapTuning } from '../../src/core/tap-resolve.ts';
+import type { Selection } from '../../src/core/types.ts';
+import { asCell } from '../../src/core/brand.ts';
+import { makeLevel, makeState } from './helpers.ts';
+
+/** A game from rows of target colors and rows of beads ('.' = empty hole, digits = colors). */
+function board(targets: string[], beads: string[], opts?: { capacity?: number }) {
+  const w = targets[0]!.length, h = targets.length;
+  const t = targets.join('').split('').map(Number), b = beads.join('').split('').map((c) => (c === '.' ? 0 : Number(c)));
+  return new Game(makeLevel(w, h, t, 3), makeState(b, 3, opts));
+}
+
+/** Ask what a tap at (u, v) in cells means, with 2 mm beads unless given. */
+function tap(g: Game, u: number, v: number, sel: Selection | null, more: Partial<TapQuery> = {}, tune: Partial<TapTuning> = {}) {
+  const cells = new Set(sel && sel.src === 'board' ? sel.cells : []);
+  const q: TapQuery = { u, v, cellMm: 2, sel, inSel: (i) => cells.has(i), trayMm: null, ...more };
+  return resolveTap(g, q, { ...TAP_DEFAULTS, ...tune });
+}
+
+describe('tap correction', () => {
+  // A lone loose bead (1) at x = 1 next to a big loose group (2) from x = 2; every hole wants color 3.
+  const lonely = () => board(['3333333', '3333333', '3333333', '3333333', '3333333'],
+    ['..22222', '..22222', '.122222', '..22222', '..22222']);
+
+  it('takes a touch in the middle of a useful cell as is', () => {
+    const d = tap(lonely(), 1.6, 2.4, null);
+    expect(d.how).toBe('direct');
+    expect(d.target).toEqual({ kind: 'pick', cell: 2 * 7 + 1 });
+  });
+
+  it('gives a touch on the line between a lone bead and a big group to the lone bead', () => {
+    const d = tap(lonely(), 2.0, 2.5, null);
+    expect(d.how).toBe('scored');
+    expect(d.target).toEqual({ kind: 'pick', cell: 2 * 7 + 1 });
+  });
+
+  it('gives a touch well inside the big group to the group', () => {
+    const d = tap(lonely(), 3.0, 2.5, null);
+    expect(d.target.kind).toBe('pick');
+    expect(d.target.kind === 'pick' && d.target.cell % 7).toBeGreaterThanOrEqual(2);
+  });
+
+  // Row: a color-2 bead to pick up (x = 0), a loose color-3 bead (x = 1), two holes for color 2 (x = 2, 3), a locked
+  // bead (x = 4) and a hole for color 1 (x = 5).
+  it('drops into the hole when a touch on a bead\'s edge is nearer to a hole the selection fits', () => {
+    const g = board(['112221'], ['23..2.']);
+    const sel = g.selectBoard(asCell(0), false)!;
+    const d = tap(g, 1.85, 0.5, sel);
+    expect(d.target).toEqual({ kind: 'drop', cell: 2 });
+    expect(tap(g, 1.6, 0.5, sel).target).toEqual({ kind: 'pick', cell: 1 }); // the middle of the bead still picks it
+  });
+
+  it('drops into a nearby hole when the touch lands on a locked bead or a wrong-color hole', () => {
+    const g = board(['211122'], ['1...2.']);
+    const sel = g.selectBoard(asCell(0), false)!; // a color-1 bead sitting in a color-2 hole
+    expect(tap(g, 4.5, 0.5, sel).target).toEqual({ kind: 'drop', cell: 3 }); // locked bead at x = 4
+    expect(tap(g, 5.2, 0.5, sel, { cellMm: 1 }).target).toEqual({ kind: 'drop', cell: 3 }); // wrong hole at x = 5
+  });
+
+  it('does nothing new when nothing useful is in reach', () => {
+    const g = board(['211122'], ['1...2.']);
+    const sel = g.selectBoard(asCell(0), false)!;
+    expect(tap(g, 4.5, 0.5, sel, { cellMm: 10 }).target).toEqual({ kind: 'none' });
+    expect(tap(g, 4.5, 0.5, sel, {}, { enabled: false }).how).toBe('off');
+  });
+
+  it('puts the selection down on a tap on its own beads', () => {
+    const g = board(['112221'], ['23..2.']);
+    const sel = g.selectBoard(asCell(0), false)!;
+    expect(tap(g, 0.5, 0.5, sel).target).toEqual({ kind: 'own', cell: 0 });
+  });
+
+  it('weighs the tray against holes near its edge', () => {
+    const g = board(['111', '122'], ['2..', '1..']);
+    const sel = g.selectBoard(asCell(0), false)!;
+    // Just inside the tray, below a hole the selection fits: the hole wins.
+    expect(tap(g, 1.5, 2.2, sel, { trayMm: -0.5 }).target).toEqual({ kind: 'drop', cell: 4 });
+    // Deep in the tray: the tray.
+    expect(tap(g, 1.5, 4, sel, { trayMm: -3.5 }).target).toEqual({ kind: 'tray' });
+  });
+
+  it('weights down a group whose color has nowhere to go', () => {
+    // Color 3's only hole is taken and the tray is full: picking it up can't lead anywhere.
+    const g = board(['1123'], ['3.21'], { capacity: 0 });
+    const d = tap(g, 1, 0.5, null, { cellMm: 1 });
+    const prior = (cell: number) => d.options.find((o) => o.target.kind === 'pick' && o.target.cell === cell)!.prior;
+    expect(prior(0) / prior(3)).toBeCloseTo(0.3);
+  });
+
+  it('keeps the parsed tuning valid', () => {
+    expect(parseTapTuning(null)).toEqual(TAP_DEFAULTS);
+    const t = parseTapTuning({ enabled: false, reachMm: 99, spreadMm: 'x', loseRatio: 3 });
+    expect(t.enabled).toBe(false);
+    expect(t.reachMm).toBe(10);
+    expect(t.spreadMm).toBe(TAP_DEFAULTS.spreadMm);
+    expect(t.loseRatio).toBe(3);
+  });
+});
+
+describe('free hole counts', () => {
+  it('follow moves and undo', () => {
+    const g = board(['1122'], ['22..']);
+    expect([g.free[1], g.free[2], g.freeTotal]).toEqual([0, 2, 2]);
+    const sel = g.selectBoard(asCell(0), false)!;
+    g.moveToBoard(sel, asCell(2), false);
+    expect([g.free[1], g.free[2], g.freeTotal]).toEqual([2, 0, 2]);
+    g.undo();
+    expect([g.free[1], g.free[2], g.freeTotal]).toEqual([0, 2, 2]);
+  });
+});

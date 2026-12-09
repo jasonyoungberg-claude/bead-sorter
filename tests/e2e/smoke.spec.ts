@@ -201,6 +201,41 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('play: a tap that just misses a hole still drops into it', async ({ page }) => {
+  await openBoard(page, 'Little heart');
+  // Empty a hole in the board's left column: pick up a loose bead there (it leaves first) and send it to the tray.
+  const edge = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let y = 0; y < g.h; y++) {
+      const i = y * g.w;
+      if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
+    }
+    return -1;
+  });
+  expect(edge).toBeGreaterThanOrEqual(0);
+  let p = await cellPoint(page, edge);
+  await page.mouse.click(p.x, p.y);
+  const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+  await page.mouse.click(200, trayY);
+  const bead = await page.evaluate((h) => {
+    const g = window.__bs.P.game;
+    return g.beads[h] ? -1 : g.beads.findIndex((b, i) => b === g.target[h] && !g.isLocked(i as CellIndex));
+  }, edge);
+  expect(bead).toBeGreaterThanOrEqual(0);
+  p = await cellPoint(page, bead);
+  await page.mouse.click(p.x, p.y);
+  // Tap just left of the board, a fifth of a bead past the hole's edge: the beads still go into the hole.
+  const before = await page.evaluate(() => window.__bs.P.game.correctTotal);
+  const miss = await page.evaluate((h) => {
+    const { P } = window.__bs, v = P.view;
+    return { x: v.tx - 0.2 * v.scale, y: v.ty + (Math.floor(h / P.game.w) + 0.5) * v.scale };
+  }, edge);
+  expect(miss.x).toBeGreaterThan(0);
+  await page.mouse.click(miss.x, miss.y);
+  expect(await page.evaluate((h) => window.__bs.P.game.beads[h], edge)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.__bs.P.game.correctTotal)).toBeGreaterThan(before);
+});
+
 test('developer menu: unlock, test boards, infinite tray, wrong-color moves, perf overlay', async ({ page }) => {
   await page.click('#settingsBtn');
   await expect(page.locator('#devRow')).toBeHidden();
@@ -211,6 +246,11 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#buildsRow')).toBeVisible(); // on the web, the PR list links to the preview pages
   await expect(page.locator('#devBoards')).toHaveCount(0); // the Debug folder simply shows in developer mode
   for (const id of ['#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
+  // Tap correction's tuning: sliders that last for the session.
+  await page.click('.dev-tap summary');
+  await page.locator('#devTap input[data-k=reachMm]').fill('3');
+  await expect(page.locator('#devTap input[data-k=reachMm] + output')).toHaveText('3 mm');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!).reachMm)).toBe(3);
   await page.click('#devClose');
   await page.click('#settingsClose');
 
@@ -280,6 +320,7 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
   expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!).reachMm)).toBe(4);
 });
 
 test('developer mode lasts for the session only', async ({ page, context }) => {

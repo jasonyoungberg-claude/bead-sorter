@@ -338,6 +338,18 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   background: #000a; color: #d8ffd8; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre;
   pointer-events: none; z-index: 5; }
 .perf.show { display: block; }
+#dev .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
+.dev-tap { border-bottom: 1px solid var(--line); }
+.dev-tap summary { padding: 12px 0; font-size: 14px; cursor: pointer; }
+.dev-tap-row span small { display: block; margin-top: 2px; font-size: 11px; }
+.dev-tap-row output { min-width: 58px; }
+/* Tap decisions overlay (play/tap-target.ts, developer menu) */
+.tap-debug { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.tap-debug .tap-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: #ff3b6b; box-shadow: 0 0 0 2px #fff; }
+.tap-debug .tap-ring { position: absolute; border: 2px solid #3bd1ff; border-radius: 50%; box-shadow: 0 0 0 1px #000a; }
+.tap-debug .tap-text { position: absolute; right: 8px; top: calc(var(--st) + 62px); max-width: 70vw; padding: 6px 8px;
+  border-radius: 8px; background: #000b; color: #fff; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
 
 /* Save management (ui/saves.ts) */
 .saves-row span small { display: block; margin-top: 2px; }

@@ -22,6 +22,8 @@ export class Game {
   /** Holes and correctly placed beads per color, and their totals. */
   declare total: Uint32Array; declare correct: Uint32Array;
   declare N: number; declare correctTotal: number;
+  /** Empty holes per target color, and in all (for tap correction: can a picked-up color go anywhere?). */
+  declare free: Uint32Array; declare freeTotal: number;
   declare trayCount: number; declare doneColors: number; declare colorCount: number;
   /** Scratch space for flood and costOrder. */
   declare mark: Uint32Array; declare gen: number; declare queue: Int32Array;
@@ -43,11 +45,13 @@ export class Game {
     const n = this.n;
     this.total = new Uint32Array(n + 1);
     this.correct = new Uint32Array(n + 1);
-    this.N = 0; this.correctTotal = 0;
+    this.free = new Uint32Array(n + 1);
+    this.N = 0; this.correctTotal = 0; this.freeTotal = 0;
     for (let i = 0; i < this.target.length; i++) {
       const t = this.target[i];
       if (!t) continue;
       this.total[t]++; this.N++;
+      if (!this.beads[i]) { this.free[t]++; this.freeTotal++; }
       if (this.beads[i] === t) { this.correct[t]++; this.correctTotal++; }
     }
     this.trayCount = 0;
@@ -253,13 +257,13 @@ export class Game {
       for (let i = 0; i < k; i++) {
         const j = from[i];
         if (target[j] === c) { this.correct[c]--; this.correctTotal--; }
-        beads[j] = 0;
+        beads[j] = 0; this.free[target[j]]++; this.freeTotal++;
       }
     } else { this.tray[c] -= k; this.trayCount -= k; }
     if (to) {
       for (let i = 0; i < k; i++) {
         const j = to[i];
-        beads[j] = c;
+        beads[j] = c; this.free[target[j]]--; this.freeTotal--;
         if (target[j] === c) { this.correct[c]++; this.correctTotal++; }
       }
     } else { this.tray[c] += k; this.trayCount += k; }
