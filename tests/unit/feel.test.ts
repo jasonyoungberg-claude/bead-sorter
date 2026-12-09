@@ -104,12 +104,12 @@ describe('selection rise', () => {
     }
     expect(ringClicks(ringTimes(3000), 3000).length).toBe(RING_CLICKS); // a big group gets a full ripple, not one click
   });
-  it('fades the outline in just after the bead finishes rising', () => {
-    expect(outlineAmount(0)).toBe(0);
-    expect(outlineAmount(LIFT_TIME)).toBe(0); // still nothing when the rise ends
-    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY)).toBeCloseTo(0, 6);
-    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY + OUTLINE_FADE / 2)).toBeCloseTo(0.5);
-    expect(outlineAmount(LIFT_TIME + OUTLINE_DELAY + OUTLINE_FADE)).toBeCloseTo(1, 6);
+  it('fades the outlines in together, a moment after the whole group has risen', () => {
+    expect(outlineAmount(-1)).toBe(0);
+    expect(outlineAmount(0)).toBe(0); // nothing yet when the last ring is up
+    expect(outlineAmount(OUTLINE_DELAY)).toBeCloseTo(0, 6);
+    expect(outlineAmount(OUTLINE_DELAY + OUTLINE_FADE / 2)).toBeCloseTo(0.5);
+    expect(outlineAmount(OUTLINE_DELAY + OUTLINE_FADE)).toBeCloseTo(1, 6);
     expect(outlineAmount(10)).toBe(1);
     for (let a = 0.01; a <= 0.5; a += 0.01) expect(outlineAmount(a)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01));
   });

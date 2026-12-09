@@ -107,12 +107,12 @@ export function ringClicks(times: ArrayLike<number>, n: number) {
   }
   return out;
 }
-/** A lifted bead's selection outline fades in OUTLINE_DELAY s after its rise ends, over OUTLINE_FADE s: the lift
- * reads first, then the outline settles on, following the same wave. */
+/** A new selection's outlines fade in all at once, OUTLINE_DELAY s after its last ring has finished rising, over
+ * OUTLINE_FADE s: the lift reads first as the motion, then the whole group is marked selected together. */
 export const OUTLINE_DELAY = 0.04, OUTLINE_FADE = 0.12;
-/** How strongly a bead shows its selection outline `age` s after it started to lift (0 .. 1, eased). */
-export const outlineAmount = (age: number) => {
-  const x = clamp01((age - LIFT_TIME - OUTLINE_DELAY) / OUTLINE_FADE);
+/** How strongly the beads of a selection show their outline `a` s after the whole group finished rising (0 .. 1). */
+export const outlineAmount = (a: number) => {
+  const x = clamp01((a - OUTLINE_DELAY) / OUTLINE_FADE);
   return x * x * (3 - 2 * x);
 };
 

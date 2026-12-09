@@ -12,7 +12,7 @@ let bank: { pick: AudioBuffer[]; land: AudioBuffer[]; tray: AudioBuffer[]; knock
   bell: AudioBuffer } | null = null;
 let voices = 0, lastVariant = -1, lastClick = -1, lastNote = -1, run = 0, hushUntil = 0, lastMistake = 0;
 /** Landings per second lately: a count that decays with RATE_TIME (O(1) per landing, however many land). */
-let landCount = 0, landCountAt = 0;
+let landCount = 0, landCountAt = 0, offCount = 0, offCountAt = 0, lastOff = -1;
 
 const PANS = [-0.3, -0.15, 0, 0.15, 0.3];
 const MAX_VOICES = 48;   // clicks are skipped past this many sounds at once (notes and chords always play)
@@ -183,8 +183,9 @@ export const sfx = {
     const heard = clickGain(Math.min(landCount / RATE_TIME, 1 / CLICK_GAP));
     if (t - lastClick >= CLICK_GAP) {
       lastClick = t;
-      if (l.tray) click(bank!.tray, t, 1, 0.34 * heard, l.pan);
-      else click(bank!.land, t, l.own ? 1 : 0.92, 0.45 * heard, l.pan);
+      // Half as loud as a lone click: every bead also gets a takeoff click (takeoff), and the pair is the bead's sound.
+      if (l.tray) click(bank!.tray, t, 1, 0.17 * heard, l.pan);
+      else click(bank!.land, t, l.own ? 1 : 0.92, 0.225 * heard, l.pan);
     }
     const last = l.progress >= 1; // the bead that finishes its color always gets its note: the home note
     if (l.own && !l.tray && (last || (t - lastNote >= NOTE_GAP && t >= hushUntil))) {
@@ -194,6 +195,17 @@ export const sfx = {
       const busy = Math.min(1, heard * 1.4); // softer in a long, fast run
       note(bank!.pluck, t, noteSemitones(k), last ? 0.08 : (0.05 + 0.025 * l.progress) * busy, l.pan * 0.6);
     }
+  },
+  /** A bead leaving for its flight: a light pickup click at half volume, the start of the bead's start-and-stop
+   * pair (the landing is the stop). Same rules as landings: at its real time, at most 60 a second, softer when dense.
+   * ago: seconds since it left. */
+  takeoff(pan: number, ago: number) {
+    if (!ok()) return;
+    const now = ctx!.currentTime, t = now + Math.max(0, LOOKAHEAD - Math.max(0, ago));
+    offCount = offCount * Math.exp(-Math.max(0, now - offCountAt) / RATE_TIME) + 1; offCountAt = now;
+    if (t - lastOff < CLICK_GAP) return;
+    lastOff = t;
+    click(bank!.pick, t, 0.9, 0.16 * clickGain(Math.min(offCount / RATE_TIME, 1 / CLICK_GAP)), pan);
   },
   /** A tap that can't be used (wrong hole, full tray): a soft, dull knock, not a scolding. */
   mistake() {

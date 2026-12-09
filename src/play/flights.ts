@@ -194,7 +194,8 @@ function launch(s: Stream, t0: number, instant = false) {
   const f: Flight = { c, src, dst, t0, dur: flightDur(Math.hypot(dp.x - sp.x, dp.y - sp.y)) };
   if (dst.kind === 'cell') { renderer.setBead(dst.i, c); setArrival(dst.i, instant ? 0 : t0 + f.dur); }
   if (instant || k % s.sparse) { land(f, t0, true); return; }
-  P.flights.push(f); // no sound on take-off: the pickup already had one, and the landing gets the next
+  P.flights.push(f);
+  sfx.takeoff(((sp.x - P.boardRect.x) / Math.max(1, P.boardRect.w) * 2 - 1) * 0.35, now() - t0); // half-volume start click
 }
 
 function land(f: Flight, t: number, silent = false) {

@@ -17,12 +17,15 @@ export const LIFT = 0.14; // how far a lifted bead rises, in cells
 const RISE = LIFT_TIME, FALL = FALL_TIME; // seconds
 const WIGGLE = 0.16; // seconds of the side-to-side wiggle when a tap can't use the selection
 
+/** Per cell: when its selection's last ring finished rising; its outline fades in from then (outlineAmount). */
+let risenAt: Float32Array = null!;
 let rings = new Float64Array(64); // ring start times (core/feel.ts ringTimes), grown as deeper groups need
 let game: Game | null = null, liftAt: Float32Array = null!, falling: number[] | null = null, fallEnd = 0, riseEnd = 0, wiggleAt = -1;
 function ensure() {
   if (game === P.game) return;
   game = P.game; falling = null; fallEnd = riseEnd = 0;
   liftAt = game ? new Float32Array(game.w * game.h) : null!;
+  risenAt = game ? new Float32Array(game.w * game.h) : null!;
 }
 
 /** Switch the lifted selection from old to sel (either may be null or a tray selection). New cells rise in rings
@@ -42,7 +45,7 @@ export function changeLift(old: PlaySel | null, sel: PlaySel | null) {
   let fresh = 0;
   if (board) for (let k = 0; k < sel.cells.length; k++) {
     const j = sel.cells[k]!;
-    if (f[j] !== LIFTED) { liftAt[j] = t + at[sel.depth ? sel.depth[k]! : 0]!; fresh++; }
+    if (f[j] !== LIFTED) { liftAt[j] = t + at[sel.depth ? sel.depth[k]! : 0]!; risenAt[j] = t + at[maxD]! + RISE; fresh++; }
     r.setFlag(j, KEEP);
   }
   if (old && old.src === 'board') {
@@ -121,9 +124,9 @@ export function drawLifted(r: Renderer, t: number) {
       const c = cells[i * 4 + 2]! | (cells[i * 4 + 3]! << 8);
       if (!c) continue;
       const e = height(i, t, f), rad = s / 2 * (1 + 0.08 * e);
-      // The outline fades in just after the rise (outlineAmount). The sprite shader lifts an outlined bead by 0.06 of
-      // its size; that nudge follows the height instead, so the bead doesn't step up again when its outline appears.
-      const sel = f === LIFTED ? outlineAmount(t - liftAt[i]!) : 0, nudge = f === LIFTED ? Math.min(1, Math.max(0, e)) : 0;
+      // Outlines fade in together once the whole group is up (outlineAmount). The sprite shader lifts an outlined bead
+      // by 0.06 of its size; that nudge follows the height instead, so the bead doesn't step up when its outline shows.
+      const sel = f === LIFTED ? outlineAmount(t - risenAt[i]!) : 0, nudge = f === LIFTED ? Math.min(1, Math.max(0, e)) : 0;
       r.sprite(v.tx + (x + 0.5) * s + (f === LIFTED ? wx : 0), v.ty + (y + 0.5 - LIFT * e) * s - (nudge - sel) * 0.12 * rad, rad,
         pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.symbols[c]);
     }
