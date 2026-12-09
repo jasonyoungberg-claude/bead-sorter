@@ -1,5 +1,6 @@
 // Game feel tuning: timings, motion curves and the landing melody, as pure functions the play screen, sound and
 // haptics share. Routine motion stays short and eased out; spectacle is kept for finishing a color and the picture.
+import { assertNever } from './result.ts';
 
 /** Seconds. Lift: a short dip (anticipation), then a rise with a small overshoot. */
 export const LIFT_TIME = 0.17;
@@ -107,13 +108,21 @@ export function ringClicks(times: ArrayLike<number>, n: number) {
   }
   return out;
 }
-/** A new selection's outlines fade in on every bead at once, over the second half of its lift wave: from halfway
- * through the wave (its rings plus one rise) to when the last ring is up, but never faster than OUTLINE_MIN_FADE s. */
-export const OUTLINE_MIN_FADE = 0.1;
+/** When a new selection's outlines fade in, on every bead at once: right at the tap (over OUTLINE_START_FADE s),
+ * over the second half of the lift wave, or once the last ring is up. Never faster than OUTLINE_MIN_FADE s. */
+export const OUTLINE_TIMINGS = ['start', 'middle', 'end'] as const;
+export type OutlineTiming = (typeof OUTLINE_TIMINGS)[number];
+export const OUTLINE_TIMING: OutlineTiming = 'start';
+export const OUTLINE_MIN_FADE = 0.1, OUTLINE_START_FADE = 0.12;
 /** When a selection's outline fade starts and ends, in s from the tap, for a wave whose last ring starts at `last`. */
-export function outlineSpan(last: number) {
+export function outlineSpan(last: number, when: OutlineTiming = OUTLINE_TIMING) {
   const end = Math.max(0, last) + LIFT_TIME;
-  return { from: Math.min(end / 2, end - OUTLINE_MIN_FADE), to: end };
+  switch (when) {
+    case 'start': return { from: 0, to: OUTLINE_START_FADE };
+    case 'middle': return { from: Math.min(end / 2, end - OUTLINE_MIN_FADE), to: end };
+    case 'end': return { from: end + 0.04, to: end + 0.04 + OUTLINE_MIN_FADE };
+    default: return assertNever(when);
+  }
 }
 /** How strongly the beads of a selection show their outline `a` s after the tap (0 .. 1, eased), for its span. */
 export const outlineAmount = (a: number, span: { from: number; to: number }) => {

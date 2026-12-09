@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   liftCurve, fallCurve, fallStart, jumpCurve, ringGap, ringTimes, ringClicks, outlineAmount, RING_STEP,
-  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, OUTLINE_MIN_FADE, outlineSpan, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, OUTLINE_MIN_FADE, OUTLINE_START_FADE, OUTLINE_TIMINGS, outlineSpan, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -104,17 +104,24 @@ describe('selection rise', () => {
     }
     expect(ringClicks(ringTimes(3000), 3000).length).toBe(RING_CLICKS); // a big group gets a full ripple, not one click
   });
-  it('fades the outlines in together over the second half of the wave', () => {
-    const big = outlineSpan(0.6);
-    expect(big.to).toBeCloseTo(0.6 + LIFT_TIME); // fully on when the last ring is up
-    expect(big.from).toBeCloseTo((0.6 + LIFT_TIME) / 2); // starting halfway through the wave
-    const one = outlineSpan(0); // a single bead: never a pop
-    expect(one.to - one.from).toBeGreaterThanOrEqual(OUTLINE_MIN_FADE - 1e-9);
-    expect(outlineAmount(big.from - 0.01, big)).toBe(0);
-    expect(outlineAmount((big.from + big.to) / 2, big)).toBeCloseTo(0.5);
-    expect(outlineAmount(big.to, big)).toBeCloseTo(1, 6);
-    expect(outlineAmount(10, big)).toBe(1);
-    for (let a = 0.01; a <= 1; a += 0.01) expect(outlineAmount(a, big)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01, big));
+  it('fades the outlines in together: at the tap by default, or mid-wave, or at the end', () => {
+    const now = outlineSpan(0.6);
+    expect(now.from).toBe(0); // the default: right at the tap, whatever the group
+    expect(now.to).toBeCloseTo(OUTLINE_START_FADE);
+    expect(outlineSpan(0.01)).toEqual(now);
+    const mid = outlineSpan(0.6, 'middle');
+    expect(mid.to).toBeCloseTo(0.6 + LIFT_TIME); // fully on when the last ring is up
+    expect(mid.from).toBeCloseTo((0.6 + LIFT_TIME) / 2); // starting halfway through the wave
+    expect(outlineSpan(0.6, 'end').from).toBeGreaterThan(0.6 + LIFT_TIME);
+    for (const w of OUTLINE_TIMINGS) {
+      const one = outlineSpan(0, w); // a single bead: never a pop
+      expect(one.to - one.from).toBeGreaterThanOrEqual(OUTLINE_MIN_FADE - 1e-9);
+    }
+    expect(outlineAmount(mid.from - 0.01, mid)).toBe(0);
+    expect(outlineAmount((mid.from + mid.to) / 2, mid)).toBeCloseTo(0.5);
+    expect(outlineAmount(mid.to, mid)).toBeCloseTo(1, 6);
+    expect(outlineAmount(10, mid)).toBe(1);
+    for (let a = 0.01; a <= 1; a += 0.01) expect(outlineAmount(a, mid)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01, mid));
   });
 });
 
