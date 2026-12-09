@@ -9,11 +9,13 @@ export const LIFT_DIP = 0.22;
 export const FALL_TIME = 0.14;
 /** Seconds between rings of a rising selection, and the cap on the whole wave. */
 export const RING_STEP = 0.02, RING_SPREAD = 0.3;
-/** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing smoothly to a
- * steady LAUNCH_STEADY for LAUNCH_HOLD beads, after which the launch rate doubles every LAUNCH_DOUBLE s for as long
- * as the move lasts, whatever its size (no cap). A steady start lets fast players have several colors in the air
- * at once. */
-export const LAUNCH_START = 0.06, LAUNCH_STEADY = 0.03, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_DOUBLE = 1;
+/** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing (over about
+ * LAUNCH_EASE s) toward a steady LAUNCH_STEADY, and from about LAUNCH_TURN s the launch rate doubles every
+ * LAUNCH_DOUBLE s for as long as the move lasts, whatever its size (no cap). The turn into doubling is blended over
+ * about LAUNCH_BLEND s, so the pace never changes with a corner. A steady start lets fast players have several
+ * colors in the air at once. */
+export const LAUNCH_START = 0.06, LAUNCH_STEADY = 0.03, LAUNCH_EASE = 0.2, LAUNCH_TURN = 1.3, LAUNCH_BLEND = 0.4;
+export const LAUNCH_DOUBLE = 1;
 /** Seconds a landing melody note rings (chords ring longer), and how long notes stay quiet after a chord. */
 export const NOTE_RING = 0.4, CHORD_HUSH = 0.5;
 /** Pause between the last bead of a color landing and its ripple, chord and haptic (a beat of stillness). */
@@ -50,13 +52,16 @@ export function flightTime(dist: number, reduced = false) {
 /** Height of a flight's arc at its middle, in CSS px: a shallow throw. */
 export const flightArc = (dist: number, reduced = false) => (reduced ? 0 : Math.min(44, Math.max(0, dist) * 0.16));
 
-const easeGap = (k: number) => LAUNCH_STEADY + (LAUNCH_START - LAUNCH_STEADY) * Math.exp(-Math.max(0, k) / LAUNCH_EASE);
-/** Seconds between the launch of bead k of a move and bead k + 1. One smooth curve: slow at first, easing to a
- * steady pace, then speeding up past LAUNCH_HOLD beads so the rate doubles every LAUNCH_DOUBLE s. A rate
- * r(t) = 2^(t / D) / S launches N(t) = D (2^(t / D) - 1) / (S ln 2) beads by time t, so after j beads the gap is
- * S / (1 + j S ln 2 / D): it starts with no visible step and depends only on k, never on the move's size. */
-export function launchGap(k: number) {
-  return easeGap(k) / (1 + (LAUNCH_STEADY * Math.LN2 / LAUNCH_DOUBLE) * Math.max(0, k - LAUNCH_HOLD));
+/** Smooth ramp: 0 well before x = 0, x well after, blended over about w (softplus). */
+const softRamp = (x: number, w: number) => Math.max(x, 0) + w * Math.log1p(Math.exp(-Math.abs(x) / w));
+/** Seconds until the next launch, for a bead launched t s after its move's first. One smooth curve in time:
+ * gap(t) = S · (1 + (A/S − 1) e^(−t/E)) · 2^(−(softRamp(t − T) − softRamp(−T)) / D). The first factor eases from A to
+ * S; the second is 1 at the start and halves the gap every D s once t is well past T (the rate doubles). Both
+ * have smooth slopes, so the pace never turns a corner, and it depends only on time, never on the move's size. */
+export function launchGap(t: number) {
+  const u = Math.max(0, t), S = LAUNCH_STEADY, ease = 1 + (LAUNCH_START / S - 1) * Math.exp(-u / LAUNCH_EASE);
+  const ramp = softRamp(u - LAUNCH_TURN, LAUNCH_BLEND) - softRamp(-LAUNCH_TURN, LAUNCH_BLEND);
+  return S * ease * 2 ** (-ramp / LAUNCH_DOUBLE);
 }
 
 /** Scale of a bead that landed tau s ago: squashes to 0.92 on contact, overshoots a little, rests at 1. */

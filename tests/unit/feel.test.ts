@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
-  landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_HOLD,
+  landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
 
@@ -38,29 +38,25 @@ describe('flights', () => {
   /** Launch times of beads 0 .. n - 1 of a move. */
   const times = (n: number) => {
     const at = new Float64Array(n);
-    for (let k = 1; k < n; k++) at[k] = at[k - 1]! + launchGap(k - 1);
+    for (let k = 1; k < n; k++) at[k] = at[k - 1]! + launchGap(at[k - 1]!);
     return at;
   };
-  it('launches start slow and ease to a steady pace, without steps', () => {
+  it('launches start slow and ease to about the steady pace before speeding up', () => {
     expect(launchGap(0)).toBeCloseTo(LAUNCH_START);
-    expect(launchGap(LAUNCH_HOLD)).toBeCloseTo(LAUNCH_STEADY, 2);
-    for (let k = 1; k < 5000; k++) {
-      expect(launchGap(k)).toBeLessThanOrEqual(launchGap(k - 1));
-      expect(launchGap(k - 1) - launchGap(k)).toBeLessThan(0.015); // no visible jump in pace
-    }
+    expect(launchGap(0.8)).toBeGreaterThan(LAUNCH_STEADY * 0.85);
+    expect(launchGap(0.8)).toBeLessThan(LAUNCH_STEADY * 1.15);
+    for (let t = 0.01; t < 20; t += 0.01) expect(launchGap(t)).toBeLessThan(launchGap(t - 0.01));
     const ten = times(10)[9]!;
     expect(ten).toBeGreaterThan(9 * LAUNCH_STEADY); // a small move starts slower than the steady pace
     expect(ten).toBeLessThan(9 * LAUNCH_START);
   });
-  it('after the hold, the launch rate doubles every LAUNCH_DOUBLE s, whatever the move size', () => {
-    const at = times(200_000), t0 = at[LAUNCH_HOLD]!;
-    const rateAt = (t: number) => { // launches per second around time t
-      let k = LAUNCH_HOLD;
-      while (k < at.length - 2 && at[k]! < t) k++;
-      return 1 / launchGap(k);
-    };
-    for (const s of [1, 2, 4, 6]) {
-      expect(rateAt(t0 + s + LAUNCH_DOUBLE) / rateAt(t0 + s)).toBeCloseTo(2, 1);
+  it('the pace never turns a corner: the slope of log(gap) changes smoothly', () => {
+    const dt = 0.01, slope = (t: number) => (Math.log(launchGap(t + dt)) - Math.log(launchGap(t))) / dt;
+    for (let t = 0; t < 6; t += dt) expect(Math.abs(slope(t + dt) - slope(t))).toBeLessThan(0.1);
+  });
+  it('well after the turn, the launch rate doubles every LAUNCH_DOUBLE s, whatever the move size', () => {
+    for (const t of [LAUNCH_TURN + 2.5, 6, 10, 15]) {
+      expect(launchGap(t) / launchGap(t + LAUNCH_DOUBLE)).toBeCloseTo(2, 2);
     }
   });
   it('has no cap: more beads take longer, a little longer for each tenfold', () => {
