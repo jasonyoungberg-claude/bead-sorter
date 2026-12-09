@@ -1,8 +1,8 @@
 // Tap correction: what a tap on the board most likely meant. Only useful options near the touch count (holes the
 // selection can drop into, loose bead groups, the selection itself, the tray). Each scores its closeness to where a
-// player would aim for it (well inside a big group, the center of a lone bead) times a prior for that kind of action,
-// and a drop wins unless an option that loses the selection scores clearly higher. A touch in the middle of a useful
-// cell always means that cell. Pure: play/tap-target.ts feeds it the touch and the tuning.
+// player would aim for it (well inside a big group, the middle line of a thin arm, the center of a lone bead) times a
+// prior for that kind of action, and a drop wins unless an option that loses the selection scores clearly higher. A
+// touch in the middle of a useful cell always means that cell. Pure: play/tap-target.ts feeds it the touch and tuning.
 import type { Game } from './game.ts';
 import type { Selection } from './types.ts';
 import { asCell } from './brand.ts';
@@ -186,8 +186,20 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     }
   }
 
-  // Per group: deepest cell, then the nearest aim point (cells at least `margin` deep, or the deepest a thin group
-  // has) and the group's cell nearest the touch (where a drop fills from, or a pickup starts).
+  // A ridge cell is at least as deep as every neighbour in its group: the middle line of a thin arm or a lone bead.
+  const ridge = (i: number, x: number, y: number) => {
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
+      for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
+        const jj = ny * W + nx;
+        if (label[jj] === label[i] && dep[jj] > dep[i] + 1e-6) return false;
+      }
+    }
+    return true;
+  };
+
+  // Per group: deepest cell, then the nearest aim point and the group's cell nearest the touch (where a drop fills
+  // from, or a pickup starts). Aim points are the cells at least `margin` deep (or as deep as the group gets), and
+  // the ridge cells: a player aims at the middle of a thin arm, not at the thick part of its group far away.
   const G = labelCode.length;
   const maxDep = new Float32Array(G), aimD2 = new Float64Array(G).fill(Infinity);
   const near = new Float64Array(G).fill(Infinity), nearC = new Float64Array(G).fill(Infinity), nearCell = new Int32Array(G);
@@ -197,7 +209,7 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     if (L < 0) continue;
     const x = i % W, y = (i - x) / W, bx = x0 + x, by = y0 + y;
     const ex = q.u - (bx + 0.5), ey = q.v - (by + 0.5), d2 = ex * ex + ey * ey;
-    if (dep[i] >= Math.min(margin, maxDep[L]) - 1e-6 && d2 < aimD2[L]) aimD2[L] = d2;
+    if (d2 < aimD2[L] && (dep[i] >= Math.min(margin, maxDep[L]) - 1e-6 || ridge(i, x, y))) aimD2[L] = d2;
     const rx = Math.max(bx - q.u, 0, q.u - bx - 1), ry = Math.max(by - q.v, 0, q.v - by - 1), r = Math.hypot(rx, ry);
     if (r < near[L] || (r === near[L] && d2 < nearC[L])) { near[L] = r; nearC[L] = d2; nearCell[L] = by * w + bx; }
   }

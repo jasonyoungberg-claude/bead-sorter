@@ -111,3 +111,31 @@ describe('free hole counts', () => {
     expect([g.free[1], g.free[2], g.freeTotal]).toEqual([0, 2, 2]);
   });
 });
+
+describe('tap correction: thin arms', () => {
+  it('aims at the middle of a thin arm: a tap on the arm picks its group, not a lone bead nearby', () => {
+    // A 6x6 block of loose color-2 beads with a 2-wide arm along the bottom; a lone color-1 bead sits in the arm.
+    const g = board([
+      '333333333333',
+      '333333333333',
+      '333333333333',
+      '333333333333',
+      '333333333333',
+      '333333333333',
+      '333333333333',
+      '333333333333',
+    ], [
+      '222222......',
+      '222222......',
+      '222222......',
+      '222222......',
+      '222222......',
+      '222222......',
+      '22222222122.',
+      '22222222222.',
+    ]);
+    // On the arm bead at x = 10, y = 7, 0.3 of a bead off its center (outside the direct-hit zone).
+    const d = tap(g, 10.8, 7.5, null);
+    expect(d.target).toEqual({ kind: 'pick', cell: 7 * 12 + 10 });
+  });
+});
