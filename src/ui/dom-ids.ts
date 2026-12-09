@@ -133,6 +133,7 @@ export interface ElementIds {
   devPerf: 'input';
   devAnyHole: 'input';
   devTapShow: 'input';
+  devTapMouse: 'input';
   devTapBtn: 'button';
   buildsRow: 'div';
   buildsBtn: 'button';

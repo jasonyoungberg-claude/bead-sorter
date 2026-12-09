@@ -14,7 +14,8 @@ import { afterMove, doUndo } from './moves.ts';
 import { newSelId } from './flights.ts';
 import { kick } from './loop.ts';
 import { perfNote } from './perf.ts';
-import { tapTarget, trayBandPx } from './tap-target.ts';
+import { tapTarget, trayBandPx, correctsPointer } from './tap-target.ts';
+import type { TapTarget } from '../core/tap-resolve.ts';
 import type { PlaySel, View } from './state.ts';
 import { asCell, cellAt } from '../core/brand.ts';
 import type { CellIndex } from '../core/brand.ts';
@@ -27,8 +28,9 @@ type Point = { x: number; y: number };
  * then a pan; a second finger makes it a pinch, and lifting one of two turns the pinch back into a pan.
  */
 type Gesture =
-  /** Down at (sx, sy) at time t0; `timer` fires the long press. */
-  | { type: 'tap'; sx: number; sy: number; t0: number; long: boolean; timer: ReturnType<typeof setTimeout> }
+  /** Down at (sx, sy) at time t0; `timer` fires the long press; `mouse`: a mouse button, not a finger or pen. */
+  | { type: 'tap'; sx: number; sy: number; t0: number; long: boolean; timer: ReturnType<typeof setTimeout>;
+    mouse: boolean }
   /** Last position and time, and the smoothed velocity (px/s) for the fling when it ends. */
   | { type: 'pan'; lx: number; ly: number; lt: number; vx: number; vy: number }
   /** Finger distance and midpoint, and the view, when the pinch started. */
@@ -42,21 +44,23 @@ function errorFx() { wiggle(); sfx.mistake(); haptic.mistake(); }
 function deselect() { setSel(null); sfx.deselect(); haptic.deselect(); }
 
 /** A tap or long-press at screen point (x, y), timed for the performance overlay. */
-function handleTap(x: number, y: number, long: boolean) {
+function handleTap(x: number, y: number, long: boolean, mouse: boolean) {
   const t0 = performance.now();
-  tapAt(x, y, long);
+  tapAt(x, y, long, mouse);
   perfNote('tap', performance.now() - t0);
 }
 
-function tapAt(x: number, y: number, long: boolean) {
+function tapAt(x: number, y: number, long: boolean, mouse: boolean) {
   const g = P.game;
   if (!g) return;
   unlockAudio();
   if (skipWin()) return;
+  // A mouse click is precise: it skips tap correction (unless the developer menu forces it).
+  const fix = correctsPointer(mouse);
   // Near the tray's top edge, a board selection weighs the holes above against the tray (play/tap-target.ts).
-  if (y >= P.tray.y + trayBandPx()) return tapTray(x, y, long);
+  if (y >= P.tray.y + (fix ? trayBandPx() : 0)) return tapTray(x, y, long);
   if (y < P.boardRect.y) return;
-  const t = tapTarget(x, y);
+  const t: TapTarget = fix ? tapTarget(x, y) : { kind: 'none' };
   switch (t.kind) {
     case 'drop': return dropAt(t.cell, long);
     case 'pick': return pickAt(t.cell, long);
@@ -174,9 +178,11 @@ function initPointer() {
     P.vel = null; P.viewAnim = null;
     if (pointers.size === 1) {
       const timer = setTimeout(() => {
-        if (gest && gest.type === 'tap') { gest.long = true; haptic.long(); handleTap(gest.sx, gest.sy, true); }
+        if (gest?.type !== 'tap') return;
+        gest.long = true; haptic.long(); handleTap(gest.sx, gest.sy, true, gest.mouse);
       }, LONG_MS);
-      gest = { type: 'tap', sx: e.clientX, sy: e.clientY, t0: performance.now(), long: false, timer };
+      gest = { type: 'tap', sx: e.clientX, sy: e.clientY, t0: performance.now(), long: false, timer,
+        mouse: e.pointerType === 'mouse' };
     } else if (pointers.size === 2) {
       if (gest && gest.type === 'tap') clearTimeout(gest.timer);
       const [a, b] = [...pointers.values()] as [Point, Point];
@@ -213,7 +219,7 @@ function initPointer() {
     switch (gest.type) {
       case 'tap':
         clearTimeout(gest.timer);
-        if (!gest.long && e.type === 'pointerup') handleTap(gest.sx, gest.sy, false);
+        if (!gest.long && e.type === 'pointerup') handleTap(gest.sx, gest.sy, false, gest.mouse);
         gest = null;
         break;
       case 'pan':

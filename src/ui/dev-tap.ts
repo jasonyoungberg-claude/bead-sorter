@@ -1,6 +1,6 @@
 // Developer menu → Tap correction: the Show tap decisions switch (each tap's scores, play/tap-target.ts, and the
-// borders where a tap's meaning changes, play/tap-map.ts) and its own screen of sliders for core/tap-resolve.ts's
-// tuning. Kept for the session (sessionStorage 'bs-dev-tap'), like the rest of the developer menu; outside developer
+// borders where a tap's meaning changes, play/tap-map.ts), Correct mouse clicks (normally touch only) and a screen of
+// sliders for core/tap-resolve.ts's tuning. Kept for the session (sessionStorage 'bs-dev-tap'), like the rest of the developer menu; outside developer
 // mode every tap uses TAP_DEFAULTS.
 import { $ } from './dom.ts';
 import { devActive, closeDev } from './dev.ts';
@@ -9,7 +9,7 @@ import type { TapNumber, TapTuning } from '../core/tap-resolve.ts';
 import { setTapMap } from '../play/tap-map.ts';
 
 const KEY = 'bs-dev-tap';
-let tune: TapTuning = { ...TAP_DEFAULTS }, show = false;
+let tune: TapTuning = { ...TAP_DEFAULTS }, show = false, mouse = false;
 
 /** Each number's label, how its value is shown, and a short explanation. */
 const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: number) => string, help: string]>> = {
@@ -31,26 +31,29 @@ const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: numbe
 export function tapTuning(): Readonly<TapTuning> { return devActive() ? tune : TAP_DEFAULTS; }
 /** Whether the play screen shows how each tap was decided and draws where tap decisions change. */
 export function showTapDecisions() { return devActive() && show; }
+/** Whether mouse clicks get tap correction too (normally only touch), for trying it on a computer. */
+export function correctMouseClicks() { return devActive() && mouse; }
 
 function load() {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(KEY) || '{}');
     tune = parseTapTuning(raw);
     const o = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-    show = o['show'] === true;
-  } catch { tune = { ...TAP_DEFAULTS }; show = false; }
+    show = o['show'] === true; mouse = o['mouse'] === true;
+  } catch { tune = { ...TAP_DEFAULTS }; show = mouse = false; }
 }
 function save() {
-  try { sessionStorage.setItem(KEY, JSON.stringify({ ...tune, show })); } catch {}
+  try { sessionStorage.setItem(KEY, JSON.stringify({ ...tune, show, mouse })); } catch {}
   setTapMap(showTapDecisions());
 }
 
 /** Back to the defaults (Reset, and Hide menu in ui/dev.ts). */
-export function resetTapTuning() { tune = { ...TAP_DEFAULTS }; show = false; save(); sync(); }
+export function resetTapTuning() { tune = { ...TAP_DEFAULTS }; show = mouse = false; save(); sync(); }
 
 /** Bring the controls in line with the values. */
 function sync() {
   $('devTapShow').checked = show;
+  $('devTapMouse').checked = mouse;
   for (const el of $('devTap').querySelectorAll<HTMLInputElement>('input[data-k]')) {
     const k = el.dataset['k'];
     if (k === 'enabled') { el.checked = tune.enabled; continue; }
@@ -86,6 +89,7 @@ export function initDevTap() {
     save(); sync();
   });
   $('devTapShow').addEventListener('change', (e) => { show = (e.target as HTMLInputElement).checked; save(); });
+  $('devTapMouse').addEventListener('change', (e) => { mouse = (e.target as HTMLInputElement).checked; save(); });
   $('devTapBtn').addEventListener('click', openTune);
   $('devTapBack').addEventListener('click', closeTune);
   $('devTapScreen').addEventListener('click', (e) => { if ((e.target as Element).id === 'devTapScreen') closeTune(); });

@@ -1,12 +1,16 @@
 // What a tap on the board means (core/tap-resolve.ts) from its screen point, and the developer overlay that shows how
 // each tap was decided (Developer menu → Tap correction → Show tap decisions).
 import { $ } from '../ui/dom.ts';
-import { tapTuning, showTapDecisions } from '../ui/dev-tap.ts';
+import { tapTuning, showTapDecisions, correctMouseClicks } from '../ui/dev-tap.ts';
 import { resolveTap } from '../core/tap-resolve.ts';
 import type { TapDecision, TapOption, TapTarget } from '../core/tap-resolve.ts';
 import { P } from './state.ts';
 import { selHas } from './selection.ts';
 import { boardToScreen, cellCenter } from './view.ts';
+
+/** Whether a tap gets tap correction: touch and pen always, a mouse click only when the developer menu forces it
+ * (a cursor is precise, and correcting it would only surprise). */
+export function correctsPointer(mouse: boolean) { return !mouse || correctMouseClicks(); }
 
 /** How far into the tray a tap still weighs the board's holes against the tray, in CSS px (0: none). */
 export function trayBandPx() {
