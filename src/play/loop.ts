@@ -4,7 +4,7 @@ import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
 import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';
-import { presenting } from './effects.ts';
+import { presenting, drawJumps } from './effects.ts';
 import { fpsCap, pixelRatio } from '../ui/graphics.ts';
 import { frameLimiter } from '../core/graphics.ts';
 import { perfFrame } from './perf.ts';
@@ -74,6 +74,7 @@ function frame(ts: number) {
     r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0, ta);
   }
   drawLifted(r, t);
+  drawJumps(r, t);
   drawFlights(r, t);
   // sparkles
   const sk = [];

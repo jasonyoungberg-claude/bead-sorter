@@ -29,6 +29,7 @@ precision highp float; precision highp int; precision highp usampler2D; precisio
 uniform usampler2D uCells; uniform usampler2D uFlags; uniform sampler2D uAnim; uniform sampler2D uPal;
 uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvasH; uniform float uTime;
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
+uniform bool uFlashJump; // the ripple's beads jump as sprites (play/effects.ts), leaving their holes, from uLiftMin up
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
 uniform bool uSmooth; // anti-alias the borders between cells (off only for boards at the GPU's texture size limit)
@@ -56,6 +57,7 @@ void main(){
       uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
       float arr = texelFetch(uAnim, c, 0).r;
       bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
+      if (uFlashJump && uScale >= uLiftMin && flashHop(c, t, bd == t) > 0.0) lifted = true; // jumping in the win wave
       col = styledCell(c, f, AA_PX * px, t, bd, fl == 1u, lifted, arr);
     }
   }
@@ -145,7 +147,7 @@ type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
 type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat';
 /** Uniforms the shaders declare (bead-styles.ts); each program has the ones it uses. */
 type Uniform = 'uAnim' | 'uBg' | 'uCanvasH' | 'uCells' | 'uDpr' | 'uEdgeSize' | 'uFlags' | 'uFlash' | 'uFlashP' | 'uFlashR' |
-  'uFlashW' | 'uFlat' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
+  'uFlashW' | 'uFlashJump' | 'uFlat' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
 interface Program { p: WebGLProgram; u: Record<Uniform, WebGLUniformLocation | null> }
 /** The open board's textures; edge (border colors: target and flat) only where they fit on this GPU (edgeOk). */
 interface BoardTex {
@@ -160,7 +162,7 @@ export interface DrawState {
   boardRect: { x: number; y: number; w: number; h: number };
   trayRect?: { y: number } | null;
   selColor?: number;
-  flash?: { color: number; r: number; x: number; y: number; w: number } | null;
+  flash?: { color: number; r: number; x: number; y: number; w: number; jump?: boolean } | null;
   liftMin?: number;
 }
 
@@ -431,6 +433,7 @@ export class Renderer {
       gl.uniform1f(u.uFlashR, s.flash ? s.flash.r : 0);
       gl.uniform2f(u.uFlashP, s.flash ? s.flash.x : 0, s.flash ? s.flash.y : 0);
       gl.uniform1f(u.uFlashW, s.flash ? s.flash.w : 1);
+      gl.uniform1i(u.uFlashJump, s.flash && s.flash.jump ? 1 : 0);
       gl.uniform3f(u.uBg, BG[0]!, BG[1]!, BG[2]!);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));

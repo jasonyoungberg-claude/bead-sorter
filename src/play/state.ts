@@ -23,7 +23,8 @@ export type FlightDst = { kind: 'cell'; i: number } | { kind: 'tray' };
 export interface Flight { c: number; src: FlightSrc; dst: FlightDst; t0: number; dur: number }
 export interface Sparkle { x: number; y: number; vx: number; vy: number; t0: number; life: number; r: number; rgb: number[] }
 /** The color-complete ripple: a ring of width w growing from (x, y) at `speed` until radius `end`. */
-export interface Flash { color: number; x: number; y: number; r: number; w: number; t0: number; speed: number; end: number }
+export interface Flash { color: number; x: number; y: number; r: number; w: number; t0: number; speed: number; end: number;
+  jump: boolean } // jump: beads leave their holes and jump as sprites (the win wave, effects.ts drawJumps)
 export interface ViewAnim { from: View; to: View; t0: number; dur: number }
 
 /** The play screen's state. While a level is open, game, level, meta, palF, pending and tray are set. */

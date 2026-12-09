@@ -63,7 +63,7 @@ src/
     confirm-tier.ts    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     feel.ts            Game feel tuning: lift/fall/landing curves, flight timing and launch pacing, the landing melody
-                       (pentatonic notes by color progress, home note), click loudness, haptic strengths, win timing.
+                       (pentatonic notes by color progress, home note), click loudness, haptic strengths, win timing and jump.
     symbols.ts         Look-alike colors by memory distance and the symbol each one gets: one plain color per
                        look-alike group, and close colors never share a symbol (DSatur coloring).
     memory-distance.ts Memory distance: how easily two bead colors get mixed up (color vision, glare, CIELAB,
@@ -116,7 +116,7 @@ src/
     lift.ts            Lifted beads: selection rises in waves from the tapped bead, waiting beads, falling back.
     flights.ts         Flight streams: one bead at a time in flight order, alternating destinations, tray in/out.
     moves.ts           Presenting moves: afterMove (starts flights, color-complete effects), undo/redo.
-    effects.ts         Color-complete ripple, sparkles at new tray slots, the win (bead wave, fit, picture presented alone).
+    effects.ts         Color-complete ripple, sparkles at new tray slots, the win (fit, picture presented alone, beads jump in a wave).
     hud.ts             Top bar and tray label.
     input.ts           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     loop.ts            requestAnimationFrame loop (kick, setArrival).

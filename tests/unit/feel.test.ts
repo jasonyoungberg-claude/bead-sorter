@@ -1,7 +1,7 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  liftCurve, fallCurve, fallStart, jumpCurve, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, WIN_PANEL_AT, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -65,6 +65,24 @@ describe('flights', () => {
     expect(t(1000)).toBeLessThan(7);
     expect(t(1_000_000)).toBeGreaterThan(t(100_000) + 3 * LAUNCH_DOUBLE);
     expect(t(1_000_000)).toBeLessThan(t(100_000) + 4 * LAUNCH_DOUBLE);
+  });
+});
+
+describe('win wave', () => {
+  it('each bead jumps like a selected one: rises, hangs at the top, falls back, and rests before and after', () => {
+    expect(jumpCurve(0)).toBe(0);
+    expect(jumpCurve(-0.1)).toBe(0);
+    expect(jumpCurve(JUMP_TIME)).toBe(0);
+    expect(jumpCurve(LIFT_TIME * 0.1)).toBeLessThan(0); // the little dip before the rise
+    expect(jumpCurve(LIFT_TIME * 0.1, false)).toBeGreaterThan(0);
+    expect(jumpCurve(LIFT_TIME + 0.01)).toBe(1);
+    expect(jumpCurve(JUMP_TIME - 0.01)).toBeLessThan(0.3);
+    expect(jumpCurve(JUMP_TIME - 0.01)).toBeGreaterThan(0);
+  });
+  it('starts about when the zoom out settles and is over before the panel', () => {
+    expect(WIN_WAVE_AT).toBeGreaterThan(WIN_FIT * 0.7);
+    expect(WIN_WAVE_AT).toBeLessThanOrEqual(WIN_FIT);
+    expect(WIN_WAVE_AT + 1.4 + JUMP_TIME).toBeLessThan(WIN_PANEL_AT); // the wave crosses the board in about 1.4 s
   });
 });
 

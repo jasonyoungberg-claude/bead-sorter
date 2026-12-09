@@ -22,10 +22,13 @@ export const NOTE_RING = 0.4, CHORD_HUSH = 0.5;
 export const COMPLETE_PAUSE = 0.08;
 /** Tray slots a color unlocks open this long after its chord. */
 export const UNLOCK_DELAY = 0.3;
-/** The win: a wave of hops and a glint run through every bead while the board eases out to fit, the top bar and
- * tray fade away from WIN_PRESENT_AT s (over WIN_FADE s) so the picture sits alone, and the panel shows at
- * WIN_PANEL_AT s (or at the next tap), when they fade back. */
-export const WIN_PRESENT_AT = 0.3, WIN_FADE = 0.5, WIN_PANEL_AT = 2.6;
+/** The win: the board eases out to fit over WIN_FIT s while the top bar and tray fade away from WIN_PRESENT_AT s
+ * (over WIN_FADE s) so the picture sits alone; as the zoom settles (WIN_WAVE_AT s) a wave runs through every bead,
+ * each jumping up like a selected bead (jumpCurve) with a glint; the panel shows at WIN_PANEL_AT s (or at the next
+ * tap), when the bar and tray fade back. */
+export const WIN_PRESENT_AT = 0.3, WIN_FADE = 0.5, WIN_FIT = 0.9, WIN_WAVE_AT = 0.75, WIN_PANEL_AT = 3;
+/** The win wave's jump: seconds a bead hangs at the top between rising and falling, and the whole jump. */
+export const JUMP_HANG = 0.05, JUMP_TIME = LIFT_TIME + JUMP_HANG + FALL_TIME;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -41,6 +44,14 @@ export function liftCurve(p: number, dip = true): number {
 
 /** Height of a falling bead, p = time since its fall started / FALL_TIME: accelerates like a dropped object. */
 export const fallCurve = (p: number) => 1 - clamp01(p) ** 2;
+/** Height of a bead a seconds after the win wave reached it: rises like a selected bead (liftCurve), hangs
+ * JUMP_HANG s, then falls back like a deselected one (fallCurve); 0 before and after. */
+export function jumpCurve(a: number, dip = true) {
+  if (a <= 0 || a >= JUMP_TIME) return 0;
+  if (a < LIFT_TIME) return liftCurve(a / LIFT_TIME, dip);
+  if (a < LIFT_TIME + JUMP_HANG) return 1;
+  return fallCurve((a - LIFT_TIME - JUMP_HANG) / FALL_TIME);
+}
 /** Inverse of fallCurve: where in the fall a bead at height h is (to start a fall from a bead's current height). */
 export const fallStart = (h: number) => Math.sqrt(1 - clamp01(h));
 

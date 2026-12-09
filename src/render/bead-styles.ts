@@ -207,6 +207,7 @@ vec3 flatCell(vec3 tc, vec3 bc, bool empty, bool want, bool fused, bool sel, flo
 // Brightening of a placed bead by the color-complete ripple.
 float flashGlow(ivec2 c, uint t, bool fused){
   if (uFlash == 0 || !fused || (uFlash > 0 && int(t) != uFlash)) return 0.0;
+  if (uFlashJump && uScale >= uLiftMin) return 0.0; // jumping beads are sprites that carry their own glint
   float d = length(vec2(c) + 0.5 - uFlashP);
   float w = (uFlashR - d) / uFlashW;
   return 0.45 * exp(-w * w * 2.0);
