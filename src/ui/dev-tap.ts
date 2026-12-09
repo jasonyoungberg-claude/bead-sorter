@@ -7,6 +7,7 @@ import { devActive, closeDev } from './dev.ts';
 import { TAP_DEFAULTS, TAP_NUMBERS, TAP_RANGES, parseTapTuning } from '../core/tap-resolve.ts';
 import type { TapNumber, TapTuning } from '../core/tap-resolve.ts';
 import { setTapMap } from '../play/tap-map.ts';
+import { refreshTapPreview } from './dev-tap-preview.ts';
 
 const KEY = 'bs-dev-tap';
 let tune: TapTuning = { ...TAP_DEFAULTS }, show = false, mouse = false;
@@ -46,6 +47,7 @@ function load() {
 function save() {
   try { sessionStorage.setItem(KEY, JSON.stringify({ ...tune, show, mouse })); } catch {}
   setTapMap(showTapDecisions());
+  refreshTapPreview();
 }
 
 /** Back to the defaults (Reset, and Hide menu in ui/dev.ts). */
@@ -66,7 +68,7 @@ function sync() {
   }
 }
 
-function openTune() { closeDev(); $('devTapScreen').classList.add('show'); }
+function openTune() { closeDev(); $('devTapScreen').classList.add('show'); refreshTapPreview(); }
 function closeTune() { $('devTapScreen').classList.remove('show'); $('dev').classList.add('show'); }
 
 export function initDevTap() {

@@ -333,6 +333,14 @@
       <div class="modal-card">
         <h2>Tap correction</h2>
         <div id="devTap"></div>
+        <h3>Borders preview</h3>
+        <p class="small">Where the border between two kinds of target lies, in beads from the edge between them.
+          Positive: it moves toward the column's target (the row's target reaches into it). &gt; and &lt;: past the end
+          of the line measured (&gt;+1.0 takes all of a lone bead).</p>
+        <label class="imp-row dev-tap-row"><span>Bead size<small class="small">On screen</small></span>
+          <input type="range" id="devTapBead" min="0.25" max="5" step="0.05" value="2" />
+          <output id="devTapBeadOut"></output></label>
+        <div id="devTapPreview" class="tap-preview"></div>
         <div class="modal-actions"><button class="btn" id="devTapReset">Reset to defaults</button>
           <button class="btn primary" id="devTapBack">Back</button></div>
       </div>

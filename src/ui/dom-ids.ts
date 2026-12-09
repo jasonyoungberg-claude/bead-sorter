@@ -141,6 +141,9 @@ export interface ElementIds {
   devClose: 'button';
   devTapScreen: 'div';
   devTap: 'div';
+  devTapBead: 'input';
+  devTapBeadOut: 'output';
+  devTapPreview: 'div';
   devTapReset: 'button';
   devTapBack: 'button';
   saves: 'div';

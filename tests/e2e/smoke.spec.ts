@@ -350,6 +350,9 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.locator('#devTapShow').check();
   await page.click('#devTapBtn');
   await expect(page.locator('#devTapScreen')).toHaveClass(/show/);
+  await expect(page.locator('#devTapPreview table')).toHaveCount(2); // the borders preview
+  const lone = page.locator('#devTapPreview table').first().locator('tbody tr').first().locator('td').nth(1);
+  await expect(lone).toHaveText(/^\+0\.\d\d$/); // a lone bead reaches a little into a group
   await page.locator('#devTap input[data-k=reachMm]').fill('3');
   await expect(page.locator('#devTap input[data-k=reachMm] + output')).toHaveText('3 mm');
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
