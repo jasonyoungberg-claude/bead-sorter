@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scramble, trayPlan, rng, LAYOUTS, isLayout } from '../../src/core/level.ts';
+import { scramble, trayPlan, rng, LAYOUTS, isLayout, TRAY_MAX } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
 import { makeLevel } from './helpers.ts';
@@ -23,9 +23,24 @@ describe('rng', () => {
 });
 
 describe('trayPlan', () => {
-  it('scales with board size within limits', () => {
-    expect(trayPlan(100)).toEqual({ base: 6, step: 2, maxCap: 24 });
-    expect(trayPlan(10000)).toEqual({ base: 40, step: 12, maxCap: 160 });
+  it('scales with the average color within limits', () => {
+    expect(trayPlan(105, 4)).toEqual({ base: 8, step: 3, maxCap: 20 });
+    expect(trayPlan(250, 11)).toEqual({ base: 7, step: 2, maxCap: 29 });
+    expect(trayPlan(1000, 14)).toEqual({ base: 21, step: 7, maxCap: 119 });
+    expect(trayPlan(30, 10)).toEqual({ base: 6, step: 1, maxCap: 16 });
+  });
+  it('lowers the step for the whole board, not for late colors, on big boards', () => {
+    expect(trayPlan(2500, 14)).toEqual({ base: 54, step: 7, maxCap: 152 });
+    expect(trayPlan(10000, 20)).toEqual({ base: 64, step: 4, maxCap: 144 });
+    expect(trayPlan(1 << 22, 300)).toEqual({ base: 64, step: 1, maxCap: 364 });
+  });
+  it('lets every color unlock the same step', () => {
+    for (const [N, C] of [[105, 4], [279, 12], [2287, 15], [44496, 16], [4096, 256]] as const) {
+      const p = trayPlan(N, C);
+      expect(p.step).toBeGreaterThan(0);
+      expect(p.maxCap).toBe(p.base + C * p.step);
+      expect(p.maxCap <= TRAY_MAX || p.step === 1).toBe(true);
+    }
   });
 });
 
@@ -50,7 +65,7 @@ describe('scramble', () => {
         const f = Math.max(...counts(level.target, n).slice(1)) / N;
         expect(placed / N).toBeLessThan(Math.max(0, 2 * f - 1) + 0.05);
 
-        const plan = trayPlan(N);
+        const plan = trayPlan(N, counts(level.target, n).slice(1).filter(Boolean).length);
         expect(st).toMatchObject({ capacity: plan.base, step: plan.step, maxCap: plan.maxCap });
         expect([...st.tray].every((v) => v === 0)).toBe(true);
 
