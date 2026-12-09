@@ -47,13 +47,13 @@ function fitScale() {
   const r = P.boardRect, g = P.game;
   return Math.min((r.w - 16) / g.w, (r.h - 16) / g.h);
 }
-export function fitView(animate: boolean) {
+export function fitView(animate: boolean, dur = 0.35) {
   const r = P.boardRect, g = P.game;
   const s = fitScale();
   P.minScale = Math.min(s * 0.6, 4);
   P.maxScale = Math.max(s * 1.5, 110);
   const to = { scale: s, tx: r.x + (r.w - g.w * s) / 2, ty: r.y + (r.h - g.h * s) / 2 };
-  if (animate) P.viewAnim = { from: { ...P.view }, to, t0: now(), dur: 0.35 };
+  if (animate) P.viewAnim = { from: { ...P.view }, to, t0: now(), dur };
   else P.view = to;
   kick();
 }

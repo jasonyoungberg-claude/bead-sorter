@@ -7,6 +7,8 @@ import { P, canvas } from './state.ts';
 import { clampView, fitView, zoomAt, centerOnCell } from './view.ts';
 import { slotAt, slotColor } from './tray.ts';
 import { setSel, selHas } from './selection.ts';
+import { wiggle } from './lift.ts';
+import { skipWin } from './effects.ts';
 import { afterMove, doUndo } from './moves.ts';
 import { newSelId } from './flights.ts';
 import { kick } from './loop.ts';
@@ -31,7 +33,10 @@ type Gesture =
 
 const LONG_MS = 420, MOVE_TOL = 9;
 
-function errorFx() { sfx.error(); haptic.error(); }
+/** A tap the selection can't be used for: the selection wiggles, with a soft knock and a matching soft tick. */
+function errorFx() { wiggle(); sfx.mistake(); haptic.mistake(); }
+/** Putting the selection back down. */
+function deselect() { setSel(null); sfx.deselect(); haptic.deselect(); }
 
 /** A tap or long-press at screen point (x, y), timed for the performance overlay. */
 function handleTap(x: number, y: number, long: boolean) {
@@ -44,19 +49,20 @@ function tapAt(x: number, y: number, long: boolean) {
   const g = P.game;
   if (!g) return;
   unlockAudio();
+  if (skipWin()) return;
   if (y >= P.tray.y) return tapTray(x, y, long);
   if (y < P.boardRect.y) return;
   const v = P.view;
   const bx = Math.floor((x - v.tx) / v.scale), by = Math.floor((y - v.ty) / v.scale);
   if (bx < 0 || by < 0 || bx >= g.w || by >= g.h || !g.target[by * g.w + bx]) {
-    if (P.sel) { setSel(null); sfx.deselect(); }
+    if (P.sel) { deselect(); }
     return;
   }
   const i = cellAt(g.w, bx, by);
   const b = g.beads[i];
   if (b) {
-    if (g.isLocked(i)) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
-    if (!long && selHas(i)) { setSel(null); sfx.deselect(); return; }
+    if (g.isLocked(i)) { if (P.sel) { deselect(); } return; }
+    if (!long && selHas(i)) { deselect(); return; }
     const sel: PlaySel | null = g.selectBoard(i, long);
     if (!sel) return;
     sel.id = newSelId();
@@ -101,13 +107,13 @@ function tapTray(x: number, y: number, long: boolean) {
   }
   const k = slotAt(x, y);
   const hit = k >= 0 && k < g.trayCount ? slotColor(k) : null;
-  if (!hit) { if (P.sel) { setSel(null); sfx.deselect(); } return; }
-  if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { setSel(null); sfx.deselect(); return; }
+  if (!hit) { if (P.sel) { deselect(); } return; }
+  if (!long && P.sel && P.sel.src === 'tray' && P.sel.color === hit.c) { deselect(); return; }
   const sel: PlaySel | null = g.selectTray(hit.c, long);
   if (!sel) return; // a slot whose beads are already on their way out
   sel.id = newSelId();
   setSel(sel);
-  sfx.select(sel.count);
+  sfx.select();
   if (!long) haptic.tap();
 }
 
