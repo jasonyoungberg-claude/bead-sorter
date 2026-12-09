@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   liftCurve, fallCurve, fallStart, jumpCurve, ringGap, ringTimes, ringClicks, outlineAmount, RING_STEP,
-  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, OUTLINE_DELAY, OUTLINE_FADE, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, OUTLINE_MIN_FADE, outlineSpan, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -104,14 +104,17 @@ describe('selection rise', () => {
     }
     expect(ringClicks(ringTimes(3000), 3000).length).toBe(RING_CLICKS); // a big group gets a full ripple, not one click
   });
-  it('fades the outlines in together, a moment after the whole group has risen', () => {
-    expect(outlineAmount(-1)).toBe(0);
-    expect(outlineAmount(0)).toBe(0); // nothing yet when the last ring is up
-    expect(outlineAmount(OUTLINE_DELAY)).toBeCloseTo(0, 6);
-    expect(outlineAmount(OUTLINE_DELAY + OUTLINE_FADE / 2)).toBeCloseTo(0.5);
-    expect(outlineAmount(OUTLINE_DELAY + OUTLINE_FADE)).toBeCloseTo(1, 6);
-    expect(outlineAmount(10)).toBe(1);
-    for (let a = 0.01; a <= 0.5; a += 0.01) expect(outlineAmount(a)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01));
+  it('fades the outlines in together over the second half of the wave', () => {
+    const big = outlineSpan(0.6);
+    expect(big.to).toBeCloseTo(0.6 + LIFT_TIME); // fully on when the last ring is up
+    expect(big.from).toBeCloseTo((0.6 + LIFT_TIME) / 2); // starting halfway through the wave
+    const one = outlineSpan(0); // a single bead: never a pop
+    expect(one.to - one.from).toBeGreaterThanOrEqual(OUTLINE_MIN_FADE - 1e-9);
+    expect(outlineAmount(big.from - 0.01, big)).toBe(0);
+    expect(outlineAmount((big.from + big.to) / 2, big)).toBeCloseTo(0.5);
+    expect(outlineAmount(big.to, big)).toBeCloseTo(1, 6);
+    expect(outlineAmount(10, big)).toBe(1);
+    for (let a = 0.01; a <= 1; a += 0.01) expect(outlineAmount(a, big)).toBeGreaterThanOrEqual(outlineAmount(a - 0.01, big));
   });
 });
 

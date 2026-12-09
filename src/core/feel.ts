@@ -107,12 +107,17 @@ export function ringClicks(times: ArrayLike<number>, n: number) {
   }
   return out;
 }
-/** A new selection's outlines fade in all at once, OUTLINE_DELAY s after its last ring has finished rising, over
- * OUTLINE_FADE s: the lift reads first as the motion, then the whole group is marked selected together. */
-export const OUTLINE_DELAY = 0.04, OUTLINE_FADE = 0.12;
-/** How strongly the beads of a selection show their outline `a` s after the whole group finished rising (0 .. 1). */
-export const outlineAmount = (a: number) => {
-  const x = clamp01((a - OUTLINE_DELAY) / OUTLINE_FADE);
+/** A new selection's outlines fade in on every bead at once, over the second half of its lift wave: from halfway
+ * through the wave (its rings plus one rise) to when the last ring is up, but never faster than OUTLINE_MIN_FADE s. */
+export const OUTLINE_MIN_FADE = 0.1;
+/** When a selection's outline fade starts and ends, in s from the tap, for a wave whose last ring starts at `last`. */
+export function outlineSpan(last: number) {
+  const end = Math.max(0, last) + LIFT_TIME;
+  return { from: Math.min(end / 2, end - OUTLINE_MIN_FADE), to: end };
+}
+/** How strongly the beads of a selection show their outline `a` s after the tap (0 .. 1, eased), for its span. */
+export const outlineAmount = (a: number, span: { from: number; to: number }) => {
+  const x = clamp01((a - span.from) / (span.to - span.from));
   return x * x * (3 - 2 * x);
 };
 
