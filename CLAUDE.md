@@ -69,6 +69,9 @@ src/
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
     feel.ts            Game feel tuning: lift/fall/landing curves, flight timing and launch pacing, the landing melody
                        (pentatonic notes by color progress, home note), click loudness, haptic strengths, win timing and jump.
+                       Its constants are the defaults: timing and playback code reads the live values from feel().
+    feel-tuning.ts     Live game feel tuning: the tunable numbers (pacing, flights, lift, color complete, win, sound
+                       levels, haptics), FEEL_DEFAULTS, ranges, parseFeelTuning, and feel()/setFeel() for the tuning in use.
     symbols.ts         Look-alike colors by memory distance and the symbol each one gets: one plain color per
                        look-alike group, and close colors never share a symbol (DSatur coloring).
     memory-distance.ts Memory distance: how easily two bead colors get mixed up (color vision, glare, CIELAB,
@@ -108,6 +111,8 @@ src/
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
     dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders), Correct mouse
                        clicks (normally touch only) and the Tap correction screen of tuning sliders (session only).
+    dev-feel.ts        Developer menu → Game feel: live sliders for core/feel-tuning.ts by section, Reset, Copy values
+                       (the changed numbers as JSON); session only, defaults outside developer mode.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.

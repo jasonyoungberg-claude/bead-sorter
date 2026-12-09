@@ -1,6 +1,7 @@
 // Developer menu: hidden until the version line in Settings is tapped 5 times, and always there in PR builds. Lasts
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
-// the performance overlay, tap correction tuning (ui/dev-tap.ts) and the pull request builds list. The Debug folder
+// the performance overlay, tap correction tuning (ui/dev-tap.ts), game feel tuning (ui/dev-feel.ts) and the pull
+// request builds list. The Debug folder
 // of test boards shows whenever it's on.
 import { $, toast } from './dom.ts';
 import { syncDebugBoards } from './library.ts';
@@ -12,6 +13,7 @@ import { updateHud } from '../play/hud.ts';
 import { kick } from '../play/loop.ts';
 import { setPerfOverlay } from '../play/perf.ts';
 import { resetTapTuning } from './dev-tap.ts';
+import { applyFeelTuning, resetFeelTuning } from './dev-feel.ts';
 import type { Game } from '../core/game.ts';
 
 const KEY = 'bs-dev'; // sessionStorage: survives reloads and build switches, not a fresh start of the app or tab
@@ -45,6 +47,7 @@ function apply() {
   $('buildsRow').hidden = !buildsAvailable();
   for (const [id, key] of Object.entries(SWITCHES) as [keyof typeof SWITCHES, (typeof SWITCHES)[keyof typeof SWITCHES]][]) $(id).checked = dev[key];
   setPerfOverlay(dev.unlocked && dev.perf);
+  applyFeelTuning();
   if (P.game) { applyDevRules(P.game); layout(); updateHud(); kick(); }
 }
 
@@ -74,7 +77,7 @@ export function initDev() {
   }
   // Hiding turns every switch off too, so a player who found the menu by accident gets the normal game back.
   $('devHide').addEventListener('click', () => {
-    dev = { ...DEFAULTS }; save(); resetTapTuning(); apply(); syncDebugBoards(); closeDev();
+    dev = { ...DEFAULTS }; save(); resetTapTuning(); resetFeelTuning(); apply(); syncDebugBoards(); closeDev();
   });
   apply();
 }

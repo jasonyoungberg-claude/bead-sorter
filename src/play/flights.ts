@@ -8,7 +8,7 @@ import type { Renderer } from '../render/renderer.ts';
 import type { Game } from '../core/game.ts';
 import type { MoveResult } from '../core/types.ts';
 import { slotOf, slotPos, refreshTray } from './tray.ts';
-import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.ts';
+import { holdCells, height, liftHeight, WAITING, LIFTED } from './lift.ts';
 import { setArrival } from './loop.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
@@ -46,7 +46,7 @@ export function newSelId() { return nextId++; }
 const flightDur = (dist: number) => flightTime(dist, reducedMotion());
 const cellScreen = (i: number, lift = 0) => {
   const w = P.game.w, v = P.view, x = i % w, y = (i - x) / w;
-  return { x: v.tx + (x + 0.5) * v.scale, y: v.ty + (y + 0.5 - LIFT * lift) * v.scale };
+  return { x: v.tx + (x + 0.5) * v.scale, y: v.ty + (y + 0.5 - liftHeight() * lift) * v.scale };
 };
 
 /** Start presenting a committed move. res: { rec, from, to } from Game; sel: the selection it came from (or null). */
