@@ -5,21 +5,23 @@ import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
 import { P, now, reducedMotion } from './state.ts';
 import type { Renderer } from '../render/renderer.ts';
-import { LIFT, LIFT_MIN_SCALE } from './lift.ts';
+import { liftHeight, LIFT_MIN_SCALE } from './lift.ts';
 import { NO_SYMBOL } from '../core/symbols.ts';
 import { saveNow, prepareWinPanel } from './session.ts';
 import { fitView } from './view.ts';
-import { COMPLETE_PAUSE, WIN_PRESENT_AT, winPanelDelay, WIN_FIT, WIN_WAVE_AT, JUMP_TIME, presentAt, jumpCurve } from '../core/feel.ts';
+import { winPanelDelay, jumpTime, presentAt, jumpCurve } from '../core/feel.ts';
+import { feel } from '../core/feel-tuning.ts';
 
 type XY = { x: number; y: number };
 
 /** Start a ripple through color `color`'s placed beads (-1: all of them) from board point `at`, after `delay` s. It
  * crosses the board in about `cross` s, and each bead glows and hops for about `hop` s as it passes (in its cell;
- * with `jump`, beads leave their holes and jump for exactly JUMP_TIME s, drawn by drawJumps). */
-export function startFlash(color: number, at: XY, delay = COMPLETE_PAUSE, cross = 1, hop = 0.25, jump = false) {
+ * with `jump`, beads leave their holes and jump for exactly jumpTime() s, drawn by drawJumps). Defaults: the color-complete ripple's tuning. */
+export function startFlash(color: number, at: XY, delay = feel().completePause, cross = feel().rippleCross, hop = feel().rippleHop,
+  jump = false) {
   if (reducedMotion()) return;
   const g = P.game, D = Math.max(g.w, g.h), speed = Math.max(12, D * 1.5 / cross);
-  const w = jump ? speed * JUMP_TIME / 2 : Math.max(1.2, speed * hop / 2);
+  const w = jump ? speed * jumpTime() / 2 : Math.max(1.2, speed * hop / 2);
   P.flash = { color, x: at.x, y: at.y, r: 0, w, t0: now() + delay, speed, end: D * 1.5, jump };
 }
 /** Per frame: beads jumping in the win wave, as sprites over their holes (the board shader leaves the holes empty
@@ -30,8 +32,8 @@ export function drawJumps(r: Renderer, t: number) {
   if (!fl || !fl.jump || t < fl.t0 || s < LIFT_MIN_SCALE) return;
   const br = P.boardRect, cells = r.cells, pal = P.palF, dip = !reducedMotion(), rgb = new Float32Array(3);
   const x0 = Math.max(0, Math.floor((br.x - v.tx) / s)), x1 = Math.min(g.w - 1, Math.floor((br.x + br.w - v.tx) / s));
-  const y0 = Math.max(0, Math.floor((br.y - v.ty) / s - LIFT)), y1 = Math.min(g.h - 1, Math.floor((br.y + br.h - v.ty) / s + LIFT));
-  const R = fl.r, reach = fl.speed * JUMP_TIME, slack = fl.speed * 0.002; // slack: never leave a hole the shader emptied
+  const lh = liftHeight(), y0 = Math.max(0, Math.floor((br.y - v.ty) / s - lh)), y1 = Math.min(g.h - 1, Math.floor((br.y + br.h - v.ty) / s + lh));
+  const R = fl.r, reach = fl.speed * jumpTime(), slack = fl.speed * 0.002; // slack: never leave a hole the shader emptied
   for (let y = y0; y <= y1; y++) {
     const dy = y + 0.5 - fl.y;
     for (let x = x0, i = y * g.w + x0; x <= x1; x++, i++) {
@@ -41,7 +43,7 @@ export function drawJumps(r: Renderer, t: number) {
       if (!c || c !== (cells[i * 4]! | (cells[i * 4 + 1]! << 8)) || r.flags[i]) continue;
       const e = jumpCurve(ahead / fl.speed, dip), glow = 0.12 * Math.max(0, e);
       for (let k = 0; k < 3; k++) rgb[k] = Math.min(1, pal[c * 3 + k]! * (1 + glow) + glow * 0.3);
-      r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - LIFT * e) * s, s / 2 * (1 + 0.08 * e), rgb, 0, 0, 1, NO_SYMBOL); // placed beads show no symbol
+      r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - lh * e) * s, s / 2 * (1 + 0.08 * e), rgb, 0, 0, 1, NO_SYMBOL); // placed beads show no symbol
     }
   }
 }
@@ -84,13 +86,14 @@ export function skipWin() {
  * alone; as the zoom settles, every bead jumps in a wave from the last one placed, with a warm glint; then the panel. */
 export function celebrateWin(at: XY) {
   const g = P.game;
-  startFlash(-1, at, WIN_WAVE_AT, 1.4, 0.35, true);
+  const f = feel();
+  startFlash(-1, at, f.winWaveAt, f.winCross, 0.35, true);
   P.winT = now(); P.winPanelAt = null;
-  fitView(true, WIN_FIT);
+  fitView(true, f.winFit);
   sfx.win(); haptic.win();
   P.meta.done = true; P.meta.progress = 1; saveNow();
   if (P.winPanelTimer) clearTimeout(P.winPanelTimer);
-  window.setTimeout(() => { if (P.game === g && P.winPanelTimer) $('play').classList.add('presenting'); }, WIN_PRESENT_AT * 1000);
+  window.setTimeout(() => { if (P.game === g && P.winPanelTimer) $('play').classList.add('presenting'); }, f.winPresentAt * 1000);
   const fl = P.flash && P.flash.jump ? P.flash : null; // the wave just started (none with reduced motion)
   const far = Math.max(Math.hypot(at.x, at.y), Math.hypot(g.w - at.x, at.y), Math.hypot(at.x, g.h - at.y), Math.hypot(g.w - at.x, g.h - at.y));
   const delay = winPanelDelay(fl ? far / fl.speed : null);

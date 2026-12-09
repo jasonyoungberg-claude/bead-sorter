@@ -324,6 +324,8 @@
         <label class="row dev-opt"><span>Correct mouse clicks<small class="small">Tap correction for clicks too (normally
           touch only), to try it on a computer</small></span><input type="checkbox" id="devTapMouse" /></label>
         <div class="row"><span>Tap correction</span><button class="btn" id="devTapBtn">Tune…</button></div>
+        <div class="row dev-opt"><span>Game feel<small class="small">Pacing, lift, win, sound and haptics</small></span>
+          <button class="btn" id="devFeelBtn">Tune…</button></div>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
@@ -345,6 +347,18 @@
         <div id="devTapPreview" class="tap-preview"></div>
         <div class="modal-actions"><button class="btn" id="devTapReset">Reset to defaults</button>
           <button class="btn primary" id="devTapBack">Back</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu → Game feel: live tuning of timings, levels and haptics (ui/dev-feel.ts) -->
+    <div id="devFeelScreen" class="modal">
+      <div class="modal-card">
+        <h2>Game feel</h2>
+        <p class="small">Changes apply right away, for this session. Copy values to share what you changed.</p>
+        <div id="devFeel"></div>
+        <div class="modal-actions"><button class="btn" id="devFeelReset">Reset</button>
+          <button class="btn" id="devFeelCopy">Copy values</button>
+          <button class="btn primary" id="devFeelBack">Back</button></div>
       </div>
     </div>
 

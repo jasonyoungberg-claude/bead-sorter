@@ -243,7 +243,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
     return { same, bad };
   });
   await expect.poll(async () => (await compare()).same, slow).toBeGreaterThan(500);
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   // With a selection held: drops, put-down and the tray band.
   const i = await page.evaluate(() => {
     const g = window.__bs.P.game;
@@ -258,11 +258,11 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null), slow).toBe(true);
   await page.waitForTimeout(200);
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   // The long-press map: adding beads of the selection's color and putting one of its own down keep the selection.
   await page.evaluate(() => window.__bs.tap.long(true));
   await page.waitForTimeout(300);
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   await page.evaluate(() => window.__bs.tap.long(false));
   // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
   await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
@@ -287,7 +287,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   }, fit.h);
   await page.waitForTimeout(300);
   expect(await page.evaluate(({ x, y }) => window.__bs.tap.real(x, y), bottom)).toBe('tray');
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   const strip = await page.evaluate(() => {
     const { P, tap } = window.__bs, out: string[] = [];
     for (let y = P.tray.y - 14; y < P.tray.y; y += 1) {
@@ -373,6 +373,23 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.locator('#devTapMouse').check();
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
     .toMatchObject({ show: false, mouse: true });
+  // Game feel: live sliders for timings, levels and haptics; only changed values are kept; Reset clears them.
+  await page.click('#devFeelBtn');
+  await expect(page.locator('#devFeelScreen')).toHaveClass(/show/);
+  // Each section starts collapsed; opening one shows its sliders, and its summary counts the changed values.
+  await expect(page.locator('#devFeel input[data-k=launchSteady]')).toBeHidden();
+  await page.locator('#devFeel summary', { hasText: 'Launch pacing' }).click();
+  await page.locator('#devFeel summary', { hasText: 'Selection lift' }).click();
+  await page.locator('#devFeel input[data-k=launchSteady]').fill('0.05');
+  await expect(page.locator('#devFeel summary', { hasText: 'Launch pacing' })).toContainText('1 changed');
+  await expect(page.locator('#devFeel input[data-k=launchSteady] + output')).toHaveText('50 ms');
+  await page.locator('#devFeel select[data-k=outlineTiming]').selectOption('end');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-feel')!)))
+    .toEqual({ launchSteady: 0.05, outlineTiming: 'end' });
+  await page.click('#devFeelReset');
+  expect(await page.evaluate(() => sessionStorage.getItem('bs-dev-feel'))).toBe('{}');
+  await page.click('#devFeelBack');
+  await expect(page.locator('#dev')).toHaveClass(/show/);
   await page.click('#devClose');
   await page.click('#settingsClose');
 
