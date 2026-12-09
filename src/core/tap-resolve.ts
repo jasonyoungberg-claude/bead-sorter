@@ -8,6 +8,7 @@ import type { Game } from './game.ts';
 import type { Selection } from './types.ts';
 import { asCell } from './brand.ts';
 import type { CellIndex } from './brand.ts';
+import { buildTapField, aimAt, reachTo, KIND_DROP, KIND_PICK } from './tap-field.ts';
 
 /** Tap correction's tuning (developer menu; everyone else gets TAP_DEFAULTS). Distances are mm on screen. */
 export interface TapTuning {
@@ -94,156 +95,82 @@ export interface TapQuery {
   trayMm: number | null;
 }
 
-// Cell classes in the window: 0 = no use, OWN = the selection's beads, holeCode(c) / beadCode(c) for color c.
-const OWN = 1;
-const holeCode = (c: number) => 2 * c + 2, beadCode = (c: number) => 2 * c + 3;
-const isHoleCode = (k: number) => k >= 2 && k % 2 === 0;
-/** Window radius cap in cells: on beads too small to see, the search stays bounded (at most 193 × 193 cells). */
-const MAX_CELLS = 96;
+/** Window radius cap in cells: on beads too small to see, the search stays bounded. */
+export const MAX_CELLS = 96;
+
+/** A kind's prior share: while holding a selection each kind has its own; with nothing selected only pickups count.
+ * Not split among options: two groups in reach are each as likely as one alone would be. */
+export function tapShare(kind: TapKind, sel: Selection | null, t: TapTuning) {
+  if (!sel) return kind === 'pick' ? 1 : 0;
+  switch (kind) {
+    case 'drop': return t.priorDrop;
+    case 'pick': return t.priorSwitch;
+    case 'own': return t.priorPutDown;
+    case 'tray': return t.priorTray;
+    case 'none': return 0;
+    default: { const never: never = kind; return never; }
+  }
+}
+
+/** The reach and aim margin in cells for beads cellMm big, capped so the work stays bounded. */
+export function tapCells(t: TapTuning, cellMm: number) {
+  const cm = Math.max(1e-6, cellMm);
+  const margin = Math.min(MAX_CELLS / 4, t.aimMarginMm / cm);
+  return { cm, margin, reach: Math.min(MAX_CELLS, t.reachMm / cm) };
+}
 
 /** Decide what a tap means (see the file comment). Work is bounded by the window around the touch, not the board. */
 export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
   if (!t.enabled) return { target: { kind: 'none' }, how: 'off', options: [] };
-  const { w, h, beads, target } = g, sel = q.sel, anyHole = g.rules.anyHole;
-  const cm = Math.max(1e-6, q.cellMm);
-  const margin = Math.min(MAX_CELLS / 4, t.aimMarginMm / cm);
-  const reach = Math.min(MAX_CELLS - margin - 2, t.reachMm / cm);
-  // The window holds every cell whose soft aim can beat the nearest cell of a group in reach.
-  const cx = Math.floor(q.u), cy = Math.floor(q.v), E = Math.min(MAX_CELLS,
-    Math.ceil(reach + margin * Math.max(1, t.shortfall) + 2));
-  const x0 = Math.max(0, cx - E), x1 = Math.min(w - 1, cx + E), y0 = Math.max(0, cy - E), y1 = Math.min(h - 1, cy + E);
-  const W = Math.max(0, x1 - x0 + 1), H = Math.max(0, y1 - y0 + 1), n = W * H;
+  const sel = q.sel, { cm, margin, reach } = tapCells(t, q.cellMm);
+  // Cells within reach are scored; the field reaches the aim margin and two cells further, so their depth is right.
+  const cx = Math.floor(q.u), cy = Math.floor(q.v), R = Math.ceil(reach) + 1, E = R + Math.ceil(margin) + 2;
+  const f = buildTapField(g, sel, q.inSel, cx - E, cy - E, cx + E, cy + E);
+  const s = Math.max(1e-6, t.spreadMm), wShort = Math.max(0, t.shortfall);
 
-  // Classify the window's cells.
-  const code = new Int32Array(n);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const j = (y0 + y) * w + x0 + x, b = beads[j], tg = target[j];
-      let k = 0;
-      if (!tg) k = 0;
-      else if (b === 0) k = sel && (anyHole || tg === sel.color) ? holeCode(tg) : 0;
-      else if (b === tg) k = 0; // locked
-      else if (sel && sel.src === 'board' && q.inSel(j)) k = OWN;
-      else k = beadCode(b);
-      code[y * W + x] = k;
-    }
-  }
-
-  // Groups: 8-connected cells of one class (what selectBoard and a drop's fill treat as one).
-  const label = new Int32Array(n).fill(-1), queue = new Int32Array(n), labelCode: number[] = [];
-  for (let s = 0; s < n; s++) {
-    if (!code[s] || label[s] >= 0) continue;
-    const L = labelCode.length, k = code[s];
-    labelCode.push(k);
-    let head = 0, tail = 0;
-    queue[tail++] = s; label[s] = L;
-    while (head < tail) {
-      const i = queue[head++], x = i % W, y = (i - x) / W;
-      for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
-        for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
-          const jj = ny * W + nx;
-          if (label[jj] < 0 && code[jj] === k) { label[jj] = L; queue[tail++] = jj; }
-        }
-      }
-    }
-  }
-
-  // Depth of each cell inside its group, in cells: from its center to the group's edge. The board's edge is an edge;
-  // the window's edge is not (the group may go on past it). Two chamfer passes within each group.
-  const dep = new Float32Array(n).fill(Infinity);
-  const other = (x: number, y: number, L: number) => {
-    const bx = x0 + x, by = y0 + y;
-    if (bx < 0 || by < 0 || bx >= w || by >= h) return true;
-    if (x < 0 || y < 0 || x >= W || y >= H) return false;
-    return label[y * W + x] !== L;
-  };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const L = label[y * W + x];
+  // Each cell in reach is a possible aim; a group's option is its best one (every cell of a group has the same prior,
+  // so that is the smallest soft aim distance). The selection's own beads are one option however they're split. A
+  // drop or a pickup starts at the group's cell nearest the touch.
+  const aim = new Float64Array(f.groups).fill(Infinity), near = new Float64Array(f.groups).fill(Infinity);
+  const nearAt = new Int32Array(f.groups).fill(-1);
+  for (let y = Math.max(0, cy - R - f.y0); y <= Math.min(f.H - 1, cy + R - f.y0); y++) {
+    for (let x = Math.max(0, cx - R - f.x0); x <= Math.min(f.W - 1, cx + R - f.x0); x++) {
+      const i = y * f.W + x, L = f.group[i];
       if (L < 0) continue;
-      if (other(x - 1, y, L) || other(x + 1, y, L) || other(x, y - 1, L) || other(x, y + 1, L)) dep[y * W + x] = 0.5;
-      else if (other(x - 1, y - 1, L) || other(x + 1, y - 1, L) || other(x - 1, y + 1, L) || other(x + 1, y + 1, L)) {
-        dep[y * W + x] = Math.SQRT1_2;
-      }
+      const r = reachTo(f, i, q.u, q.v);
+      if (r > reach) continue;
+      const a = aimAt(f, i, q.u, q.v, margin, wShort);
+      if (a < aim[L]) aim[L] = a;
+      if (r < near[L]) { near[L] = r; nearAt[L] = i; }
     }
   }
-  const relax = (i: number, x: number, y: number, step: number) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const jj = y * W + x;
-    if (label[jj] === label[i] && dep[jj] + step < dep[i]) dep[i] = dep[jj] + step;
-  };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (label[i] < 0) continue;
-      relax(i, x - 1, y, 1); relax(i, x - 1, y - 1, Math.SQRT2); relax(i, x, y - 1, 1); relax(i, x + 1, y - 1, Math.SQRT2);
-    }
+  const options: TapOption[] = [];
+  let own: TapOption | null = null, ownNear = Infinity;
+  for (let L = 0; L < f.groups; L++) {
+    const i = nearAt[L];
+    if (i < 0) continue;
+    const x = i % f.W, cell = asCell((f.y0 + (i - x) / f.W) * g.w + f.x0 + x), k = f.kind[i];
+    const kind = k === KIND_DROP ? 'drop' : k === KIND_PICK ? 'pick' : 'own';
+    const prior = tapShare(kind, sel, t) * (f.stuck[i] ? t.nowhere : 1);
+    const closeness = Math.exp(-0.5 * (aim[L] * cm / s) ** 2);
+    const o: TapOption = { target: { kind, cell }, prior, closeness, score: prior * closeness };
+    if (kind !== 'own') { options.push(o); continue; }
+    if (!own) { own = o; ownNear = near[L]; continue; }
+    if (o.score > own.score) { own.score = o.score; own.closeness = o.closeness; }
+    if (near[L] < ownNear) { ownNear = near[L]; own.target = o.target; }
   }
-  for (let y = H - 1; y >= 0; y--) {
-    for (let x = W - 1; x >= 0; x--) {
-      const i = y * W + x;
-      if (label[i] < 0) continue;
-      relax(i, x + 1, y, 1); relax(i, x + 1, y + 1, Math.SQRT2); relax(i, x, y + 1, 1); relax(i, x - 1, y + 1, Math.SQRT2);
-    }
-  }
-
-  // Per group: its aim distance (soft aim: over its cells, the distance to the cell's center plus the cell's shortfall
-  // below the aim margin, or below the group's deepest cell when the group is thinner) and its cell nearest the touch
-  // (where a drop fills from, or a pickup starts).
-  const G = labelCode.length, wShort = Math.max(0, t.shortfall);
-  const maxDep = new Float32Array(G), aim = new Float64Array(G).fill(Infinity);
-  const near = new Float64Array(G).fill(Infinity), nearC = new Float64Array(G).fill(Infinity), nearCell = new Int32Array(G);
-  for (let i = 0; i < n; i++) { const L = label[i]; if (L >= 0 && dep[i] > maxDep[L]) maxDep[L] = dep[i]; }
-  for (let i = 0; i < n; i++) {
-    const L = label[i];
-    if (L < 0) continue;
-    const x = i % W, y = (i - x) / W, bx = x0 + x, by = y0 + y;
-    const ex = q.u - (bx + 0.5), ey = q.v - (by + 0.5), d2 = ex * ex + ey * ey;
-    const a = Math.sqrt(d2) + wShort * Math.max(0, Math.min(margin, maxDep[L]) - dep[i]);
-    if (a < aim[L]) aim[L] = a;
-    const rx = Math.max(bx - q.u, 0, q.u - bx - 1), ry = Math.max(by - q.v, 0, q.v - by - 1), r = Math.hypot(rx, ry);
-    if (r < near[L] || (r === near[L] && d2 < nearC[L])) { near[L] = r; nearC[L] = d2; nearCell[L] = by * w + bx; }
-  }
-
-  // Options in reach. The selection's own beads are one option however they're split.
-  type Raw = { target: TapOption['target']; dAimMm: number; weight: number };
-  const raw: Raw[] = [];
-  let own: Raw | null = null, ownNear = Infinity;
-  const somewhere = (c: number) => (anyHole ? g.freeTotal > 0 : g.free[c] > 0) || g.trayFree() > 0;
-  for (let L = 0; L < G; L++) {
-    if (near[L] > reach) continue;
-    const k = labelCode[L], cell = asCell(nearCell[L]), dAimMm = aim[L] * cm;
-    if (k === OWN) {
-      if (!own) own = { target: { kind: 'own', cell }, dAimMm, weight: 1 };
-      else own.dAimMm = Math.min(own.dAimMm, dAimMm);
-      if (near[L] < ownNear) { ownNear = near[L]; own.target = { kind: 'own', cell }; }
-    } else if (isHoleCode(k)) raw.push({ target: { kind: 'drop', cell }, dAimMm, weight: 1 });
-    else raw.push({ target: { kind: 'pick', cell }, dAimMm, weight: somewhere((k - 3) / 2) ? 1 : t.nowhere });
-  }
-  if (own) raw.push(own);
+  if (own) options.push(own);
   if (q.trayMm !== null && Math.max(0, q.trayMm) <= t.reachMm) {
-    raw.push({ target: { kind: 'tray' }, dAimMm: Math.max(0, q.trayMm + t.aimMarginMm), weight: 1 });
+    const prior = tapShare('tray', sel, t);
+    const closeness = Math.exp(-0.5 * (Math.max(0, q.trayMm + t.aimMarginMm) / s) ** 2);
+    options.push({ target: { kind: 'tray' }, prior, closeness, score: prior * closeness });
   }
-
-  // Priors: each kind's share, split among that kind's options by weight.
-  const share = (kind: TapKind) => {
-    if (!sel) return kind === 'pick' ? 1 : 0;
-    return kind === 'drop' ? t.priorDrop : kind === 'pick' ? t.priorSwitch : kind === 'own' ? t.priorPutDown : t.priorTray;
-  };
-  const sums = new Map<TapKind, number>();
-  for (const r of raw) sums.set(r.target.kind, (sums.get(r.target.kind) ?? 0) + r.weight);
-  const s = Math.max(1e-6, t.spreadMm);
-  const options: TapOption[] = raw.map((r) => {
-    const prior = share(r.target.kind) * r.weight / (sums.get(r.target.kind) ?? 1);
-    const closeness = Math.exp(-0.5 * (r.dAimMm / s) ** 2);
-    return { target: r.target, prior, closeness, score: prior * closeness };
-  });
   options.sort((a, b) => b.score - a.score);
 
   const best = options[0];
   if (!best || best.score <= 0) return { target: { kind: 'none' }, how: 'none', options };
   const drop = options.find((o) => o.target.kind === 'drop');
-  const ratio = anyHole ? 1 : t.loseRatio; // with wrong-color moves on, a wrong drop is a real mistake too
+  const ratio = g.rules.anyHole ? 1 : t.loseRatio; // with wrong-color moves on, a wrong drop is a real mistake too
   const pick = drop && best.target.kind !== 'drop' && best.score <= ratio * drop.score ? drop : best;
   return { target: pick.target, how: 'scored', options };
 }

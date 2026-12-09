@@ -25,6 +25,7 @@ import { initDevTap } from './ui/dev-tap.ts';
 import { initSaves, isSavesOpen, closeSaves } from './ui/saves.ts';
 import { initConfirm, isConfirmOpen, closeConfirm, isPopoverOpen, closePopover } from './ui/confirm.ts';
 import { initUndo } from './ui/undo.ts';
+import { tapProbe } from './play/tap-map.ts';
 
 initLibrary();
 initFolders();
@@ -72,5 +73,5 @@ if (Capacitor.isNativePlatform()) {
   initUndo(); // offers Undo when the page reloaded after deleting everything, importing or copying saves
   initUpdate();
   initBuilds();
-  window.__bs = { P, store, importFiles, openLevel, get metas() { return metas; } }; // debug handle, used by e2e tests
+  window.__bs = { P, store, importFiles, openLevel, get metas() { return metas; }, tap: tapProbe }; // debug handle, used by e2e tests
 })();

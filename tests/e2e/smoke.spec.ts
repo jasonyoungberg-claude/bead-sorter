@@ -201,6 +201,42 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('play: the decision borders map (GPU) agrees with real tap decisions', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('bs-dev', JSON.stringify({ unlocked: true }));
+    sessionStorage.setItem('bs-dev-tap', JSON.stringify({ map: true }));
+  });
+  await page.goto('/');
+  await openBoard(page, 'Ringed planet');
+  const compare = () => page.evaluate(() => {
+    const { P, tap } = window.__bs, key = tap.real;
+    let same = 0, bad = 0;
+    for (let y = P.boardRect.y + 3; y < P.tray.y + tap.trayBandPx(); y += 11) {
+      for (let x = 3; x < innerWidth; x += 11) {
+        const gpu = tap.map(x, y);
+        if (gpu === null) continue;
+        if (key(x, y) === gpu) { same++; continue; }
+        // A sample right on a border may land on either side of it: one pixel's rounding.
+        if (![[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].some(([dx, dy]) => key(x + dx!, y + dy!) === gpu)) bad++;
+      }
+    }
+    return { same, bad };
+  });
+  await expect.poll(async () => (await compare()).same).toBeGreaterThan(500);
+  expect((await compare()).bad).toBe(0);
+  // With a selection held: drops, put-down and the tray band.
+  const i = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.w * g.h; i++) if (g.beads[i] && g.beads[i] !== g.target[i]) return i;
+    return -1;
+  });
+  const p = await cellPoint(page, i);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null)).toBe(true);
+  await page.waitForTimeout(200);
+  expect((await compare()).bad).toBe(0);
+});
+
 test('play: a tap that just misses a hole still drops into it', async ({ page }) => {
   await openBoard(page, 'Little heart');
   // Empty a hole in the board's left column: pick up a loose bead there (it leaves first) and send it to the tray.

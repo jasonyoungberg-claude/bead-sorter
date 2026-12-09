@@ -62,6 +62,8 @@ src/
     graphics.ts        Graphics presets, frame-rate choices and frame limiter, render pixel ratio.
     tap-resolve.ts     Tap correction: which hole, bead group, selection or tray a near-miss tap meant (scored by
                        where a player aims, priors per action, drops preferred when unsure); its tuning and parser.
+    tap-field.ts       Per-cell tap data over a rectangle (kind, group, depth, deepest neighbour) for tap-resolve and
+                       the GPU decision map, so both decide the same way.
     test-boards.ts     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.ts    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
@@ -125,7 +127,8 @@ src/
     hud.ts             Top bar and tray label.
     input.ts           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     tap-target.ts      A board tap's meaning (core/tap-resolve.ts) from its screen point; the tap decisions overlay.
-    tap-map.ts         Developer overlay: lines where a tap's meaning changes over the visible board.
+    tap-map.ts         Developer overlay: lines where a tap's meaning changes, scored per pixel in a WebGL2 shader from
+                       core/tap-field.ts; window.__bs.tap compares it with real taps (e2e).
     loop.ts            requestAnimationFrame loop (kick, setArrival).
     menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.ts            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
