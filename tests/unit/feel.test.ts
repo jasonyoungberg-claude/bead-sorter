@@ -25,6 +25,10 @@ describe('lift and fall', () => {
     expect(fallCurve(1)).toBe(0);
     for (const h of [0, 0.3, 0.7, 1]) expect(fallCurve(fallStart(h))).toBeCloseTo(h, 9);
   });
+  it('fall settles softly: almost no speed left as it lands', () => {
+    const end = (fallCurve(0.99) - fallCurve(1)) / 0.01, mid = (fallCurve(0.49) - fallCurve(0.51)) / 0.02;
+    expect(end).toBeLessThan(0.1 * mid);
+  });
 });
 
 describe('flights', () => {

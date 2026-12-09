@@ -132,7 +132,9 @@ export function drawLifted(r: Renderer, t: number) {
       // The drop shadow grows with the height too, so it fades in on the way up and out on the way down.
       const up = Math.min(1, Math.max(0, e));
       r.setLift(i, up); // the hole under it opens as it rises (render/bead-styles.ts styledCell)
-      const sel = f === LIFTED ? outlineAmount(t, { from: outlineFrom[i]!, to: outlineTo[i]! }) : 0, nudge = f === LIFTED ? up : 0;
+      // A falling bead's outline fades out with its height, and its nudge with it, so it doesn't step down when let go.
+      const sel = f === LIFTED ? outlineAmount(t, { from: outlineFrom[i]!, to: outlineTo[i]! }) : f === FALLING ? up : 0;
+      const nudge = f === LIFTED || f === FALLING ? up : 0;
       r.sprite(v.tx + (x + 0.5) * s + (f === LIFTED ? wx : 0), v.ty + (y + 0.5 - lh * e) * s - (nudge - sel) * 0.12 * rad, rad,
         pal.subarray(c * 3, c * 3 + 3), 0, sel, 1, r.symbols[c], up);
     }
