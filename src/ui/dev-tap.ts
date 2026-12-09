@@ -16,6 +16,7 @@ const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: numbe
   reachMm: ['Reach', (v) => `${v} mm`, 'Options farther than this from the touch are ignored'],
   aimMarginMm: ['Aim margin', (v) => `${v} mm`, 'How far inside a group a player aims for it'],
   shortfall: ['Edge penalty', (v) => `×${v.toFixed(1)}`, 'How much farther a bead shallower than the margin counts'],
+  minBeadMm: ['Zoom-out cap', (v) => (v ? `${v} mm` : 'off'), 'Smaller beads are scored as if this big'],
   spreadMm: ['Touch spread', (v) => `${v} mm`, 'Typical touch error: closeness halves at 1.18 × this'],
   priorDrop: ['Prior: drop', (v) => v.toFixed(2), 'While holding a selection'],
   priorSwitch: ['Prior: switch', (v) => v.toFixed(2), 'Pick up another group instead'],

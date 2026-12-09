@@ -22,6 +22,9 @@ export interface TapTuning {
   shortfall: number;
   /** Spread of touch error: closeness = exp(-½ (distance to the aim / spread)²). */
   spreadMm: number;
+  /** Zoom-out cap: beads smaller than this on screen are scored as if they were this big, so zooming out further
+   * doesn't shrink small targets away (reach, aim margin and spread stop growing in beads). 0: no cap. */
+  minBeadMm: number;
   /** Priors for each kind of action while holding a selection; only their ratios matter. */
   priorDrop: number;
   priorSwitch: number;
@@ -36,16 +39,16 @@ export interface TapTuning {
 }
 
 export const TAP_DEFAULTS: Readonly<TapTuning> = {
-  enabled: true, reachMm: 4, aimMarginMm: 1.5, shortfall: 1, spreadMm: 1.5,
-  priorDrop: 0.7, priorSwitch: 0.2, priorPutDown: 0.05, priorTray: 0.05, nowhere: 0.3, loseRatio: 2, mmPerPx: 25.4 / 160,
+  enabled: true, reachMm: 4, aimMarginMm: 1.5, shortfall: 1, spreadMm: 1.5, minBeadMm: 1.5,
+  priorDrop: 0.7, priorSwitch: 0.2, priorPutDown: 0.05, priorTray: 0.05, nowhere: 0.6, loseRatio: 2, mmPerPx: 25.4 / 160,
 };
 
 /** The numeric tuning values and the range each may take (the developer menu's sliders use the same ranges). */
-export const TAP_NUMBERS = ['reachMm', 'aimMarginMm', 'shortfall', 'spreadMm', 'priorDrop', 'priorSwitch',
+export const TAP_NUMBERS = ['reachMm', 'aimMarginMm', 'shortfall', 'spreadMm', 'minBeadMm', 'priorDrop', 'priorSwitch',
   'priorPutDown', 'priorTray', 'nowhere', 'loseRatio', 'mmPerPx'] as const;
 export type TapNumber = (typeof TAP_NUMBERS)[number];
 export const TAP_RANGES: Readonly<Record<TapNumber, readonly [min: number, max: number, step: number]>> = {
-  reachMm: [0, 10, 0.25], aimMarginMm: [0, 5, 0.25], shortfall: [0, 3, 0.1],
+  reachMm: [0, 10, 0.25], aimMarginMm: [0, 5, 0.25], shortfall: [0, 3, 0.1], minBeadMm: [0, 5, 0.25],
   spreadMm: [0.25, 5, 0.25], priorDrop: [0, 1, 0.05], priorSwitch: [0, 1, 0.05], priorPutDown: [0, 1, 0.05],
   priorTray: [0, 1, 0.05], nowhere: [0, 1, 0.05], loseRatio: [1, 5, 0.25], mmPerPx: [0.1, 0.25, 0.001],
 };
@@ -112,9 +115,10 @@ export function tapShare(kind: TapKind, sel: Selection | null, t: TapTuning) {
   }
 }
 
-/** The reach and aim margin in cells for beads cellMm big, capped so the work stays bounded. */
+/** The reach and aim margin in cells for beads cellMm big, capped so the work stays bounded. cm is the bead size
+ * scoring uses: the real one, or the zoom-out cap when beads are smaller. */
 export function tapCells(t: TapTuning, cellMm: number) {
-  const cm = Math.max(1e-6, cellMm);
+  const cm = Math.max(1e-6, cellMm, t.minBeadMm);
   const margin = Math.min(MAX_CELLS / 4, t.aimMarginMm / cm);
   return { cm, margin, reach: Math.min(MAX_CELLS, t.reachMm / cm) };
 }

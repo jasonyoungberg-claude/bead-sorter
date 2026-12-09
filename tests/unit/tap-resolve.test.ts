@@ -88,7 +88,7 @@ describe('tap correction', () => {
     const g = board(['1123'], ['3.21'], { capacity: 0 });
     const d = tap(g, 1, 0.5, null, { cellMm: 1 });
     const prior = (cell: number) => d.options.find((o) => o.target.kind === 'pick' && o.target.cell === cell)!.prior;
-    expect(prior(0) / prior(3)).toBeCloseTo(0.3);
+    expect(prior(0) / prior(3)).toBeCloseTo(TAP_DEFAULTS.nowhere);
   });
 
   it('keeps the parsed tuning valid', () => {
@@ -170,5 +170,25 @@ describe('tap correction: soft aim', () => {
       prev = k;
     }
     expect(flips).toBe(1);
+  });
+
+  it('keeps a stuck lone bead\'s target the same size in beads when zoomed out past the cap', () => {
+    // The lone bead's color (1) has nowhere to go (no hole, tray full); the big group's (2) has a hole at the corner.
+    const g = board(['2333333', '3333333', '3333333', '3333333', '3333333'],
+      ['..22222', '..22222', '.122222', '..22222', '..22222'], { capacity: 0 });
+    // Where, going right from the lone bead's middle, a tap stops picking it (in beads).
+    const edge = (cellMm: number, tune: Partial<TapTuning> = {}) => {
+      for (let u = 1.5; u <= 4.5; u += 0.01) {
+        const d = tap(g, u, 2.5, null, { cellMm }, tune);
+        if (!(d.target.kind === 'pick' && d.target.cell === 2 * 7 + 1)) return u;
+      }
+      return 4.5;
+    };
+    const atCap = edge(TAP_DEFAULTS.minBeadMm);
+    expect(atCap).toBeGreaterThan(1.8);
+    expect(edge(0.5)).toBeCloseTo(atCap, 5);
+    expect(edge(0.2)).toBeCloseTo(atCap, 5);
+    // Without the cap the big group swallows it: even a tap on its middle picks the group.
+    expect(edge(0.5, { minBeadMm: 0 })).toBe(1.5);
   });
 });
