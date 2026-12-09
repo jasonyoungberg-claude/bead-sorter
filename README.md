@@ -17,7 +17,9 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 "Bead Sorter (test)" with a purple icon.
 
 ## Rules
-- Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count). Long-press to pick up just one.
+- Tap a bead to pick it up together with every touching bead of the same color (beads that touch at a corner count).
+  Long-press to pick up just one. While holding beads, long-press another bead of their color to add it, or one of
+  the lifted beads to put just that one down.
 - Tap an empty hole of that color: the selected beads fill that hole and the touching empty holes of the same color.
   Long-press a hole to drop just one bead. Leftover beads stay selected.
 - A tap that just misses still counts: it goes to the nearest hole the selection fits, bead group or tray, judged by

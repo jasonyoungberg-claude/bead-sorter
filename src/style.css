@@ -346,6 +346,15 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #devTapScreen .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
 .dev-tap-row span small { display: block; margin-top: 2px; font-size: 11px; }
 .dev-tap-row output { min-width: 58px; }
+/* Developer menu → Tap correction: the borders preview tables (ui/dev-tap-preview.ts) */
+.tap-preview table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 11px; table-layout: fixed;
+  font-variant-numeric: tabular-nums; }
+.tap-preview caption { text-align: left; font-size: 13px; padding: 6px 0 4px; }
+.tap-preview th { font-weight: 600; color: var(--muted); padding: 3px 2px; line-height: 1.15; }
+.tap-preview thead th { vertical-align: bottom; }
+.tap-preview tbody th { text-align: left; }
+.tap-preview td { text-align: center; padding: 5px 1px; border: 1px solid var(--line); }
+.tap-preview td.none { color: var(--muted); }
 #devFeelScreen .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
 .dev-feel-group { border-top: 1px solid var(--line); }
 .dev-feel-group > summary { cursor: pointer; padding: 12px 0; font-size: 14px; font-weight: 700; list-style: none;

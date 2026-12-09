@@ -42,6 +42,23 @@ function cellPoint(page: Page, i: number) {
   }, i);
 }
 
+/** Waits until the view stops moving (a press stops the opening zoom where it is, so aim only once it's still). */
+function viewStill(page: Page) {
+  return expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel), { timeout: 20_000 }).toBe(true);
+}
+
+/** Holds the mouse down at pt until the long press has acted (the selection's cells read `cells`), then lets go.
+ * A fixed wait races the long-press timer on a slow machine, where the release can be handled first. */
+async function longPress(page: Page, pt: { x: number; y: number }, cells: number[]) {
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => {
+    const sel = window.__bs.P.sel as { cells?: Int32Array } | null;
+    return sel?.cells ? [...sel.cells] : null;
+  }), { timeout: 20_000 }).toEqual(cells);
+  await page.mouse.up();
+}
+
 /** Page errors and console errors of each test's page: the test fails if there are any. */
 const pageErrors = new WeakMap<Page, string[]>();
 
@@ -140,14 +157,24 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
     return -1;
   });
   expect(first).toBeGreaterThanOrEqual(0);
+  await viewStill(page);
   let p = await cellPoint(page, first);
 
   // Long-press picks up exactly one bead; tapping empty space clears it.
-  await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.waitForTimeout(600);
-  await page.mouse.up();
+  await longPress(page, p, [first]);
   expect(await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel))).toBe(1);
+  // A long press on another loose bead of the same color adds it.
+  const same = await page.evaluate((f) => {
+    const g = window.__bs.P.game;
+    return g.beads.findIndex((b, i) => i !== f && b === g.beads[f] && !g.isLocked(i as CellIndex));
+  }, first);
+  expect(same).toBeGreaterThanOrEqual(0);
+  const q = await cellPoint(page, same);
+  await longPress(page, q, [first, same]);
+  expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first, same]);
+  // A long press on a lifted bead puts just that one down.
+  await longPress(page, q, [first]);
+  expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first]);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
 
@@ -226,7 +253,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
     return { same, bad };
   });
   await expect.poll(async () => (await compare()).same, slow).toBeGreaterThan(500);
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   // With a selection held: drops, put-down and the tray band.
   const i = await page.evaluate(() => {
     const g = window.__bs.P.game;
@@ -241,7 +268,12 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null), slow).toBe(true);
   await page.waitForTimeout(200);
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
+  // The long-press map: adding beads of the selection's color and putting one of its own down keep the selection.
+  await page.evaluate(() => window.__bs.tap.long(true));
+  await page.waitForTimeout(300);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
+  await page.evaluate(() => window.__bs.tap.long(false));
   // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
   await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
   const fit = await page.evaluate(() => {
@@ -265,7 +297,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   }, fit.h);
   await page.waitForTimeout(300);
   expect(await page.evaluate(({ x, y }) => window.__bs.tap.real(x, y), bottom)).toBe('tray');
-  expect((await compare()).bad).toBe(0);
+  await expect.poll(async () => (await compare()).bad, slow).toBe(0); // once the map has redrawn
   const strip = await page.evaluate(() => {
     const { P, tap } = window.__bs, out: string[] = [];
     for (let y = P.tray.y - 14; y < P.tray.y; y += 1) {
@@ -338,6 +370,9 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await page.locator('#devTapShow').check();
   await page.click('#devTapBtn');
   await expect(page.locator('#devTapScreen')).toHaveClass(/show/);
+  await expect(page.locator('#devTapPreview table')).toHaveCount(2); // the borders preview
+  const lone = page.locator('#devTapPreview table').first().locator('tbody tr').first().locator('td').nth(1);
+  await expect(lone).toHaveText(/^\+0\.\d\d$/); // a lone bead reaches a little into a group
   await page.locator('#devTap input[data-k=reachMm]').fill('3');
   await expect(page.locator('#devTap input[data-k=reachMm] + output')).toHaveText('3 mm');
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))

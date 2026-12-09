@@ -133,6 +133,7 @@ export interface ElementIds {
   devPerf: 'input';
   devAnyHole: 'input';
   devTapShow: 'input';
+  devTapLong: 'input';
   devTapMouse: 'input';
   devTapBtn: 'button';
   devFeelBtn: 'button';
@@ -142,6 +143,9 @@ export interface ElementIds {
   devClose: 'button';
   devTapScreen: 'div';
   devTap: 'div';
+  devTapBead: 'input';
+  devTapBeadOut: 'output';
+  devTapPreview: 'div';
   devTapReset: 'button';
   devTapBack: 'button';
   devFeelScreen: 'div';

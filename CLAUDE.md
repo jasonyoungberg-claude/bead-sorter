@@ -64,6 +64,8 @@ src/
                        where a player aims, priors per action, drops preferred when unsure); its tuning and parser.
     tap-field.ts       Per-cell tap data over a rectangle (kind, group, depth, deepest neighbour) for tap-resolve and
                        the GPU decision map, so both decide the same way.
+    tap-preview.ts     Where the border between each pair of target types lies for a bead size and tuning, measured
+                       with tap-resolve on small made-up boards (the Tap correction screen's preview tables).
     test-boards.ts     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.ts    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
@@ -109,8 +111,10 @@ src/
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
-    dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders), Correct mouse
-                       clicks (normally touch only) and the Tap correction screen of tuning sliders (session only).
+    dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders), Map long
+                       presses, Correct mouse clicks (normally touch only) and the Tap correction screen of tuning
+                       sliders (session only).
+    dev-tap-preview.ts Tap correction screen → Borders preview: tables from core/tap-preview.ts and a bead size slider.
     dev-feel.ts        Developer menu → Game feel: live sliders for core/feel-tuning.ts by section, Reset, Copy values
                        (the changed numbers as JSON); session only, defaults outside developer mode.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
