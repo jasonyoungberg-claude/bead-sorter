@@ -9,7 +9,7 @@ import { LIFT, LIFT_MIN_SCALE } from './lift.ts';
 import { NO_SYMBOL } from '../core/symbols.ts';
 import { saveNow, prepareWinPanel } from './session.ts';
 import { fitView } from './view.ts';
-import { COMPLETE_PAUSE, WIN_PANEL_AT, WIN_PRESENT_AT, WIN_FIT, WIN_WAVE_AT, JUMP_TIME, presentAt, jumpCurve } from '../core/feel.ts';
+import { COMPLETE_PAUSE, WIN_PRESENT_AT, winPanelDelay, WIN_FIT, WIN_WAVE_AT, JUMP_TIME, presentAt, jumpCurve } from '../core/feel.ts';
 
 type XY = { x: number; y: number };
 
@@ -69,7 +69,7 @@ function showWinPanel() {
   if (!g) return;
   if (P.winPanelAt === null) P.winPanelAt = now();
   if (!g.won) return;
-  $('winStats').textContent = `${g.w}×${g.h} · ${g.N.toLocaleString()} beads · ${g.moves.toLocaleString()} moves`;
+  $('winStats').textContent = `${g.w}×${g.h} · ${g.N.toLocaleString()} beads`;
   prepareWinPanel();
   $('winPanel').classList.add('show');
 }
@@ -91,5 +91,8 @@ export function celebrateWin(at: XY) {
   P.meta.done = true; P.meta.progress = 1; saveNow();
   if (P.winPanelTimer) clearTimeout(P.winPanelTimer);
   window.setTimeout(() => { if (P.game === g && P.winPanelTimer) $('play').classList.add('presenting'); }, WIN_PRESENT_AT * 1000);
-  P.winPanelTimer = window.setTimeout(() => { P.winPanelTimer = 0; if (P.game === g) showWinPanel(); }, WIN_PANEL_AT * 1000);
+  const fl = P.flash && P.flash.jump ? P.flash : null; // the wave just started (none with reduced motion)
+  const far = Math.max(Math.hypot(at.x, at.y), Math.hypot(g.w - at.x, at.y), Math.hypot(at.x, g.h - at.y), Math.hypot(g.w - at.x, g.h - at.y));
+  const delay = winPanelDelay(fl ? far / fl.speed : null);
+  P.winPanelTimer = window.setTimeout(() => { P.winPanelTimer = 0; if (P.game === g) showWinPanel(); }, delay * 1000);
 }

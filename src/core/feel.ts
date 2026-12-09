@@ -24,11 +24,17 @@ export const COMPLETE_PAUSE = 0.08;
 export const UNLOCK_DELAY = 0.3;
 /** The win: the board eases out to fit over WIN_FIT s while the top bar and tray fade away from WIN_PRESENT_AT s
  * (over WIN_FADE s) so the picture sits alone; as the zoom settles (WIN_WAVE_AT s) a wave runs through every bead,
- * each jumping up like a selected bead (jumpCurve) with a glint; the panel shows at WIN_PANEL_AT s (or at the next
+ * each jumping up like a selected bead (jumpCurve) with a glint; the panel shows WIN_PANEL_BEAT s after the last
+ * bead lands (winPanelDelay; or at the next
  * tap), when the bar and tray fade back. */
-export const WIN_PRESENT_AT = 0.3, WIN_FADE = 0.5, WIN_FIT = 0.9, WIN_WAVE_AT = 0.75, WIN_PANEL_AT = 3;
+export const WIN_PRESENT_AT = 0.3, WIN_FADE = 0.5, WIN_FIT = 0.9, WIN_WAVE_AT = 0.75, WIN_PANEL_BEAT = 0.15;
 /** The win wave's jump: seconds a bead hangs at the top between rising and falling, and the whole jump. */
 export const JUMP_HANG = 0.05, JUMP_TIME = LIFT_TIME + JUMP_HANG + FALL_TIME;
+/** Seconds from the win to its panel: a beat after the last bead's jump, which starts `cross` s into the wave (the
+ * wave front's time to the farthest bead); null when there is no wave (reduced motion): a beat after the zoom. */
+export function winPanelDelay(cross: number | null) {
+  return (cross === null ? WIN_FIT : WIN_WAVE_AT + Math.max(0, cross) + JUMP_TIME) + WIN_PANEL_BEAT;
+}
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 

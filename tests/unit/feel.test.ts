@@ -1,7 +1,7 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, jumpCurve, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, WIN_PANEL_AT, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  liftCurve, fallCurve, fallStart, jumpCurve, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -82,7 +82,11 @@ describe('win wave', () => {
   it('starts about when the zoom out settles and is over before the panel', () => {
     expect(WIN_WAVE_AT).toBeGreaterThan(WIN_FIT * 0.7);
     expect(WIN_WAVE_AT).toBeLessThanOrEqual(WIN_FIT);
-    expect(WIN_WAVE_AT + 1.4 + JUMP_TIME).toBeLessThan(WIN_PANEL_AT); // the wave crosses the board in about 1.4 s
+    // the panel comes a beat after the last bead's jump ends, not at a fixed time
+    expect(winPanelDelay(1)).toBeGreaterThan(WIN_WAVE_AT + 1 + JUMP_TIME);
+    expect(winPanelDelay(1)).toBeLessThan(WIN_WAVE_AT + 1 + JUMP_TIME + 0.3);
+    expect(winPanelDelay(0.5)).toBeLessThan(winPanelDelay(1.2));
+    expect(winPanelDelay(null)).toBeGreaterThan(WIN_FIT); // no wave: right after the zoom
   });
 });
 
