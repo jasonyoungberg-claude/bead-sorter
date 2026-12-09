@@ -10,10 +10,11 @@ import { updateHud } from './hud.ts';
 import { setSel } from './selection.ts';
 import { kick } from './loop.ts';
 import { startMove, onSettled, flushAll } from './flights.ts';
-import { startFlash, burst, celebrateWin } from './effects.ts';
+import { startFlash, burst, celebrateWin, skipWin } from './effects.ts';
 import { scheduleSave } from './session.ts';
 import type { PlaySel } from './state.ts';
 import type { MoveResult } from '../core/types.ts';
+import { COMPLETE_PAUSE, UNLOCK_DELAY } from '../core/feel.ts';
 
 /** Present a committed move (or undo/redo): refresh tray, start its flights, celebrate once its beads have landed,
  * update HUD, save. opts.sel: the selection the move came from (moves from one selection share a flight stream). */
@@ -26,18 +27,27 @@ export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel
     const c = res.rec.c, k = res.rec.k;
     const last = res.to?.[k - 1];
     const cc = last !== undefined ? cellCenter(last) : { x: g.w / 2, y: g.h / 2 };
-    onSettled(c, () => {
+    // The win waits for every bead in the air (other colors can still be flying), a color for its own beads.
+    const won = g.won;
+    onSettled(won ? -1 : c, () => {
       if (P.game !== g) return;
-      if (g.won) celebrateWin(cc);
+      if (won) { if (g.won) celebrateWin(cc); }
       else {
+        // A beat of stillness, then the ripple, chord and click together (all delayed by COMPLETE_PAUSE); new tray
+        // slots open a moment later. No toast for the color itself: the ripple says it.
         startFlash(c, cc);
         sfx.complete(); haptic.complete(res.unlocked > 0);
         if (res.unlocked > 0) {
           sfx.unlock();
-          const lbl = $('trayLabel'); lbl.classList.add('flash'); setTimeout(() => lbl.classList.remove('flash'), 1200);
-          for (let k = g.capacity - res.unlocked; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 6);
-          toast(`Color complete! +${res.unlocked} tray slots`, 1800);
-        } else toast('Color complete!', 1400);
+          const n = res.unlocked;
+          setTimeout(() => {
+            if (P.game !== g) return;
+            const lbl = $('trayLabel'); lbl.classList.add('flash'); setTimeout(() => lbl.classList.remove('flash'), 1200);
+            for (let k = g.capacity - n; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 4);
+            kick();
+            toast(`+${n} tray slot${n === 1 ? '' : 's'}`, 1600);
+          }, (COMPLETE_PAUSE + UNLOCK_DELAY) * 1000);
+        }
       }
     });
   }
@@ -54,7 +64,8 @@ export function doUndo(redo = false) {
   flushAll(); // land everything still moving, so the undo starts from the board as the game sees it
   const res = redo ? g.redo() : g.undo();
   if (!res) return;
-  sfx.undo();
+  skipWin(); // an undo during the win celebration brings the top bar and tray straight back
+  sfx.undo(); haptic.undo();
   $('winPanel').classList.remove('show');
   afterMove(res);
 }

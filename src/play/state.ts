@@ -23,7 +23,8 @@ export type FlightDst = { kind: 'cell'; i: number } | { kind: 'tray' };
 export interface Flight { c: number; src: FlightSrc; dst: FlightDst; t0: number; dur: number }
 export interface Sparkle { x: number; y: number; vx: number; vy: number; t0: number; life: number; r: number; rgb: number[] }
 /** The color-complete ripple: a ring of width w growing from (x, y) at `speed` until radius `end`. */
-export interface Flash { color: number; x: number; y: number; r: number; w: number; t0: number; speed: number; end: number }
+export interface Flash { color: number; x: number; y: number; r: number; w: number; t0: number; speed: number; end: number;
+  jump: boolean } // jump: beads leave their holes and jump as sprites (the win wave, effects.ts drawJumps)
 export interface ViewAnim { from: View; to: View; t0: number; dur: number }
 
 /** The play screen's state. While a level is open, game, level, meta, palF, pending and tray are set. */
@@ -34,6 +35,7 @@ export interface PlayState {
   boardRect: Rect; tray: TrayLayout; t0: number;
   vel: { vx: number; vy: number } | null; viewAnim: ViewAnim | null;
   findCursor: CellIndex; seed: number; dirtyFrame: boolean; raf: number; winShown: boolean; layout: Layout | '';
+  winT: number | null; winPanelAt: number | null; winPanelTimer: number;
 }
 
 export const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -62,7 +64,13 @@ export const P: PlayState = {
   vel: null, viewAnim: null, // pan inertia and animated view moves
   findCursor: asCell(0), seed: 0, dirtyFrame: true, raf: 0, winShown: false,
   layout: '',        // starting layout of the open game (core/level.ts LAYOUTS), '' for saves made before it was kept
+  winT: null,        // when the win celebration started (now() clock): the top bar and tray fade away after it
+  winPanelAt: null,  // when the win panel showed (now() clock), and the top bar and tray faded back
+  winPanelTimer: 0,  // pending setTimeout that shows the win panel (0: none)
 };
 
 /** Seconds since startup; the clock for all animations. */
 export const now = () => (performance.now() - P.t0) / 1000;
+
+/** Does the player ask for less motion (system setting)? Flights get shorter and flatter, ripples and dips go. */
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

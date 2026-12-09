@@ -65,6 +65,8 @@ src/
     test-boards.ts     Debug folder boards (developer menu): edge cases, look-alike colors, up to 2048×2048.
     confirm-tier.ts    Which confirmation a destructive action gets (1 inline, 2 popover, 3 popup) by how many saves.
     save-file.ts       Exported save format: the library, levels, game states and settings in one pack() (encode/decodeSave).
+    feel.ts            Game feel tuning: lift/fall/landing curves, flight timing and launch pacing, the landing melody
+                       (pentatonic notes by color progress, home note), click loudness, haptic strengths, win timing and jump.
     symbols.ts         Look-alike colors by memory distance and the symbol each one gets: one plain color per
                        look-alike group, and close colors never share a symbol (DSatur coloring).
     memory-distance.ts Memory distance: how easily two bead colors get mixed up (color vision, glare, CIELAB,
@@ -75,7 +77,8 @@ src/
     storage.ts         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
                        dumpAll/restoreAll for Undo).
     image-files.ts     Expand files/zips into image blobs; decode a blob to RGBA; animated GIF/APNG frames (decodePicture).
-    audio.ts           Synthesized Web Audio effects (sfx.*).
+    audio.ts           Web Audio effects (sfx.*): dry bead clicks by modal synthesis with variants, the landing
+                       melody, completion chords, the mistake knock. No audio files.
     haptics.ts         Haptic effects (haptic.*) as data for the native BeadHaptics bridge; APK only, never navigator.vibrate.
     build-info.ts      Version, build number, commit and channel baked in by vite.config.ts; versionLabel().
     updater.ts         Android self-update: run main's newer web build from Pages, or link the APK if native changed.
@@ -118,7 +121,7 @@ src/
     lift.ts            Lifted beads: selection rises in waves from the tapped bead, waiting beads, falling back.
     flights.ts         Flight streams: one bead at a time in flight order, alternating destinations, tray in/out.
     moves.ts           Presenting moves: afterMove (starts flights, color-complete effects), undo/redo.
-    effects.ts         Color-complete ripple, sparkles, win celebration.
+    effects.ts         Color-complete ripple, sparkles at new tray slots, the win (fit, picture presented alone, beads jump in a wave).
     hud.ts             Top bar and tray label.
     input.ts           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     tap-target.ts      A board tap's meaning (core/tap-resolve.ts) from its screen point; the tap decisions overlay.
