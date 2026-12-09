@@ -34,20 +34,14 @@ function valueNoise(w: number, h: number, G: number, rand: Rand) {
   };
 }
 
-/** The most tray slots a plan reaches by itself (the tray's layout stays usable on a phone up to about this). */
-export const TRAY_MAX = 160;
-
 /**
- * Tray size for N beads in C colors, scaled by the average color A = N / C: the tray starts at 30% of A (6 to 64
- * slots) and every finished color adds the same step, 10% of A (at least 1). Where that would pass TRAY_MAX the
- * step is lowered for the whole board, never for one color, and maxCap is the size once the last color is done,
- * so no color is cut short. Simulated play on real boards puts the tray's cost near 1.8 times the moves of
- * an endless tray at every size this way (sizing by the square root of N made big boards much tighter).
+ * Tray size for N beads in C colors: the tray starts at 0.2 × N^0.7 slots (at least 6) and every finished color adds
+ * the same step, 25% of the start (at least 2). Colors grow faster than √N on bigger pictures (their color count
+ * barely changes), so the start does too. maxCap is the size once every color is done, so no color is cut short.
  */
 export function trayPlan(N: number, C: number) {
-  const A = N / Math.max(1, C);
-  const base = Math.min(64, Math.max(6, Math.round(0.3 * A)));
-  const step = Math.max(1, Math.min(Math.round(0.1 * A), Math.floor((TRAY_MAX - base) / Math.max(1, C))));
+  const base = Math.max(6, Math.round(0.2 * N ** 0.7));
+  const step = Math.max(2, Math.round(0.25 * base));
   return { base, step, maxCap: base + C * step };
 }
 

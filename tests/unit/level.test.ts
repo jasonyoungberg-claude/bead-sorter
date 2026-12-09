@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scramble, trayPlan, rng, LAYOUTS, isLayout, TRAY_MAX } from '../../src/core/level.ts';
+import { scramble, trayPlan, rng, LAYOUTS, isLayout } from '../../src/core/level.ts';
 import { sampleLevels } from '../../src/core/samples.ts';
 import { Game } from '../../src/core/game.ts';
 import { makeLevel } from './helpers.ts';
@@ -23,23 +23,17 @@ describe('rng', () => {
 });
 
 describe('trayPlan', () => {
-  it('scales with the average color within limits', () => {
-    expect(trayPlan(105, 4)).toEqual({ base: 8, step: 3, maxCap: 20 });
-    expect(trayPlan(250, 11)).toEqual({ base: 7, step: 2, maxCap: 29 });
-    expect(trayPlan(1000, 14)).toEqual({ base: 21, step: 7, maxCap: 119 });
-    expect(trayPlan(30, 10)).toEqual({ base: 6, step: 1, maxCap: 16 });
-  });
-  it('lowers the step for the whole board, not for late colors, on big boards', () => {
-    expect(trayPlan(2500, 14)).toEqual({ base: 54, step: 7, maxCap: 152 });
-    expect(trayPlan(10000, 20)).toEqual({ base: 64, step: 4, maxCap: 144 });
-    expect(trayPlan(1 << 22, 300)).toEqual({ base: 64, step: 1, maxCap: 364 });
+  it('starts at 0.2 × N^0.7 and adds a quarter of that per color, with floors of 6 and 2', () => {
+    expect(trayPlan(105, 4)).toEqual({ base: 6, step: 2, maxCap: 14 });
+    expect(trayPlan(250, 11)).toEqual({ base: 10, step: 3, maxCap: 43 });
+    expect(trayPlan(2500, 14)).toEqual({ base: 48, step: 12, maxCap: 216 });
+    expect(trayPlan(44496, 16)).toEqual({ base: 359, step: 90, maxCap: 1799 });
   });
   it('lets every color unlock the same step', () => {
-    for (const [N, C] of [[105, 4], [279, 12], [2287, 15], [44496, 16], [4096, 256]] as const) {
+    for (const [N, C] of [[2, 2], [105, 4], [279, 12], [2287, 15], [4096, 256], [1 << 22, 32]] as const) {
       const p = trayPlan(N, C);
-      expect(p.step).toBeGreaterThan(0);
+      expect(p.step).toBeGreaterThanOrEqual(2);
       expect(p.maxCap).toBe(p.base + C * p.step);
-      expect(p.maxCap <= TRAY_MAX || p.step === 1).toBe(true);
     }
   });
 });
