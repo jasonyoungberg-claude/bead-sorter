@@ -231,12 +231,16 @@ function srcPos(s: FlightSrc): Point {
 }
 
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-/** A flight's spot at time t: eased along a shallow arc, a little larger at the top of it (closer to the eye). */
+/** A flight's spot at time t: eased along a shallow arc, a little larger at the top of it (closer to the eye). sh: how
+ * far its drop shadow is on (renderer sprite()), from its start's (a cell: the bead's lift; the tray or the air: full)
+ * to its end's (a cell: none, as a placed bead has none; the tray: full), and full while high in the arc. */
 function flightPos(f: Flight, t: number, arriving: Point | null = null) {
   const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src), up = Math.sin(Math.PI * q);
   const d = f.dst.kind === 'cell' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
   const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = up * flightArc(dist, reducedMotion());
-  return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) * (1 + 0.12 * up) };
+  const sh0 = f.src.kind === 'cell' ? Math.min(1, Math.max(0, f.src.h)) : 1, sh1 = f.dst.kind === 'cell' ? 0 : 1;
+  return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) * (1 + 0.12 * up),
+    sh: Math.max(up, sh0 + (sh1 - sh0) * e) };
 }
 
 /** Per frame, before anything is drawn: launch beads that are due, land finished flights, run settled callbacks.
@@ -265,7 +269,7 @@ export function drawFlights(r: Renderer, t: number) {
     let arriving = null;
     if (f.dst.kind === 'tray') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
     const p = flightPos(f, t, arriving);
-    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c]);
+    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c], p.sh);
   }
 }
 

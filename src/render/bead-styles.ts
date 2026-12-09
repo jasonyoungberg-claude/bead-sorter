@@ -150,9 +150,11 @@ vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
 }
 // A loose bead as a sprite (tray, flights, lifted selection), with its drop shadow; premultiplied alpha.
 // sel: 0 .. 1, how strongly it shows the selection outline and the small extra lift that goes with it.
-vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym){
+// lift: 0 .. 1, how far it is off the board. The shadow grows and moves out from under the bead with it, so a bead
+// that leaves or reaches its cell (no shadow there, beadCell) does so without the shadow popping on or off.
+vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym, float lift){
   vec2 off = vec2(0.0, -0.06 * sel);
-  float shd = smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07), BEAD_R));
+  float shd = lift * smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07) * lift, BEAD_R));
   vec4 bb = beadShape(f - off, BEAD_R, bc, aa);
   vec3 col = withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0); float a = bb.a;
   if (sel > 0.0) { float ring = sel * smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
@@ -181,11 +183,15 @@ vec3 prismHole(vec2 f, vec3 tc, float aa, bool want, float pulse, int sym){
 // only a thin seam around it, darker on the side away from the light. settle: 0 = loose, 1 = placed in its own
 // hole, faded toward its plain color. sheen: 0..1 while a highlight sweeps across a bead that just fused (else < 0).
 // up: how far the bead has hopped up (cells, in f's units), for the shadow it leaves on its hole.
-vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym, float sheen, float up){
+// The cell under a bead that sits in it: the pixel's color with the seam around the bead.
+vec3 beadSeat(vec2 f, vec3 tc, float aa){
   float d = sdBead(f, BEAD_R);
   float away = dot(sdGrad(f, BEAD_R, d, 0.0), -normalize(LIGHT.xy));
   float seam = smoothstep(0.028 + 0.8 * cssPx(aa), 0.0, d) * (0.5 + 0.5 * away);
-  vec3 col = tc * (1.0 - 0.4 * seam);
+  return tc * (1.0 - 0.4 * seam);
+}
+vec3 beadCell(vec2 f, vec3 tc, vec3 bc, float aa, float settle, bool sel, int sym, float sheen, float up){
+  vec3 col = beadSeat(f, tc, aa);
   if (up > 0.0) col *= 1.0 - 0.5 * min(1.0, up * 14.0) * smoothstep(0.07, -0.05, sdBead(f - vec2(0.02, up + 0.04), BEAD_R));
   vec4 bb = beadShape(f, BEAD_R, bc, aa);
   bb.rgb = withSymbol(bb.rgb, f, sym, bc, aa, 1.0 - settle); // fades out as the bead settles
@@ -223,8 +229,10 @@ float flashHop(ivec2 c, uint t, bool fused){
 // How far the close-up look has replaced the flat one at this zoom.
 float detail(){ return smoothstep(2.5, 6.0, uScale); }
 
-// lifted: the bead is drawn as a sprite above its hole (play/lift.ts), so the cell shows its empty hole.
-vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float arr){
+// lifted: the bead is drawn as a sprite above its hole (play/lift.ts), so the cell shows its empty hole. rise: how far
+// that bead is off the board (0..1). The hole (larger than the bead) opens as it starts to rise and closes as it
+// lands, so the cell looks just like a seated bead's while the sprite is still down on it.
+vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifted, float rise, float arr){
   vec3 tc = pal(t);
   bool hidden = uTime < arr;
   bool empty = bd == 0u || hidden || lifted;
@@ -237,6 +245,7 @@ vec3 styledCell(ivec2 c, vec2 f, float aa, uint t, uint bd, bool sel, bool lifte
   if (k <= 0.0) return flatCol; // zoomed far out: skip the close-up look
   if (empty) {
     col = prismHole(f, tc, aa, want, pulse, palSymbol(t));
+    if (lifted && rise < 0.25) col = mix(beadSeat(f, tc, aa), col, smoothstep(0.0, 0.25, rise));
   } else {
     // A landing bead squashes to 0.92 on contact, overshoots a little and rests (core/feel.ts landScale) with a
     // brief glint; one landing in its own hole fades toward its plain color and a highlight sweeps across it. The

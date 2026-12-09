@@ -27,6 +27,7 @@ void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)
 const BOARD_FS = `#version 300 es
 precision highp float; precision highp int; precision highp usampler2D; precision highp sampler2D;
 uniform usampler2D uCells; uniform usampler2D uFlags; uniform sampler2D uAnim; uniform sampler2D uPal;
+uniform sampler2D uLift; // per cell: how far its lifted bead is off the board (0..1; play/lift.ts)
 uniform vec2 uT; uniform float uScale; uniform float uDpr; uniform float uCanvasH; uniform float uTime;
 uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR; uniform vec2 uFlashP; uniform float uFlashW;
 uniform bool uFlashJump; // the ripple's beads jump as sprites (play/effects.ts), leaving their holes, from uLiftMin up
@@ -57,8 +58,10 @@ void main(){
       uint fl = texelFetch(uFlags, c, 0).r; // flags: 1 selected, 2 waiting to fly, 3 falling back (all lifted)
       float arr = texelFetch(uAnim, c, 0).r;
       bool lifted = fl != 0u && uScale >= uLiftMin; // the bead is a sprite above its hole
-      if (uFlashJump && uScale >= uLiftMin && flashHop(c, t, bd == t) > 0.0) lifted = true; // jumping in the win wave
-      col = styledCell(c, f, AA_PX * px, t, bd, fl == 1u, lifted, arr);
+      float rise = lifted ? texelFetch(uLift, c, 0).r : 0.0;
+      float hop = uFlashJump && uScale >= uLiftMin ? flashHop(c, t, bd == t) : 0.0;
+      if (hop > 0.0) { lifted = true; rise = hop; } // jumping in the win wave
+      col = styledCell(c, f, AA_PX * px, t, bd, fl == 1u, lifted, rise, arr);
     }
   }
   // Cell borders: a pixel that overlaps neighbor cells blends in their border colors by the area it covers (an
@@ -83,21 +86,21 @@ const SPRITE_VS = `#version 300 es
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec3 aPosR;
 layout(location=2) in vec3 aCol;
-layout(location=3) in vec3 aKSA;
+layout(location=3) in vec4 aKSAH;
 uniform vec2 uRes; uniform float uDpr;
-out vec2 vF; out vec3 vCol; flat out vec3 vK; out float vPx;
+out vec2 vF; out vec3 vCol; flat out vec4 vK; out float vPx;
 void main(){
   float pad = 1.4;
   vF = aCorner * pad;
   vec2 p = aPosR.xy + aCorner * pad * aPosR.z;
   vec2 ndc = p / uRes * 2.0 - 1.0;
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-  vCol = aCol; vK = aKSA; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
+  vCol = aCol; vK = aKSAH; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
 }`;
 
 const SPRITE_FS = `#version 300 es
 precision highp float;
-in vec2 vF; in vec3 vCol; flat in vec3 vK; in float vPx;
+in vec2 vF; in vec3 vCol; flat in vec4 vK; in float vPx;
 uniform float uTime; uniform float uDpr;
 out vec4 o;
 ${COMMON}
@@ -111,7 +114,7 @@ void main(){
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
-    res = beadSprite(f, vCol, aa, sel, sym);
+    res = beadSprite(f, vCol, aa, sel, sym, vK.w);
   } else if (kind == 1 || kind == 2) {
     vec3 hc = holeCol(f, vec3(0.32, 0.34, 0.42), aa, vec3(0.0), 0.35);
     float cov = smoothstep(0.43 + aa, 0.43 - aa, length(f));
@@ -144,14 +147,14 @@ void main(){
 }`;
 
 type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
-type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat';
+type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat' | 'lift';
 /** Uniforms the shaders declare (bead-styles.ts); each program has the ones it uses. */
 type Uniform = 'uAnim' | 'uBg' | 'uCanvasH' | 'uCells' | 'uDpr' | 'uEdgeSize' | 'uFlags' | 'uFlash' | 'uFlashP' | 'uFlashR' |
-  'uFlashW' | 'uFlashJump' | 'uFlat' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
+  'uFlashW' | 'uFlashJump' | 'uFlat' | 'uLift' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
 interface Program { p: WebGLProgram; u: Record<Uniform, WebGLUniformLocation | null> }
 /** The open board's textures; edge (border colors: target and flat) only where they fit on this GPU (edgeOk). */
 interface BoardTex {
-  cells: WebGLTexture; flags: WebGLTexture; anim: WebGLTexture; pal: WebGLTexture;
+  cells: WebGLTexture; flags: WebGLTexture; anim: WebGLTexture; pal: WebGLTexture; lift: WebGLTexture;
   edge: { tgt: WebGLTexture; flat: WebGLTexture } | null;
 }
 /** What one frame shows, besides the textures: the view, the layout rects and effect state (play/loop.ts). */
@@ -185,7 +188,7 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   return { p, u };
 }
 
-const FLOATS = 9;
+const FLOATS = 10;
 export const BG = [0.078, 0.086, 0.11];
 const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
 /** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
@@ -201,6 +204,8 @@ export class Renderer {
   declare emptyVao: WebGLVertexArrayObject; declare vao: WebGLVertexArrayObject; declare inst: WebGLBuffer;
   /** Sprite instances: FLOATS numbers each. */
   declare instData: Float32Array; declare instCount: number;
+  /** The first underCount sprites belong to the board (lifted and jumping beads): the tray panel covers them. */
+  declare underCount: number;
   /** Null until the first setLevel. */
   declare tex: BoardTex | null;
   declare dirty: Record<DirtyKind, Dirty>;
@@ -211,6 +216,8 @@ export class Renderer {
   // The open level: its size, per-cell textures' data (cells: target and bead, 2 bytes each), palette and hole counts.
   declare w: number; declare h: number;
   declare cells: Uint8Array; declare flags: Uint8Array; declare anim: Float32Array;
+  /** Per cell: how far a lifted bead is off the board, 0..255 (setLift); read only for flagged cells. */
+  declare lift: Uint8Array;
   declare palette: Uint8Array; declare counts: Uint32Array;
   /** Border-color textures fit on this GPU; flat holds each cell's color seen from afar (RGB565, 1-cell border). */
   declare edgeOk: boolean; declare flat: Uint16Array;
@@ -239,12 +246,13 @@ export class Renderer {
     const stride = FLOATS * 4;
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 0); gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 12); gl.vertexAttribDivisor(2, 1);
-    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 24); gl.vertexAttribDivisor(3, 1);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 24); gl.vertexAttribDivisor(3, 1);
     gl.bindVertexArray(null);
     this.instData = new Float32Array(FLOATS * 1024);
     this.instCount = 0;
+    this.underCount = 0;
     this.tex = null;
-    this.dirty = { cells: null, flags: null, anim: null } as Renderer['dirty'];
+    this.dirty = { cells: null, flags: null, anim: null, lift: null } as Renderer['dirty'];
     this.shape = 'circle';
     this.symbolRule = { similar: 0, vision: 'typical' }; // which colors get symbols (core/symbols.ts)
     this.symbols = new Uint8Array(1).fill(NO_SYMBOL); // per color: symbol id, or NO_SYMBOL
@@ -257,14 +265,17 @@ export class Renderer {
       this.instData = a;
     }
   }
-  beginSprites() { this.instCount = 0; }
+  beginSprites() { this.instCount = this.underCount = 0; }
+  /** The sprites so far are on the board: drawn under the tray panel, so a lifted bead never shows over the tray. */
+  endBoardSprites() { this.underCount = this.instCount; }
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
   // sel: 0 .. 1, how strongly a bead shows its selection outline (a lifted bead's fades in as it rises).
-  sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL) {
+  // shadow: 0 .. 1, how far a bead is off the board: its drop shadow grows with it (0 on the board, 1 lifted or loose).
+  sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL, shadow = 1) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]!; d[o + 4] = rgb[1]!; d[o + 5] = rgb[2]!;
-    d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha;
+    d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha; d[o + 9] = shadow;
   }
 
   makeTex(internal: number, format: number, type: number, w: number, h: number, data: ArrayBufferView,
@@ -286,8 +297,8 @@ export class Renderer {
     const { w, h, target, palette } = level;
     if (w > this.maxTex || h > this.maxTex) throw new Error(`Board ${w}×${h} is larger than this device's GPU limit (${this.maxTex})`);
     if (this.tex) {
-      const { cells, flags, anim, pal, edge } = this.tex;
-      for (const t of [cells, flags, anim, pal]) gl.deleteTexture(t);
+      const { cells, flags, anim, pal, lift, edge } = this.tex;
+      for (const t of [cells, flags, anim, pal, lift]) gl.deleteTexture(t);
       if (edge) { gl.deleteTexture(edge.tgt); gl.deleteTexture(edge.flat); }
       this.tex = null;
     }
@@ -300,6 +311,7 @@ export class Renderer {
     this.cells = cells;
     this.flags = new Uint8Array(w * h);
     this.anim = new Float32Array(w * h);
+    this.lift = new Uint8Array(w * h);
     this.palette = palette;
     this.counts = new Uint32Array(palette.length / 3 + 1); // holes per color: the most common look-alike stays plain
     for (let i = 0; i < w * h; i++) this.counts[target[i]!]!++;
@@ -308,11 +320,12 @@ export class Renderer {
       cells: this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells),
       flags: this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags),
       anim: this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim),
+      lift: this.makeTex(gl.R8, gl.RED, gl.UNSIGNED_BYTE, w, h, this.lift),
       pal: this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data),
       edge: null,
     };
     this.tex = tex;
-    this.dirty = { cells: null, flags: null, anim: null, flat: null };
+    this.dirty = { cells: null, flags: null, anim: null, flat: null, lift: null };
     // Border colors for smooth cell edges (RGB565 keeps them at 2 bytes a cell; they only tint one-pixel blends).
     this.edgeOk = w + 2 <= this.maxTex && h + 2 <= this.maxTex;
     if (!this.edgeOk) return;
@@ -374,6 +387,11 @@ export class Renderer {
   }
   setFlag(i: number, v: number) { this.flags[i] = v; this.markDirty('flags', i); }
   setArrival(i: number, t: number) { this.anim[i] = t; this.markDirty('anim', i); }
+  /** How far cell i's lifted bead is off the board (0..1): its hole opens up as it rises. Uploads only changes. */
+  setLift(i: number, h: number) {
+    const v = Math.round(Math.min(1, Math.max(0, h)) * 255);
+    if (this.lift[i] !== v) { this.lift[i] = v; this.markDirty('lift', i); }
+  }
 
   // pad: the texture has a border of this many texels around the board (the border-color textures have one).
   upload(kind: DirtyKind, tex: WebGLTexture, format: number, type: number, data: ArrayBufferView, pad = 0) {
@@ -414,6 +432,7 @@ export class Renderer {
       this.upload('cells', tex.cells, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, this.cells);
       this.upload('flags', tex.flags, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.flags);
       this.upload('anim', tex.anim, gl.RED, gl.FLOAT, this.anim);
+      this.upload('lift', tex.lift, gl.RED, gl.UNSIGNED_BYTE, this.lift);
       if (tex.edge) this.upload('flat', tex.edge.flat, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, this.flat, 1);
       const r = s.boardRect;
       gl.enable(gl.SCISSOR_TEST);
@@ -423,6 +442,7 @@ export class Renderer {
       const bind = (unit: number, tex: WebGLTexture | null, loc: WebGLUniformLocation | null) =>
  { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); };
       bind(0, tex.cells, u.uCells); bind(1, tex.flags, u.uFlags); bind(2, tex.anim, u.uAnim); bind(3, tex.pal, u.uPal);
+      bind(6, tex.lift, u.uLift);
       gl.uniform2f(u.uT, s.view.tx, s.view.ty);
       gl.uniform1f(u.uScale, s.view.scale);
       gl.uniform1f(u.uDpr, dpr);
@@ -443,30 +463,38 @@ export class Renderer {
       gl.uniform2f(u.uEdgeSize, this.w + 2, this.h + 2);
       gl.bindVertexArray(this.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      // tray panel
+      gl.disable(gl.SCISSOR_TEST);
+      // Lifted beads, then the tray panel over them (a bead lifted at the tray's edge rises out from behind it).
+      this.drawSprites(s, 0, this.underCount);
       const t = s.trayRect;
       if (t) {
+        gl.enable(gl.SCISSOR_TEST);
         gl.scissor(0, 0, this.canvas.width, Math.ceil((this.cssH - t.y) * dpr));
         gl.clearColor(PANEL[0]!, PANEL[1]!, PANEL[2]!, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.disable(gl.SCISSOR_TEST);
       }
-      gl.disable(gl.SCISSOR_TEST);
-    }
-    if (this.instCount) {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const { p, u } = this.spriteProg;
-      gl.useProgram(p);
-      gl.uniform2f(u.uRes, this.cssW, this.cssH);
-      gl.uniform1f(u.uDpr, dpr);
-      gl.uniform1f(u.uTime, s.time);
-      gl.uniform1i(u.uShape, shapeIndex(this.shape));
-      gl.bindVertexArray(this.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-      gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(0, this.instCount * FLOATS), gl.STREAM_DRAW);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.instCount);
-      gl.bindVertexArray(null);
-      gl.disable(gl.BLEND);
-    }
+      this.drawSprites(s, this.underCount, this.instCount);
+    } else this.drawSprites(s, 0, this.instCount);
+  }
+
+  /** Sprites from .. to - 1, in one instanced draw. */
+  drawSprites(s: DrawState, from: number, to: number) {
+    if (to <= from) return;
+    const gl = this.gl;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const { p, u } = this.spriteProg;
+    gl.useProgram(p);
+    gl.uniform2f(u.uRes, this.cssW, this.cssH);
+    gl.uniform1f(u.uDpr, this.dpr);
+    gl.uniform1f(u.uTime, s.time);
+    gl.uniform1i(u.uShape, shapeIndex(this.shape));
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+    gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(from * FLOATS, to * FLOATS), gl.STREAM_DRAW);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
   }
 }

@@ -51,6 +51,10 @@ function frame(ts: number) {
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
   applyBeadLook(r);
   r.beginSprites();
+  // Board beads in the air first: the renderer draws the tray panel over them, and the tray and flights over that.
+  drawLifted(r, t);
+  drawJumps(r, t);
+  r.endBoardSprites();
   const pr = presenting(t), ta = 1 - pr; // the tray fades away while the finished picture is presented
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
@@ -73,8 +77,6 @@ function frame(ts: number) {
     const p = slotPos(k);
     r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0, ta);
   }
-  drawLifted(r, t);
-  drawJumps(r, t);
   drawFlights(r, t);
   // sparkles
   const sk = [];
