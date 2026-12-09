@@ -202,6 +202,9 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
 });
 
 test('play: the decision borders map (GPU) agrees with real tap decisions', async ({ page }) => {
+  // CI renders WebGL in software, where every redraw of the map takes a while and holds up the page.
+  test.setTimeout(90_000);
+  const slow = { timeout: 20_000 };
   await page.addInitScript(() => {
     sessionStorage.setItem('bs-dev', JSON.stringify({ unlocked: true }));
     sessionStorage.setItem('bs-dev-tap', JSON.stringify({ show: true }));
@@ -222,7 +225,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
     }
     return { same, bad };
   });
-  await expect.poll(async () => (await compare()).same).toBeGreaterThan(500);
+  await expect.poll(async () => (await compare()).same, slow).toBeGreaterThan(500);
   expect((await compare()).bad).toBe(0);
   // With a selection held: drops, put-down and the tray band.
   const i = await page.evaluate(() => {
@@ -231,11 +234,12 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
     return -1;
   });
   // A press stops the opening zoom, so wait until the view is still before aiming at a cell.
-  const still = () => expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel)).toBe(true);
+  const still = () => expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel), slow)
+    .toBe(true);
   await still();
   const p = await cellPoint(page, i);
   await page.mouse.click(p.x, p.y);
-  await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null), slow).toBe(true);
   await page.waitForTimeout(200);
   expect((await compare()).bad).toBe(0);
   // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
@@ -251,7 +255,7 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   await still();
   const q = await cellPoint(page, fit.bead);
   await page.mouse.click(q.x, q.y);
-  await expect.poll(() => page.evaluate(() => window.__bs.P.sel?.src)).toBe('board');
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel?.src), slow).toBe('board');
   // Zoomed far out with that hole's row just above the tray: the strip within the aim margin of the tray's edge
   // belongs to the tray, even the hole.
   const bottom = await page.evaluate((h) => {

@@ -13,7 +13,8 @@ import { tapCells, tapShare } from '../core/tap-resolve.ts';
 
 /** Largest field built (cells), and the per-frame budget of cell visits in the scoring pass (its resolution drops). */
 const MAX_FIELD = 1_500_000, BUDGET = 30e6;
-/** Longest loop the shader allows (cells each way); the CPU caps reach at tap-resolve's MAX_CELLS. */
+/** Longest loop the shader runs (cells each way; uR is capped to it); the CPU caps reach at tap-resolve's MAX_CELLS.
+ * The loops run only to uR, so a pixel costs (2R + 1)² cell visits, not (2·MAX_R + 1)². */
 const MAX_R = 48;
 
 const VERT = `#version 300 es
@@ -46,10 +47,8 @@ void main() {
   float bestDrop = 0.0, dropId = 0.0, dropKind = 1.0, bestOther = 0.0, otherId = 0.0, otherKind = 0.0;
   // Rows whose top edge lies within the aim margin above the tray belong to the tray (as in resolveTap).
   float trayRow = uTray.z > 0.5 ? uv.y + ((uTray.x - css.y) * uTray.w - uTrayMm.y) / (uView.z * uTray.w) : 1e9;
-  for (int dy = -${MAX_R}; dy <= ${MAX_R}; dy++) {
-    if (dy < -uR || dy > uR) continue;
-    for (int dx = -${MAX_R}; dx <= ${MAX_R}; dx++) {
-      if (dx < -uR || dx > uR) continue;
+  for (int dy = -uR; dy <= uR; dy++) {
+    for (int dx = -uR; dx <= uR; dx++) {
       ivec2 b = c + ivec2(dx, dy), f = b - ivec2(uRect.xy);
       if (f.x < 0 || f.y < 0 || f.x >= int(uRect.z) || f.y >= int(uRect.w)) continue;
       vec4 a = texelFetch(uField, f, 0);
