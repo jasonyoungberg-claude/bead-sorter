@@ -42,6 +42,23 @@ function cellPoint(page: Page, i: number) {
   }, i);
 }
 
+/** Waits until the view stops moving (a press stops the opening zoom where it is, so aim only once it's still). */
+function viewStill(page: Page) {
+  return expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel), { timeout: 20_000 }).toBe(true);
+}
+
+/** Holds the mouse down at pt until the long press has acted (the selection's cells read `cells`), then lets go.
+ * A fixed wait races the long-press timer on a slow machine, where the release can be handled first. */
+async function longPress(page: Page, pt: { x: number; y: number }, cells: number[]) {
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => {
+    const sel = window.__bs.P.sel as { cells?: Int32Array } | null;
+    return sel?.cells ? [...sel.cells] : null;
+  }), { timeout: 20_000 }).toEqual(cells);
+  await page.mouse.up();
+}
+
 /** Page errors and console errors of each test's page: the test fails if there are any. */
 const pageErrors = new WeakMap<Page, string[]>();
 
@@ -140,13 +157,11 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
     return -1;
   });
   expect(first).toBeGreaterThanOrEqual(0);
+  await viewStill(page);
   let p = await cellPoint(page, first);
 
   // Long-press picks up exactly one bead; tapping empty space clears it.
-  await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.waitForTimeout(600);
-  await page.mouse.up();
+  await longPress(page, p, [first]);
   expect(await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel))).toBe(1);
   // A long press on another loose bead of the same color adds it.
   const same = await page.evaluate((f) => {
@@ -155,15 +170,10 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   }, first);
   expect(same).toBeGreaterThanOrEqual(0);
   const q = await cellPoint(page, same);
-  await page.mouse.move(q.x, q.y);
-  await page.mouse.down();
-  await page.waitForTimeout(600);
-  await page.mouse.up();
+  await longPress(page, q, [first, same]);
   expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first, same]);
   // A long press on a lifted bead puts just that one down.
-  await page.mouse.down();
-  await page.waitForTimeout(600);
-  await page.mouse.up();
+  await longPress(page, q, [first]);
   expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first]);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
