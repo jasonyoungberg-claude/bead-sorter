@@ -7,8 +7,12 @@ export const LIFT_TIME = 0.17;
 export const LIFT_DIP = 0.22;
 /** Seconds for a deselected bead to fall back into its hole. */
 export const FALL_TIME = 0.14;
-/** Seconds between rings of a rising selection, and the cap on the whole wave. */
-export const RING_STEP = 0.02, RING_SPREAD = 0.3;
+/** A new selection rises in rings from the tapped bead: the first RING_STEP s apart, and from about RING_TURN s
+ * (blended over RING_BLEND s) the ring rate doubles every RING_DOUBLE s. The same for every group size, so a small
+ * group starts just like a big one, and no cap: a deeper group just keeps speeding up (ringTimes). */
+export const RING_STEP = 0.02, RING_TURN = 0.08, RING_BLEND = 0.04, RING_DOUBLE = 0.06;
+/** The rise's clicks and haptic ticks follow the rings, at least RING_CLICK_GAP s apart, at most RING_CLICKS. */
+export const RING_CLICK_GAP = 0.03, RING_CLICKS = 8;
 /** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing (over about
  * LAUNCH_EASE s) toward a steady LAUNCH_STEADY, and from about LAUNCH_TURN s the launch rate doubles every
  * LAUNCH_DOUBLE s for as long as the move lasts, whatever its size (no cap). The turn into doubling is blended over
@@ -80,6 +84,32 @@ export function launchGap(t: number) {
   const ramp = softRamp(u - LAUNCH_TURN, LAUNCH_BLEND) - softRamp(-LAUNCH_TURN, LAUNCH_BLEND);
   return S * ease * 2 ** (-ramp / LAUNCH_DOUBLE);
 }
+
+/** Seconds between ring k and ring k + 1 of a rising selection, for a ring that starts t s after the tap. */
+export function ringGap(t: number) {
+  const u = Math.max(0, t), ramp = softRamp(u - RING_TURN, RING_BLEND) - softRamp(-RING_TURN, RING_BLEND);
+  return RING_STEP * 2 ** (-ramp / RING_DOUBLE);
+}
+/** Seconds from the tap until rings 0 .. n start to rise (into `out` when it is long enough, to reuse it). */
+export function ringTimes(n: number, out?: Float64Array) {
+  const a = out && out.length > n ? out : new Float64Array(n + 1);
+  a[0] = 0;
+  for (let d = 1; d <= n; d++) a[d] = a[d - 1]! + ringGap(a[d - 1]!);
+  return a;
+}
+/** When the rise's clicks play (s from the tap): with the rings 0 .. n (times from ringTimes), skipping rings that
+ * come sooner than RING_CLICK_GAP after the last click, at most RING_CLICKS. */
+export function ringClicks(times: ArrayLike<number>, n: number) {
+  const out = [0];
+  for (let d = 1; d <= n && out.length < RING_CLICKS; d++) {
+    const t = times[d]!;
+    if (t - out[out.length - 1]! >= RING_CLICK_GAP) out.push(t);
+  }
+  return out;
+}
+/** How strongly a lifted bead shows its selection outline (and the small extra lift that goes with it) at height
+ * e: fades in over the top of the rise, so the outline spreads with the lift instead of popping on. */
+export const outlineAmount = (e: number) => { const x = clamp01((e - 0.35) / 0.6); return x * x * (3 - 2 * x); };
 
 /** Scale of a bead that landed tau s ago: squashes to 0.92 on contact, overshoots a little, rests at 1. */
 export function landScale(tau: number) {

@@ -84,7 +84,7 @@ export const haptic = {
   long() { play(FX.long, 'touch'); },
   /** Selection rising in rings (seconds from now): a tick for the tapped bead, then a soft tick per ring, fading. */
   rise(waves: number[]) {
-    const ms = waves.slice(0, 6).map((d) => Math.round(d * 1000));
+    const ms = waves.map((d) => Math.round(d * 1000));
     const len = (p: string) => Math.max(0, hapticsInfo()?.primitives?.[p] ?? 10);
     const scale = (k: number) => (k ? 0.45 * Math.pow(0.82, k - 1) : 0.65);
     const rich = pauses(ms, len('lowTick')).map((d, k): [string, number, number] => [k ? 'lowTick' : 'tick', scale(k), d]);

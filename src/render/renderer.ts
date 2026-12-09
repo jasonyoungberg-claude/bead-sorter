@@ -111,7 +111,7 @@ void main(){
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
-    res = beadSprite(f, vCol, aa, sel > 0.5, sym);
+    res = beadSprite(f, vCol, aa, sel, sym);
   } else if (kind == 1 || kind == 2) {
     vec3 hc = holeCol(f, vec3(0.32, 0.34, 0.42), aa, vec3(0.0), 0.35);
     float cov = smoothstep(0.43 + aa, 0.43 - aa, length(f));
@@ -259,6 +259,7 @@ export class Renderer {
   }
   beginSprites() { this.instCount = 0; }
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
+  // sel: 0 .. 1, how strongly a bead shows its selection outline (a lifted bead's fades in as it rises).
   sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;

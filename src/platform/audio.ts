@@ -160,11 +160,12 @@ export const sfx = {
   select() { if (!ok()) return; click(bank!.pick, ctx!.currentTime, 1, 0.32); },
   /** Putting a selection back down. */
   deselect() { if (!ok()) return; click(bank!.land, ctx!.currentTime, 0.85, 0.24); },
-  /** A board selection rising in rings (seconds from now): a pickup click per ring, rising and fading. */
+  /** A board selection rising in rings (seconds from now, core/feel.ts ringClicks): a pickup click each, rising and
+   * fading, so a big group sounds like a ripple that speeds up. */
   rise(waves: number[]) {
     if (!ok()) return;
     const now = ctx!.currentTime;
-    waves.slice(0, 6).forEach((d, k) => click(bank!.pick, now + d, cents(k * 50), 0.32 * Math.pow(0.72, k)));
+    waves.forEach((d, k) => click(bank!.pick, now + d, cents(k * 40), 0.32 * Math.pow(0.8, k)));
   },
   /** A bead landing in a hole or the tray: one click each (up to 60 a second), quieter the more are landing so a big
    * move sounds denser rather than louder. Landings in their own color also play the next melody note. */

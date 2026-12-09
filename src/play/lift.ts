@@ -6,7 +6,7 @@ import type { Renderer } from '../render/renderer.ts';
 import type { Game } from '../core/game.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
-import { LIFT_TIME, FALL_TIME, RING_STEP, RING_SPREAD, liftCurve, fallCurve, fallStart } from '../core/feel.ts';
+import { LIFT_TIME, FALL_TIME, liftCurve, fallCurve, fallStart, ringTimes, ringClicks, outlineAmount } from '../core/feel.ts';
 
 // Renderer flag values per cell (the board shader leaves lifted cells as empty holes when zoomed in).
 export const LIFTED = 1, WAITING = 2, FALLING = 3;
@@ -14,9 +14,10 @@ const KEEP = 4; // temporary while a selection changes
 /** Below this cell size (CSS px) beads are too small to lift; the board shader draws selections flat. */
 export const LIFT_MIN_SCALE = 5;
 export const LIFT = 0.14; // how far a lifted bead rises, in cells
-const RISE = LIFT_TIME, FALL = FALL_TIME, STEP = RING_STEP, SPREAD = RING_SPREAD; // seconds; STEP per ring, SPREAD at most
+const RISE = LIFT_TIME, FALL = FALL_TIME; // seconds
 const WIGGLE = 0.16; // seconds of the side-to-side wiggle when a tap can't use the selection
 
+let rings = new Float64Array(64); // ring start times (core/feel.ts ringTimes), grown as deeper groups need
 let game: Game | null = null, liftAt: Float32Array = null!, falling: number[] | null = null, fallEnd = 0, riseEnd = 0, wiggleAt = -1;
 function ensure() {
   if (game === P.game) return;
@@ -24,8 +25,9 @@ function ensure() {
   liftAt = game ? new Float32Array(game.w * game.h) : null!;
 }
 
-/** Switch the lifted selection from old to sel (either may be null or a tray selection). New cells rise in waves of
- * chessboard distance from the tapped bead, with a tick per wave that fades; cells that leave the selection fall. */
+/** Switch the lifted selection from old to sel (either may be null or a tray selection). New cells rise in rings
+ * from the tapped bead, slowly at first and then faster (core/feel.ts ringTimes, the same for any group size), with
+ * clicks and ticks that follow the rings and fade; cells that leave the selection fall. */
 export function changeLift(old: PlaySel | null, sel: PlaySel | null) {
   ensure();
   const r = renderer, f = r.flags, t = now();
@@ -35,11 +37,12 @@ export function changeLift(old: PlaySel | null, sel: PlaySel | null) {
     const j = sel.cells[k]!;
     if (f[j] !== LIFTED) { const d = sel.depth ? sel.depth[k]! : 0; if (d > maxD) maxD = d; }
   }
-  const step = Math.min(STEP, SPREAD / Math.max(1, maxD));
+  if (rings.length <= maxD) rings = new Float64Array(Math.max(maxD + 1, rings.length * 2));
+  const at = ringTimes(maxD, rings);
   let fresh = 0;
   if (board) for (let k = 0; k < sel.cells.length; k++) {
     const j = sel.cells[k]!;
-    if (f[j] !== LIFTED) { liftAt[j] = t + (sel.depth ? sel.depth[k]! : 0) * step; fresh++; }
+    if (f[j] !== LIFTED) { liftAt[j] = t + at[sel.depth ? sel.depth[k]! : 0]!; fresh++; }
     r.setFlag(j, KEEP);
   }
   if (old && old.src === 'board') {
@@ -49,9 +52,8 @@ export function changeLift(old: PlaySel | null, sel: PlaySel | null) {
   }
   if (board) for (const j of sel.cells) r.setFlag(j, LIFTED);
   if (fresh) {
-    riseEnd = Math.max(riseEnd, t + maxD * step + RISE);
-    const waves: number[] = [];
-    for (let d = 0; d <= Math.min(maxD, 11); d++) waves.push(d * step);
+    riseEnd = Math.max(riseEnd, t + at[maxD]! + RISE);
+    const waves = ringClicks(at, maxD);
     sfx.rise(waves);
     if (!sel!.single) haptic.rise(waves);
   }
@@ -121,7 +123,7 @@ export function drawLifted(r: Renderer, t: number) {
       const e = height(i, t, f);
       r.sprite(v.tx + (x + 0.5) * s + (f === LIFTED ? wx : 0), v.ty + (y + 0.5 - LIFT * e) * s, s / 2 * (1 + 0.08 * e),
         pal.subarray(c * 3, c * 3 + 3), 0,
-        f === LIFTED && e > 0.5 ? 1 : 0, 1, r.symbols[c]);
+        f === LIFTED ? outlineAmount(e) : 0, 1, r.symbols[c]); // the outline fades in with the rise
     }
   }
 }

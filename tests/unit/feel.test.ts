@@ -1,7 +1,8 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, jumpCurve, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
+  liftCurve, fallCurve, fallStart, jumpCurve, ringGap, ringTimes, ringClicks, outlineAmount, RING_STEP,
+  RING_DOUBLE, RING_CLICK_GAP, RING_CLICKS, JUMP_TIME, LIFT_TIME, WIN_FIT, WIN_WAVE_AT, winPanelDelay, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_TURN,
   LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
@@ -65,6 +66,50 @@ describe('flights', () => {
     expect(t(1000)).toBeLessThan(7);
     expect(t(1_000_000)).toBeGreaterThan(t(100_000) + 3 * LAUNCH_DOUBLE);
     expect(t(1_000_000)).toBeLessThan(t(100_000) + 4 * LAUNCH_DOUBLE);
+  });
+});
+
+describe('selection rise', () => {
+  it('starts with rings RING_STEP apart, whatever the group size, then speeds up smoothly', () => {
+    expect(ringGap(0)).toBeCloseTo(RING_STEP, 4);
+    expect(ringGap(0.04)).toBeGreaterThan(RING_STEP * 0.85); // a calm start
+    for (let t = 0.005; t < 1; t += 0.005) expect(ringGap(t)).toBeLessThanOrEqual(ringGap(t - 0.005));
+    expect(ringGap(0.6) / ringGap(0.6 + RING_DOUBLE)).toBeCloseTo(2, 2); // then the ring rate doubles every RING_DOUBLE s
+    const small = ringTimes(10), big = ringTimes(2048);
+    for (let d = 0; d <= 10; d++) expect(big[d]).toBe(small[d]); // a big group starts exactly like a small one
+  });
+  it('keeps even a huge group short, with no cap', () => {
+    const at = ringTimes(100_000);
+    expect(at[10]!).toBeGreaterThan(0.12);
+    expect(at[10]!).toBeLessThan(0.18);
+    expect(at[1000]!).toBeLessThan(0.65);
+    expect(at[100_000]!).toBeGreaterThan(at[1000]!);
+    expect(at[100_000]!).toBeLessThan(1.1);
+  });
+  it('reuses a long enough buffer', () => {
+    const buf = new Float64Array(100);
+    expect(ringTimes(50, buf)).toBe(buf);
+    expect(ringTimes(200, buf)).not.toBe(buf);
+  });
+  it('clicks follow the rings, never closer than RING_CLICK_GAP and at most RING_CLICKS', () => {
+    expect(ringClicks(ringTimes(0), 0)).toEqual([0]);
+    for (const n of [3, 30, 3000]) {
+      const at = ringTimes(n), c = ringClicks(at, n);
+      expect(c[0]).toBe(0);
+      expect(c.length).toBeLessThanOrEqual(RING_CLICKS);
+      for (let k = 1; k < c.length; k++) {
+        expect(c[k]! - c[k - 1]!).toBeGreaterThanOrEqual(RING_CLICK_GAP);
+        expect(Array.from(at)).toContain(c[k]); // each click is a ring starting
+      }
+    }
+    expect(ringClicks(ringTimes(3000), 3000).length).toBe(RING_CLICKS); // a big group gets a full ripple, not one click
+  });
+  it('fades the outline in over the top of the rise', () => {
+    expect(outlineAmount(0)).toBe(0);
+    expect(outlineAmount(0.3)).toBe(0);
+    expect(outlineAmount(1)).toBe(1);
+    expect(outlineAmount(1.1)).toBe(1); // the overshoot
+    for (let e = 0.01; e <= 1; e += 0.01) expect(outlineAmount(e)).toBeGreaterThanOrEqual(outlineAmount(e - 0.01));
   });
 });
 
