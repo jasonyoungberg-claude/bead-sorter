@@ -75,6 +75,7 @@ const SECTIONS: readonly (readonly [title: string, keys: readonly FeelNumber[]])
     'noteGap', 'ringClickGap', 'ringClicks']],
   ['Haptics', ['hapticStrength', 'hapticLandBase', 'hapticLandTop', 'hapticGap']],
 ];
+const CHEVRON = '<svg viewBox="0 0 24 24" data-lucide="chevron-right"><path d="m9 18 6-6-6-6" /></svg>';
 const OUTLINE_LABELS = { start: 'At the tap', middle: 'Mid-wave', end: 'After the lift' } as const;
 
 /** Use the menu's tuning while developer mode is on, else the defaults (also called by ui/dev.ts on changes). */
@@ -103,6 +104,13 @@ function sync() {
     if (out) out.textContent = LABELS[n][1](tune[n]);
     row?.classList.toggle('changed', tune[n] !== FEEL_DEFAULTS[n]);
   }
+  $('devFeel').querySelectorAll('details').forEach((d, i) => {
+    const [, keys] = SECTIONS[i] ?? ['', []];
+    const n = keys.filter((k) => tune[k] !== FEEL_DEFAULTS[k]).length +
+      (keys.includes('outlineFade') && tune.outlineTiming !== FEEL_DEFAULTS.outlineTiming ? 1 : 0);
+    const out = d.querySelector('summary small');
+    if (out) out.textContent = n ? `${n} changed` : '';
+  });
 }
 
 function openTune() { closeDev(); $('devFeelScreen').classList.add('show'); }
@@ -124,8 +132,9 @@ export function initDevFeel() {
   const outline = '<label class="imp-row dev-tap-row"><span>Outline appears<small class="small">On every bead at once' +
     '</small></span><select data-k="outlineTiming">' +
     OUTLINE_TIMINGS.map((o) => `<option value="${o}">${OUTLINE_LABELS[o]}</option>`).join('') + '</select></label>';
-  $('devFeel').innerHTML = SECTIONS.map(([title, keys]) => `<div class="dev-feel-head">${title}</div>` +
-    keys.map(row).join('') + (title === 'Selection lift' ? outline : '')).join('');
+  // Each section is a collapsed group; its summary says how many of its values differ from the defaults.
+  $('devFeel').innerHTML = SECTIONS.map(([title, keys]) => `<details class="dev-feel-group"><summary>${CHEVRON}${title}` +
+    '<small></small></summary>' + keys.map(row).join('') + (title === 'Selection lift' ? outline : '') + '</details>').join('');
   $('devFeel').addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement | HTMLSelectElement, k = el.dataset['k'];
     if (k === 'outlineTiming') { if (isOutlineTiming(el.value)) tune = { ...tune, outlineTiming: el.value }; }

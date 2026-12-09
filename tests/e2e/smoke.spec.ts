@@ -351,7 +351,12 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   // Game feel: live sliders for timings, levels and haptics; only changed values are kept; Reset clears them.
   await page.click('#devFeelBtn');
   await expect(page.locator('#devFeelScreen')).toHaveClass(/show/);
+  // Each section starts collapsed; opening one shows its sliders, and its summary counts the changed values.
+  await expect(page.locator('#devFeel input[data-k=launchSteady]')).toBeHidden();
+  await page.locator('#devFeel summary', { hasText: 'Launch pacing' }).click();
+  await page.locator('#devFeel summary', { hasText: 'Selection lift' }).click();
   await page.locator('#devFeel input[data-k=launchSteady]').fill('0.05');
+  await expect(page.locator('#devFeel summary', { hasText: 'Launch pacing' })).toContainText('1 changed');
   await expect(page.locator('#devFeel input[data-k=launchSteady] + output')).toHaveText('50 ms');
   await page.locator('#devFeel select[data-k=outlineTiming]').selectOption('end');
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-feel')!)))

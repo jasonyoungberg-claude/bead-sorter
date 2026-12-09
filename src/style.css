@@ -347,7 +347,13 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .dev-tap-row span small { display: block; margin-top: 2px; font-size: 11px; }
 .dev-tap-row output { min-width: 58px; }
 #devFeelScreen .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
-.dev-feel-head { margin: 14px 0 2px; font-size: 13px; font-weight: 700; opacity: .8; }
+.dev-feel-group { border-top: 1px solid var(--line); }
+.dev-feel-group > summary { cursor: pointer; padding: 12px 0; font-size: 14px; font-weight: 700; list-style: none;
+  display: flex; align-items: center; gap: 8px; }
+.dev-feel-group > summary::-webkit-details-marker { display: none; }
+.dev-feel-group > summary svg { width: 16px; height: 16px; flex: none; opacity: .6; transition: transform .15s; }
+.dev-feel-group[open] > summary svg { transform: rotate(90deg); }
+.dev-feel-group > summary small { margin-left: auto; font-weight: 400; color: var(--accent); }
 .dev-feel-row.changed output { color: var(--accent); }
 /* Tap decisions overlay (play/tap-target.ts, developer menu) */
 .tap-debug { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
