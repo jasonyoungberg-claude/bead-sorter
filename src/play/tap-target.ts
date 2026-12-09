@@ -14,14 +14,19 @@ export function trayBandPx() {
   return t.enabled && P.sel?.src === 'board' ? t.reachMm / t.mmPerPx : 0;
 }
 
-/** The target of a tap at screen point (x, y). */
-export function tapTarget(x: number, y: number): TapTarget {
+/** How a tap at screen point (x, y) would be decided now (also used by play/tap-map.ts). */
+export function decideAt(x: number, y: number): TapDecision {
   const t = tapTuning(), v = P.view, sel = P.sel;
-  const d = resolveTap(P.game, {
+  return resolveTap(P.game, {
     u: (x - v.tx) / v.scale, v: (y - v.ty) / v.scale, cellMm: v.scale * t.mmPerPx, sel,
     inSel: (i) => selHas(i) === true,
     trayMm: sel?.src === 'board' ? (P.tray.y - y) * t.mmPerPx : null,
   }, t);
+}
+
+/** The target of a tap at screen point (x, y). */
+export function tapTarget(x: number, y: number): TapTarget {
+  const d = decideAt(x, y);
   if (showTapDecisions()) showDecision(x, y, d);
   return d.target;
 }

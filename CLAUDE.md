@@ -101,7 +101,8 @@ src/
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
-    dev-tap.ts         Developer menu → Tap correction: sliders for the tuning, Show tap decisions (session only).
+    dev-tap.ts         Developer menu → Tap correction: sliders for the tuning, Show tap decisions, decision borders,
+                       all distances ×10 (session only).
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
@@ -121,6 +122,7 @@ src/
     hud.ts             Top bar and tray label.
     input.ts           Tap / long-press / pan / pinch / wheel, keyboard shortcuts, toolbar buttons.
     tap-target.ts      A board tap's meaning (core/tap-resolve.ts) from its screen point; the tap decisions overlay.
+    tap-map.ts         Developer overlay: lines where a tap's meaning changes over the visible board.
     loop.ts            requestAnimationFrame loop (kick, setArrival).
     menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel) and Settings.
     perf.ts            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.

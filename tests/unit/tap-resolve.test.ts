@@ -25,9 +25,9 @@ describe('tap correction', () => {
   const lonely = () => board(['3333333', '3333333', '3333333', '3333333', '3333333'],
     ['..22222', '..22222', '.122222', '..22222', '..22222']);
 
-  it('takes a touch in the middle of a useful cell as is', () => {
+  it('takes a touch near the middle of a lone bead as that bead', () => {
     const d = tap(lonely(), 1.6, 2.4, null);
-    expect(d.how).toBe('direct');
+    expect(d.how).toBe('scored');
     expect(d.target).toEqual({ kind: 'pick', cell: 2 * 7 + 1 });
   });
 
@@ -50,7 +50,8 @@ describe('tap correction', () => {
     const sel = g.selectBoard(asCell(0), false)!;
     const d = tap(g, 1.85, 0.5, sel);
     expect(d.target).toEqual({ kind: 'drop', cell: 2 });
-    expect(tap(g, 1.6, 0.5, sel).target).toEqual({ kind: 'pick', cell: 1 }); // the middle of the bead still picks it
+    // With no preference for drops, the middle of the bead picks it (the default priors favour the drop instead).
+    expect(tap(g, 1.6, 0.5, sel, {}, { priorDrop: 0.2, loseRatio: 1 }).target).toEqual({ kind: 'pick', cell: 1 });
   });
 
   it('drops into a nearby hole when the touch lands on a locked bead or a wrong-color hole', () => {
@@ -68,7 +69,7 @@ describe('tap correction', () => {
   });
 
   it('puts the selection down on a tap on its own beads', () => {
-    const g = board(['112221'], ['23..2.']);
+    const g = board(['1122'], ['2...']); // holes for color 2 two beads away
     const sel = g.selectBoard(asCell(0), false)!;
     expect(tap(g, 0.5, 0.5, sel).target).toEqual({ kind: 'own', cell: 0 });
   });
@@ -137,5 +138,37 @@ describe('tap correction: thin arms', () => {
     // On the arm bead at x = 10, y = 7, 0.3 of a bead off its center (outside the direct-hit zone).
     const d = tap(g, 10.8, 7.5, null);
     expect(d.target).toEqual({ kind: 'pick', cell: 7 * 12 + 10 });
+  });
+});
+
+describe('tap correction: soft aim', () => {
+  it('gives a touch on a group bead to the group, not to a lone bead in a notch of its edge', () => {
+    // A corner of "Ringed planet" from a real mistap: a big group (1) at the board's bottom left edge, a dark loose
+    // bead (3) in a notch of its bottom row, another group (2) above and locked beads (L) to the right.
+    const rows = [
+      'IIIIIIIIIIIILL', 'IIIIIIIIIIIILL', 'IIIIIIIIIIIILL', 'IIIIIIIIIIIILL', 'IIIIIIIIIIIILL',
+      'IIIIIIIIIIIILL', 'IIIIIIIIIIIILL', 'PPPIIIIIIIIILL', 'PPPPPPHIIIHILL', 'HPPPPPIHIIIHLL',
+      'PPPPPPIIIIIILL', 'PPPPPHIIIIIILL', 'PPPPPPIIIIIILL', 'PPPPPPLLLLLLLL', 'PPPPPPLLLLLLLL', 'PPPDPPLLLLLLLL',
+    ];
+    const t = rows.map((r) => r.replace(/D/g, '1').replace(/[PIHL]/g, '3'));
+    const b = rows.map((r) => r.replace(/P/g, '1').replace(/I/g, '2').replace(/[DL]/g, '3').replace(/H/g, '.'));
+    const g = board(t, b), w = 14;
+    // A third of a bead off the center of the group bead two to the right of the lone bead.
+    expect(tap(g, 5.18, 15.6, null, { cellMm: 1.99 }).target).toEqual({ kind: 'pick', cell: 15 * w + 5 });
+    // On the line between the lone bead and the group, the lone bead still wins.
+    expect(tap(g, 4.0, 15.6, null, { cellMm: 1.99 }).target).toEqual({ kind: 'pick', cell: 15 * w + 3 });
+  });
+
+  it('changes its answer once along a line from a lone bead into a big group', () => {
+    const g = board(['3333333', '3333333', '3333333', '3333333', '3333333'],
+      ['..22222', '..22222', '.122222', '..22222', '..22222']);
+    let flips = 0, prev = '';
+    for (let u = 1.5; u <= 4.5; u += 0.05) {
+      const d = tap(g, u, 2.5, null), k = JSON.stringify(d.target);
+      if (prev && k !== prev && !(d.target.kind === 'pick' && d.target.cell % 7 >= 2 && prev.includes('"pick"') &&
+        Number(JSON.parse(prev).cell) % 7 >= 2)) flips++;
+      prev = k;
+    }
+    expect(flips).toBe(1);
   });
 });

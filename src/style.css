@@ -345,6 +345,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .dev-tap-row output { min-width: 58px; }
 /* Tap decisions overlay (play/tap-target.ts, developer menu) */
 .tap-debug { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.tap-map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .tap-debug .tap-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
   background: #ff3b6b; box-shadow: 0 0 0 2px #fff; }
 .tap-debug .tap-ring { position: absolute; border: 2px solid #3bd1ff; border-radius: 50%; box-shadow: 0 0 0 1px #000a; }

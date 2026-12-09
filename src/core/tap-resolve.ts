@@ -1,8 +1,9 @@
 // Tap correction: what a tap on the board most likely meant. Only useful options near the touch count (holes the
 // selection can drop into, loose bead groups, the selection itself, the tray). Each scores its closeness to where a
-// player would aim for it (well inside a big group, the middle line of a thin arm, the center of a lone bead) times a
-// prior for that kind of action, and a drop wins unless an option that loses the selection scores clearly higher. A
-// touch in the middle of a useful cell always means that cell. Pure: play/tap-target.ts feeds it the touch and tuning.
+// player would aim for it times a prior for that kind of action, and a drop wins unless an option that loses the
+// selection scores clearly higher. Soft aim: any bead of a group may be the aim, but a bead shallower than the aim
+// margin counts as that much farther away, so scores change smoothly as the touch moves and the bead under the finger
+// always competes. Pure: play/tap-target.ts feeds it the touch and the tuning.
 import type { Game } from './game.ts';
 import type { Selection } from './types.ts';
 import { asCell } from './brand.ts';
@@ -14,12 +15,10 @@ export interface TapTuning {
   enabled: boolean;
   /** Options farther than this from the touch don't count. */
   reachMm: number;
-  /** A touch in this middle fraction of a useful cell takes that cell as is. */
-  directZone: number;
-  /** Once beads are this big on screen, any touch on a useful cell takes that cell. */
-  directBigMm: number;
   /** How far inside its edge a player aims for an option (a lone bead: its center). */
   aimMarginMm: number;
+  /** How much of a bead's shortfall (aim margin minus its depth) counts as extra distance: 0 aims anywhere alike. */
+  shortfall: number;
   /** Spread of touch error: closeness = exp(-½ (distance to the aim / spread)²). */
   spreadMm: number;
   /** Priors for each kind of action while holding a selection; only their ratios matter. */
@@ -36,16 +35,16 @@ export interface TapTuning {
 }
 
 export const TAP_DEFAULTS: Readonly<TapTuning> = {
-  enabled: true, reachMm: 4, directZone: 0.6, directBigMm: 7, aimMarginMm: 1.5, spreadMm: 1.5,
+  enabled: true, reachMm: 4, aimMarginMm: 1.5, shortfall: 1, spreadMm: 1.5,
   priorDrop: 0.7, priorSwitch: 0.2, priorPutDown: 0.05, priorTray: 0.05, nowhere: 0.3, loseRatio: 2, mmPerPx: 25.4 / 160,
 };
 
 /** The numeric tuning values and the range each may take (the developer menu's sliders use the same ranges). */
-export const TAP_NUMBERS = ['reachMm', 'directZone', 'directBigMm', 'aimMarginMm', 'spreadMm', 'priorDrop', 'priorSwitch',
+export const TAP_NUMBERS = ['reachMm', 'aimMarginMm', 'shortfall', 'spreadMm', 'priorDrop', 'priorSwitch',
   'priorPutDown', 'priorTray', 'nowhere', 'loseRatio', 'mmPerPx'] as const;
 export type TapNumber = (typeof TAP_NUMBERS)[number];
 export const TAP_RANGES: Readonly<Record<TapNumber, readonly [min: number, max: number, step: number]>> = {
-  reachMm: [0, 10, 0.25], directZone: [0, 1, 0.05], directBigMm: [1, 15, 0.5], aimMarginMm: [0, 5, 0.25],
+  reachMm: [0, 10, 0.25], aimMarginMm: [0, 5, 0.25], shortfall: [0, 3, 0.1],
   spreadMm: [0.25, 5, 0.25], priorDrop: [0, 1, 0.05], priorSwitch: [0, 1, 0.05], priorPutDown: [0, 1, 0.05],
   priorTray: [0, 1, 0.05], nowhere: [0, 1, 0.05], loseRatio: [1, 5, 0.25], mmPerPx: [0.1, 0.25, 0.001],
 };
@@ -80,7 +79,7 @@ export type TapKind = TapTarget['kind'];
 /** One option the tap was weighed against: its prior, its closeness (0..1) and their product. */
 export interface TapOption { target: Exclude<TapTarget, { kind: 'none' }>; prior: number; closeness: number; score: number }
 /** The chosen target, how it was chosen, and every option in reach, best first. */
-export interface TapDecision { target: TapTarget; how: 'off' | 'direct' | 'scored' | 'none'; options: TapOption[] }
+export interface TapDecision { target: TapTarget; how: 'off' | 'scored' | 'none'; options: TapOption[] }
 
 export interface TapQuery {
   /** The touch in board cells: cell (x, y) covers [x, x + 1) × [y, y + 1). */
@@ -109,7 +108,9 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
   const cm = Math.max(1e-6, q.cellMm);
   const margin = Math.min(MAX_CELLS / 4, t.aimMarginMm / cm);
   const reach = Math.min(MAX_CELLS - margin - 2, t.reachMm / cm);
-  const cx = Math.floor(q.u), cy = Math.floor(q.v), E = Math.ceil(reach + margin + 2);
+  // The window holds every cell whose soft aim can beat the nearest cell of a group in reach.
+  const cx = Math.floor(q.u), cy = Math.floor(q.v), E = Math.min(MAX_CELLS,
+    Math.ceil(reach + margin * Math.max(1, t.shortfall) + 2));
   const x0 = Math.max(0, cx - E), x1 = Math.min(w - 1, cx + E), y0 = Math.max(0, cy - E), y1 = Math.min(h - 1, cy + E);
   const W = Math.max(0, x1 - x0 + 1), H = Math.max(0, y1 - y0 + 1), n = W * H;
 
@@ -186,22 +187,11 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     }
   }
 
-  // A ridge cell is at least as deep as every neighbour in its group: the middle line of a thin arm or a lone bead.
-  const ridge = (i: number, x: number, y: number) => {
-    for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
-      for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
-        const jj = ny * W + nx;
-        if (label[jj] === label[i] && dep[jj] > dep[i] + 1e-6) return false;
-      }
-    }
-    return true;
-  };
-
-  // Per group: deepest cell, then the nearest aim point and the group's cell nearest the touch (where a drop fills
-  // from, or a pickup starts). Aim points are the cells at least `margin` deep (or as deep as the group gets), and
-  // the ridge cells: a player aims at the middle of a thin arm, not at the thick part of its group far away.
-  const G = labelCode.length;
-  const maxDep = new Float32Array(G), aimD2 = new Float64Array(G).fill(Infinity);
+  // Per group: its aim distance (soft aim: over its cells, the distance to the cell's center plus the cell's shortfall
+  // below the aim margin, or below the group's deepest cell when the group is thinner) and its cell nearest the touch
+  // (where a drop fills from, or a pickup starts).
+  const G = labelCode.length, wShort = Math.max(0, t.shortfall);
+  const maxDep = new Float32Array(G), aim = new Float64Array(G).fill(Infinity);
   const near = new Float64Array(G).fill(Infinity), nearC = new Float64Array(G).fill(Infinity), nearCell = new Int32Array(G);
   for (let i = 0; i < n; i++) { const L = label[i]; if (L >= 0 && dep[i] > maxDep[L]) maxDep[L] = dep[i]; }
   for (let i = 0; i < n; i++) {
@@ -209,7 +199,8 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     if (L < 0) continue;
     const x = i % W, y = (i - x) / W, bx = x0 + x, by = y0 + y;
     const ex = q.u - (bx + 0.5), ey = q.v - (by + 0.5), d2 = ex * ex + ey * ey;
-    if (d2 < aimD2[L] && (dep[i] >= Math.min(margin, maxDep[L]) - 1e-6 || ridge(i, x, y))) aimD2[L] = d2;
+    const a = Math.sqrt(d2) + wShort * Math.max(0, Math.min(margin, maxDep[L]) - dep[i]);
+    if (a < aim[L]) aim[L] = a;
     const rx = Math.max(bx - q.u, 0, q.u - bx - 1), ry = Math.max(by - q.v, 0, q.v - by - 1), r = Math.hypot(rx, ry);
     if (r < near[L] || (r === near[L] && d2 < nearC[L])) { near[L] = r; nearC[L] = d2; nearCell[L] = by * w + bx; }
   }
@@ -221,7 +212,7 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
   const somewhere = (c: number) => (anyHole ? g.freeTotal > 0 : g.free[c] > 0) || g.trayFree() > 0;
   for (let L = 0; L < G; L++) {
     if (near[L] > reach) continue;
-    const k = labelCode[L], cell = asCell(nearCell[L]), dAimMm = Math.sqrt(aimD2[L]) * cm;
+    const k = labelCode[L], cell = asCell(nearCell[L]), dAimMm = aim[L] * cm;
     if (k === OWN) {
       if (!own) own = { target: { kind: 'own', cell }, dAimMm, weight: 1 };
       else own.dAimMm = Math.min(own.dAimMm, dAimMm);
@@ -248,18 +239,6 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     return { target: r.target, prior, closeness, score: prior * closeness };
   });
   options.sort((a, b) => b.score - a.score);
-
-  // A touch in the middle of a useful cell (or anywhere on one, once beads are big) takes that cell.
-  if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) {
-    const i = (cy - y0) * W + (cx - x0), k = code[i], half = t.directZone / 2;
-    const fu = q.u - cx - 0.5, fv = q.v - cy - 0.5;
-    if (k && (q.cellMm >= t.directBigMm || (Math.abs(fu) <= half && Math.abs(fv) <= half))) {
-      const cell = asCell(cy * w + cx);
-      const target: TapTarget =
-        k === OWN ? { kind: 'own', cell } : isHoleCode(k) ? { kind: 'drop', cell } : { kind: 'pick', cell };
-      return { target, how: 'direct', options };
-    }
-  }
 
   const best = options[0];
   if (!best || best.score <= 0) return { target: { kind: 'none' }, how: 'none', options };
