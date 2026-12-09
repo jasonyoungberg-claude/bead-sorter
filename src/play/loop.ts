@@ -3,7 +3,7 @@ import { P, renderer, now } from './state.ts';
 import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
-import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';
+import { drawLifted, liftBusy, liftHeight, LIFT_MIN_SCALE } from './lift.ts';
 import { presenting, drawJumps } from './effects.ts';
 import { fpsCap, pixelRatio } from '../ui/graphics.ts';
 import { frameLimiter } from '../core/graphics.ts';
@@ -51,6 +51,10 @@ function frame(ts: number) {
   const r = renderer, v = P.view, tr = P.tray, pal = P.palF;
   applyBeadLook(r);
   r.beginSprites();
+  // Board beads in the air first: the renderer draws the tray panel over them, and the tray and flights over that.
+  drawLifted(r, t);
+  drawJumps(r, t);
+  r.endBoardSprites();
   const pr = presenting(t), ta = 1 - pr; // the tray fades away while the finished picture is presented
   // tray slots + beads
   const selTray = P.sel && P.sel.src === 'tray' ? P.sel : null;
@@ -73,8 +77,6 @@ function frame(ts: number) {
     const p = slotPos(k);
     r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0, ta);
   }
-  drawLifted(r, t);
-  drawJumps(r, t);
   drawFlights(r, t);
   // sparkles
   const sk = [];
@@ -87,7 +89,7 @@ function frame(ts: number) {
   }
   P.sparkles = sk;
   r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0,
-    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE });
+    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE, liftHeight: liftHeight() });
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) ||

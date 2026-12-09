@@ -31,6 +31,7 @@ const LABELS: Readonly<Record<FeelNumber, readonly [label: string, fmt: (v: numb
   liftDip: ['Dip', (v) => `${Math.round(v * 100)}%`, 'Share of the rise spent dipping first'],
   liftHeight: ['Lift height', (v) => `${v.toFixed(2)} cells`, 'How high a selected bead floats'],
   fallTime: ['Fall time', ms, 'A deselected bead dropping back'],
+  fallSoft: ['Soft landing', (v) => `${Math.round(v * 100)}%`, 'Drops like an object (0%) or eases into its hole (100%)'],
   ringStep: ['First ring gap', ms, 'Time between the first rings of a selection'],
   ringTurn: ['Ring speed-up starts', sec, 'When the ring rate starts doubling'],
   ringBlend: ['Ring speed-up blend', sec, 'How gently the doubling takes over'],
@@ -67,7 +68,7 @@ const LABELS: Readonly<Record<FeelNumber, readonly [label: string, fmt: (v: numb
 const SECTIONS: readonly (readonly [title: string, keys: readonly FeelNumber[]])[] = [
   ['Launch pacing', ['launchStart', 'launchSteady', 'launchEase', 'launchTurn', 'launchBlend', 'launchDouble']],
   ['Flights', ['flightBase', 'flightExtra', 'flightArc']],
-  ['Selection lift', ['liftTime', 'liftDip', 'liftHeight', 'fallTime', 'ringStep', 'ringTurn', 'ringBlend', 'ringDouble',
+  ['Selection lift', ['liftTime', 'liftDip', 'liftHeight', 'fallTime', 'fallSoft', 'ringStep', 'ringTurn', 'ringBlend', 'ringDouble',
     'outlineFade']],
   ['Color complete', ['completePause', 'unlockDelay', 'rippleCross', 'rippleHop']],
   ['Win', ['winFit', 'winWaveAt', 'winCross', 'jumpHang', 'winPanelBeat', 'winPresentAt', 'winFade']],

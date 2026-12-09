@@ -7,6 +7,8 @@ import type { Level, GameState } from './types.ts';
 export const LAYOUTS = ['blobs', 'groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 export const isLayout = (x: unknown): x is Layout => (LAYOUTS as readonly unknown[]).includes(x);
+/** The seed every level is scrambled with, so a picture always starts the same way (developer mode can reshuffle). */
+export const LEVEL_SEED = 1;
 
 export function rng(seed: number): Rand {
   let a = seed >>> 0;
