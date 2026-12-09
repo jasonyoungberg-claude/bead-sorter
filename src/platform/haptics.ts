@@ -2,7 +2,8 @@
 // The bridge (android/.../HapticsPlugin.java) plays the first effect in each list the phone supports, so effects can
 // be retuned or added here in a web update without a new APK. The web Vibration API is never used.
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { COMPLETE_PAUSE, UNLOCK_DELAY, landingTick } from '../core/feel.ts';
+import { landingTick } from '../core/feel.ts';
+import { feel } from '../core/feel-tuning.ts';
 
 /** One effect for the bridge to try; it plays the first in a list that the phone supports. */
 type Effect =
@@ -44,6 +45,9 @@ export function hapticsInfo() {
 function play(effects: Effect[], usage: string) {
   if (!enabled || !hapticsAvailable) return;
   hapticsInfo();
+  const k = feel().hapticStrength; // developer menu → Game feel: every strength ×, capped at full
+  if (k !== 1) effects = effects.map((e) => (e.type === 'primitives'
+    ? { ...e, steps: e.steps.map((s) => ({ ...s, scale: Math.min(1, s.scale * k) })) } : e));
   try { const p = Native.play({ effects, usage }); if (p && p.catch) p.catch(() => {}); } catch {}
 }
 
@@ -54,15 +58,18 @@ const predefined = (id: string): Effect => ({ type: 'predefined', id });
 
 // Each effect lists the richest version first, then fallbacks for older phones. Routine effects have no one-shot
 // vibration fallback on purpose: a buzzy haptic is worse than none, so phones without primitives stay quiet for them.
-const UNLOCK_MS = Math.round(UNLOCK_DELAY * 1000);
 const FX = {
   tap: [prims(['tick', 0.65]), predefined('tick')],
   long: [prims(['tick', 0.8]), predefined('tick')],
   complete: [prims(['quickRise', 0.4], ['click', 0.95]), predefined('click')],
-  unlock: [prims(['quickRise', 0.4], ['click', 0.95], ['click', 0.7, UNLOCK_MS - 150]),
-    prims(['click', 0.95], ['click', 0.7, UNLOCK_MS]), predefined('doubleClick')],
   win: [prims(['slowRise', 0.7], ['thud', 1, 40]), prims(['slowRise', 0.7], ['click', 1, 40]), predefined('heavyClick')],
 } satisfies Record<string, Effect[]>;
+/** Tray slots opening: the completion haptic, then a second click as the slots open (feel().unlockDelay later). */
+function unlockFx(): Effect[] {
+  const ms = Math.round(feel().unlockDelay * 1000);
+  return [prims(['quickRise', 0.4], ['click', 0.95], ['click', 0.7, Math.max(0, ms - 150)]),
+    prims(['click', 0.95], ['click', 0.7, ms]), predefined('doubleClick')];
+}
 
 /** Pulses at the given times (ms from now), each `len` ms long: [pause before each, ...]. */
 function pauses(times: number[], len: number) {
@@ -74,7 +81,7 @@ let lastBeat = 0, lastMistake = 0;
 /** A soft tick for frequent events, at most one per 50 ms however many beads land. */
 function beat(scale: number) {
   const t = performance.now();
-  if (t - lastBeat < 50) return;
+  if (t - lastBeat < feel().hapticGap * 1000) return;
   lastBeat = t;
   play([prims(['lowTick', scale]), prims(['tick', scale * 0.5])], 'touch');
 }
@@ -107,8 +114,8 @@ export const haptic = {
   /** A color is finished (after the same pause as its chord); unlocked adds the tray-slot click, in one effect so
    * neither cuts the other off. */
   complete(unlocked: boolean) {
-    const fx = unlocked ? FX.unlock : FX.complete;
-    window.setTimeout(() => play(fx, 'media'), COMPLETE_PAUSE * 1000);
+    const fx = unlocked ? unlockFx() : FX.complete;
+    window.setTimeout(() => play(fx, 'media'), feel().completePause * 1000);
   },
   win() { play(FX.win, 'media'); },
 };

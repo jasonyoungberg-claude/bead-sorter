@@ -1,8 +1,9 @@
 // Sound: dry plastic bead clicks made by modal synthesis (no audio files), landings that play a soft rising
 // pentatonic melody ending on the home note when a color is finished, and completion chords. Quiet and low-passed.
 import {
-  noteSemitones, landingNote, clickGain, CHORD_NOTES, NOTE_RING, CHORD_HUSH, UNLOCK_DELAY, COMPLETE_PAUSE,
+  noteSemitones, landingNote, clickGain, CHORD_NOTES, NOTE_RING, CHORD_HUSH,
 } from '../core/feel.ts';
+import { feel } from '../core/feel-tuning.ts';
 
 let ctx: AudioContext | null = null, enabled = true;
 /** Output buses at fixed stereo positions (PANS), so a click needs no panner node of its own. */
@@ -16,8 +17,8 @@ let landCount = 0, landCountAt = 0, offCount = 0, offCountAt = 0, lastOff = -1;
 
 const PANS = [-0.3, -0.15, 0, 0.15, 0.3];
 const MAX_VOICES = 48;   // clicks are skipped past this many sounds at once (notes and chords always play)
-const CLICK_GAP = 1 / 60; // at most 60 landing clicks a second: denser than that sounds the same
-const NOTE_GAP = 0.09;   // at most one melody note per this many seconds
+// Levels, the click rate cap and the melody's note spacing are live tuning (feel(): developer menu → Game feel).
+const clickGap = () => 1 / feel().maxClickRate; // denser than this many clicks a second sounds the same
 const RUN_RESET = 0.35;  // a pause this long starts a new run of notes
 const TONE_MIDI = 72, ROOT = 67; // the pluck and bell are rendered at C5; the melody's root is G4
 const RATE_TIME = 0.25;  // seconds the landing rate looks back over
@@ -132,6 +133,7 @@ function busFor(pan: number) {
 /** Play a buffer at time t. rate: playback rate (pitch), gain, pan -1..1, attack: seconds of fade-in. */
 function play(buf: AudioBuffer, t: number, rate: number, gain: number, pan = 0, attack = 0, force = false) {
   if (!force && voices >= MAX_VOICES) return;
+  gain *= feel().volume;
   const c = ctx!, s = c.createBufferSource(), g = c.createGain();
   s.buffer = buf; s.playbackRate.value = rate;
   if (attack > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); } else g.gain.value = gain;
@@ -162,7 +164,7 @@ export interface Landing { tray: boolean; own: boolean; progress: number; pan: n
 
 export const sfx = {
   /** Picking up beads from the tray. */
-  select() { if (!ok()) return; click(bank!.pick, ctx!.currentTime, 1, 0.32); },
+  select() { if (!ok()) return; click(bank!.pick, ctx!.currentTime, 1, feel().pickVolume); },
   /** Putting a selection back down. */
   deselect() { if (!ok()) return; click(bank!.land, ctx!.currentTime, 0.85, 0.24); },
   /** A board selection rising in rings (seconds from now, core/feel.ts ringClicks): a pickup click each, rising and
@@ -170,7 +172,7 @@ export const sfx = {
   rise(waves: number[]) {
     if (!ok()) return;
     const now = ctx!.currentTime;
-    waves.forEach((d, k) => click(bank!.pick, now + d, cents(k * 40), 0.32 * Math.pow(0.8, k)));
+    waves.forEach((d, k) => click(bank!.pick, now + d, cents(k * 40), feel().pickVolume * Math.pow(0.8, k)));
   },
   /** A bead landing in a hole or the tray: one click each (up to 60 a second), at its real landing time, quieter the
    * more clicks play so a big move sounds denser rather than louder. Landings in their own color also play the next
@@ -180,20 +182,21 @@ export const sfx = {
     const now = ctx!.currentTime, t = now + Math.max(0, LOOKAHEAD - Math.max(0, l.ago));
     landCount = landCount * Math.exp(-Math.max(0, now - landCountAt) / RATE_TIME) + 1; landCountAt = now;
     // Loudness follows the clicks actually heard: past 60 a second the extra landings are skipped, not heard.
-    const heard = clickGain(Math.min(landCount / RATE_TIME, 1 / CLICK_GAP));
-    if (t - lastClick >= CLICK_GAP) {
+    const heard = clickGain(Math.min(landCount / RATE_TIME, 1 / clickGap()));
+    if (t - lastClick >= clickGap()) {
       lastClick = t;
       // Half as loud as a lone click: every bead also gets a takeoff click (takeoff), and the pair is the bead's sound.
-      if (l.tray) click(bank!.tray, t, 1, 0.17 * heard, l.pan);
-      else click(bank!.land, t, l.own ? 1 : 0.92, 0.225 * heard, l.pan);
+      const v = feel().landVolume;
+      if (l.tray) click(bank!.tray, t, 1, 0.75 * v * heard, l.pan);
+      else click(bank!.land, t, l.own ? 1 : 0.92, v * heard, l.pan);
     }
     const last = l.progress >= 1; // the bead that finishes its color always gets its note: the home note
-    if (l.own && !l.tray && (last || (t - lastNote >= NOTE_GAP && t >= hushUntil))) {
+    if (l.own && !l.tray && (last || (t - lastNote >= feel().noteGap && t >= hushUntil))) {
       if (t - lastNote > RUN_RESET) run = 0;
       lastNote = t;
       const k = landingNote(l.progress, run++);
       const busy = Math.min(1, heard * 1.4); // softer in a long, fast run
-      note(bank!.pluck, t, noteSemitones(k), last ? 0.08 : (0.05 + 0.025 * l.progress) * busy, l.pan * 0.6);
+      note(bank!.pluck, t, noteSemitones(k), feel().melodyVolume * (last ? 0.08 : (0.05 + 0.025 * l.progress) * busy), l.pan * 0.6);
     }
   },
   /** A bead leaving for its flight: a light pickup click at half volume, the start of the bead's start-and-stop
@@ -203,9 +206,9 @@ export const sfx = {
     if (!ok()) return;
     const now = ctx!.currentTime, t = now + Math.max(0, LOOKAHEAD - Math.max(0, ago));
     offCount = offCount * Math.exp(-Math.max(0, now - offCountAt) / RATE_TIME) + 1; offCountAt = now;
-    if (t - lastOff < CLICK_GAP) return;
+    if (t - lastOff < clickGap()) return;
     lastOff = t;
-    click(bank!.pick, t, 0.9, 0.16 * clickGain(Math.min(offCount / RATE_TIME, 1 / CLICK_GAP)), pan);
+    click(bank!.pick, t, 0.9, feel().takeoffVolume * clickGain(Math.min(offCount / RATE_TIME, 1 / clickGap())), pan);
   },
   /** A tap that can't be used (wrong hole, full tray): a soft, dull knock, not a scolding. */
   mistake() {
@@ -219,14 +222,14 @@ export const sfx = {
    * Melody notes stay quiet while it sounds. */
   complete() {
     if (!ok()) return;
-    const t = ctx!.currentTime + COMPLETE_PAUSE;
+    const t = ctx!.currentTime + feel().completePause, cv = feel().chordVolume;
     hushUntil = t + CHORD_HUSH;
-    CHORD_NOTES.forEach((k, i) => note(bank!.bell, t + i * 0.03, noteSemitones(k), i === CHORD_NOTES.length - 1 ? 0.06 : 0.075));
+    CHORD_NOTES.forEach((k, i) => note(bank!.bell, t + i * 0.03, noteSemitones(k), cv * (i === CHORD_NOTES.length - 1 ? 0.06 : 0.075)));
   },
   /** New tray slots opening, a moment after the chord. */
   unlock() {
     if (!ok()) return;
-    const t = ctx!.currentTime + COMPLETE_PAUSE + UNLOCK_DELAY;
+    const t = ctx!.currentTime + feel().completePause + feel().unlockDelay;
     click(bank!.pick, t, 0.9, 0.25); note(bank!.pluck, t, noteSemitones(11), 0.045);
   },
   /** The picture is finished: the melody runs up to the home note and resolves into a swelling chord. */

@@ -14,7 +14,7 @@ import { startFlash, burst, celebrateWin, skipWin } from './effects.ts';
 import { scheduleSave } from './session.ts';
 import type { PlaySel } from './state.ts';
 import type { MoveResult } from '../core/types.ts';
-import { COMPLETE_PAUSE, UNLOCK_DELAY } from '../core/feel.ts';
+import { feel } from '../core/feel-tuning.ts';
 
 /** Present a committed move (or undo/redo): refresh tray, start its flights, celebrate once its beads have landed,
  * update HUD, save. opts.sel: the selection the move came from (moves from one selection share a flight stream). */
@@ -33,7 +33,7 @@ export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel
       if (P.game !== g) return;
       if (won) { if (g.won) celebrateWin(cc); }
       else {
-        // A beat of stillness, then the ripple, chord and click together (all delayed by COMPLETE_PAUSE); new tray
+        // A beat of stillness, then the ripple, chord and click together (all delayed by feel().completePause); new tray
         // slots open a moment later. No toast for the color itself: the ripple says it.
         startFlash(c, cc);
         sfx.complete(); haptic.complete(res.unlocked > 0);
@@ -46,7 +46,7 @@ export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel
             for (let k = g.capacity - n; k < g.capacity; k++) burst(slotPos(k), P.palF.subarray(c * 3, c * 3 + 3), 4);
             kick();
             toast(`+${n} tray slot${n === 1 ? '' : 's'}`, 1600);
-          }, (COMPLETE_PAUSE + UNLOCK_DELAY) * 1000);
+          }, (feel().completePause + feel().unlockDelay) * 1000);
         }
       }
     });
