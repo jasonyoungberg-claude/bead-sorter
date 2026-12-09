@@ -7,7 +7,7 @@ import { tapTuning } from '../ui/dev-tap.ts';
 import { P } from './state.ts';
 import { selHas } from './selection.ts';
 import { decideAt, trayBandPx } from './tap-target.ts';
-import { buildTapField } from '../core/tap-field.ts';
+import { buildTapField, KIND_PICK } from '../core/tap-field.ts';
 import type { TapField } from '../core/tap-field.ts';
 import { tapCells, tapShare } from '../core/tap-resolve.ts';
 
@@ -24,13 +24,14 @@ in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 const SCORE = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uField;  // kind, stuck, depth, deepest neighbour
-uniform sampler2D uGroup;  // group label
+uniform sampler2D uGroup;  // group label, 1 if a loose bead of a board selection's color
 uniform vec4 uRect;        // field x0, y0, W, H (cells)
 uniform vec3 uView;        // tx, ty, scale (css px)
 uniform vec2 uSize;        // css px per pixel, css height
 uniform vec4 uCells;       // reach, margin, edge-penalty weight, touch spread (cells)
 uniform vec4 uShare;       // prior: (unused), drop, pick, own
 uniform vec2 uRule;        // nowhere factor, keep-the-selection ratio
+uniform vec3 uLong;        // 1 for long presses, prior: add a bead, put one of the selection's down
 uniform vec4 uTray;        // tray top (css), tray prior, 1 if the tray counts, mm per css px
 uniform vec3 uTrayMm;      // reach, margin, spread (mm)
 uniform vec2 uBand;        // first and last css y a board tap can have
@@ -58,12 +59,14 @@ void main() {
       vec2 r = max(max(bf - uv, vec2(0.0)), uv - bf - 1.0);
       if (length(r) > uCells.x) continue;
       float aim = length(uv - bf - 0.5) + uCells.z * max(0.0, min(uCells.y, a.w) - a.z);
-      float prior = (k == 1 ? uShare.y : k == 2 ? uShare.z : uShare.w) * (a.y > 0.5 ? uRule.x : 1.0);
-      float s = prior * exp(-0.5 * pow(aim / uCells.w, 2.0));
-      if (k == 1) { if (s > bestDrop) { bestDrop = s; dropId = texelFetch(uGroup, f, 0).x + 1.0; } }
-      else if (s > bestOther) {
-        bestOther = s; otherKind = float(k); otherId = k == 3 ? 16777214.0 : texelFetch(uGroup, f, 0).x + 1.0;
-      }
+      vec2 gr = texelFetch(uGroup, f, 0).xy;
+      // On a long press, adding a bead of the selection's color or putting one of its own down keeps the selection.
+      bool add = uLong.x > 0.5 && k == 2 && gr.y > 0.5, remove = uLong.x > 0.5 && k == 3;
+      float prior = (k == 1 ? uShare.y : add ? uLong.y : k == 2 ? uShare.z : remove ? uLong.z : uShare.w)
+        * (a.y > 0.5 ? uRule.x : 1.0);
+      float s = prior * exp(-0.5 * pow(aim / uCells.w, 2.0)), id = k == 3 ? 16777214.0 : gr.x + 1.0;
+      if (k == 1 || add || remove) { if (s > bestDrop) { bestDrop = s; dropId = id; dropKind = float(k); } }
+      else if (s > bestOther) { bestOther = s; otherKind = float(k); otherId = id; }
     }
   }
   if (uTray.z > 0.5) {
@@ -109,7 +112,7 @@ interface Gl {
 }
 
 let canvas: HTMLCanvasElement | null = null, ctx: Gl | null = null, on = false, raf = 0;
-let field: TapField | null = null, fieldSig = '', fieldVersion = 0, drawn = '';
+let field: TapField | null = null, fieldSig = '', fieldVersion = 0, drawn = '', long = false;
 
 /** Turn the overlay on or off (dev-tap.ts calls this whenever its switches change). */
 export function setTapMap(want: boolean) {
@@ -118,6 +121,9 @@ export function setTapMap(want: boolean) {
   if (canvas) canvas.hidden = !want;
   if (on && !raf) raf = requestAnimationFrame(frame);
 }
+
+/** Show long presses' decisions instead of taps' (dev-tap.ts: Map long presses). */
+export function setTapMapLong(want: boolean) { long = want; drawn = ''; }
 
 /** Everything the field depends on: the board, the selection and the rules. */
 function boardSig() {
@@ -157,7 +163,8 @@ function frame() {
     upload(field);
   }
   const band = trayBandPx();
-  const key = [fieldVersion, v.tx, v.ty, v.scale, W, H, P.tray.y, band, P.boardRect.y, JSON.stringify(t)].join('|');
+  const key = [fieldVersion, v.tx, v.ty, v.scale, W, H, P.tray.y, band, P.boardRect.y, long, JSON.stringify(t)]
+    .join('|');
   if (key === drawn || !ctx || !canvas) return;
   drawn = key;
   canvas.hidden = false;
@@ -206,16 +213,19 @@ function setup(): Gl | null {
 function upload(f: TapField) {
   const c = setup();
   if (!c) return;
-  const { gl } = c, n = f.W * f.H, a = new Float32Array(n * 4), grp = new Float32Array(n);
+  const { gl } = c, n = f.W * f.H, a = new Float32Array(n * 4), grp = new Float32Array(n * 2);
+  const g = P.game, sel = P.sel, same = sel?.src === 'board' ? sel.color : -1;
   for (let i = 0; i < n; i++) {
     a[i * 4] = f.kind[i]!; a[i * 4 + 1] = f.stuck[i]!; a[i * 4 + 2] = f.dep[i]!; a[i * 4 + 3] = f.cap[i]!;
-    grp[i] = f.group[i]!;
+    grp[i * 2] = f.group[i]!;
+    const x = i % f.W, cell = (f.y0 + (i - x) / f.W) * g.w + f.x0 + x;
+    grp[i * 2 + 1] = f.kind[i] === KIND_PICK && g.beads[cell] === same ? 1 : 0;
   }
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.bindTexture(gl.TEXTURE_2D, c.field);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, f.W, f.H, 0, gl.RGBA, gl.FLOAT, a);
   gl.bindTexture(gl.TEXTURE_2D, c.group);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, f.W, f.H, 0, gl.RED, gl.FLOAT, grp);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, f.W, f.H, 0, gl.RG, gl.FLOAT, grp);
 }
 
 interface Pass {
@@ -262,6 +272,7 @@ function render(c: Gl, W: number, H: number, p: Pass) {
   gl.uniform4f(u(c.score, 'uCells'), p.reach, p.margin, Math.max(0, t.shortfall), Math.max(1e-6, t.spreadMm) / p.cm);
   gl.uniform4f(u(c.score, 'uShare'), 0, p.share[0], p.share[1], p.share[2]);
   gl.uniform2f(u(c.score, 'uRule'), t.nowhere, P.game.rules.anyHole ? 1 : t.loseRatio);
+  gl.uniform3f(u(c.score, 'uLong'), long ? 1 : 0, t.priorAdd, t.priorRemove);
   gl.uniform4f(u(c.score, 'uTray'), P.tray.y, Math.max(0, p.tray), p.tray >= 0 ? 1 : 0, t.mmPerPx);
   gl.uniform3f(u(c.score, 'uTrayMm'), t.reachMm, t.aimMarginMm, Math.max(1e-6, t.spreadMm));
   gl.uniform2f(u(c.score, 'uBand'), p.top, p.bottom);
@@ -307,17 +318,21 @@ export function tapMapKey(i: number): string | null {
 
 /** What window.__bs.tap gives the e2e tests. */
 export interface TapProbe {
-  /** The real decision's key at css point (x, y), in tapMapAt's terms (null: a cell outside the map's field). */
+  /** The real decision's key at css point (x, y), in tapMapAt's terms (null: a cell outside the map's field), for a
+   * tap or, while the map shows them, a long press. */
   real(x: number, y: number): string | null;
+  /** Switch the map (and real()) to long presses or back. */
+  long: typeof setTapMapLong;
   map: typeof tapMapAt;
   trayBandPx: typeof trayBandPx;
 }
 export const tapProbe: TapProbe = {
   real(x, y) {
-    const d = decideAt(x, y).target;
+    const d = decideAt(x, y, long).target;
     if (d.kind === 'none') return y >= P.tray.y ? 'tray' : 'none';
     return d.kind === 'tray' || d.kind === 'own' ? d.kind : tapMapKey(d.cell);
   },
   map: tapMapAt,
   trayBandPx,
+  long: setTapMapLong,
 };

@@ -198,6 +198,16 @@ export class Game {
     return { ...sel, cells, depth };
   }
 
+  /** A board selection without cell i (a long press on one of its beads puts just that bead down). Null when that
+   * leaves nothing selected; the same selection when i isn't in it. */
+  removeFromBoard(sel: BoardSel, i: CellIndex): BoardSel | null {
+    const k = sel.cells.indexOf(i);
+    if (k < 0) return sel;
+    if (sel.cells.length === 1) return null;
+    const keep = (_: number, j: number) => j !== k;
+    return { ...sel, cells: sel.cells.filter(keep), depth: sel.depth ? sel.depth.filter(keep) : null };
+  }
+
   selectTray(c: ColorIndex, single: boolean): TraySel | null {
     if (!this.tray[c]) return null;
     return { src: 'tray', color: c, count: single ? 1 : this.tray[c], single };

@@ -31,7 +31,7 @@ export function decideAt(x: number, y: number, long = false): TapDecision {
 /** The target of a tap at screen point (x, y). */
 export function tapTarget(x: number, y: number, long: boolean): TapTarget {
   const d = decideAt(x, y, long);
-  if (showTapDecisions()) showDecision(x, y, d);
+  if (showTapDecisions()) showDecision(x, y, d, long);
   return d.target;
 }
 
@@ -43,10 +43,16 @@ function targetBox(t: TapOption['target'], x: number) {
   const c = cellCenter(t.cell), p = boardToScreen(c.x, c.y);
   return { ...p, r: Math.max(7, P.view.scale * 0.6) };
 }
-const name = (t: TapTarget) => (t.kind === 'pick' && P.sel ? 'switch' : t.kind === 'own' ? 'put down' : t.kind);
+const name = (t: TapTarget, long: boolean) => {
+  const sel = P.sel;
+  if (t.kind === 'pick' && sel) {
+    return long && sel.src === 'board' && P.game.beads[t.cell] === sel.color ? 'add' : 'switch';
+  }
+  return t.kind === 'own' ? (long ? 'put one down' : 'put down') : t.kind;
+};
 
 /** Mark the touch and the chosen target, and list the options with their scores, for 4 s. */
-function showDecision(x: number, y: number, d: TapDecision) {
+function showDecision(x: number, y: number, d: TapDecision, long: boolean) {
   if (!overlay) { overlay = document.createElement('div'); overlay.className = 'tap-debug'; $('play').appendChild(overlay); }
   const parts = [`<div class="tap-dot" style="left:${x}px;top:${y}px"></div>`];
   if (d.target.kind !== 'none') {
@@ -54,9 +60,11 @@ function showDecision(x: number, y: number, d: TapDecision) {
     const box = `left:${b.x - b.r}px;top:${b.y - b.r}px;width:${2 * b.r}px;height:${2 * b.r}px`;
     parts.push(`<div class="tap-ring" style="${box}"></div>`);
   }
-  const lines = [`${name(d.target)} (${d.how})`, `bead ${(P.view.scale * tapTuning().mmPerPx).toFixed(2)} mm`];
+  const lines = [`${name(d.target, long)} (${d.how}${long ? ', long press' : ''})`,
+    `bead ${(P.view.scale * tapTuning().mmPerPx).toFixed(2)} mm`];
   for (const o of d.options.slice(0, 6)) {
-    lines.push(`${name(o.target).padEnd(8)} ${o.score.toFixed(3)} = ${o.prior.toFixed(2)} × ${o.closeness.toFixed(2)}`);
+    const score = `${o.score.toFixed(3)} = ${o.prior.toFixed(2)} × ${o.closeness.toFixed(2)}`;
+    lines.push(`${name(o.target, long).padEnd(12)} ${score}`);
   }
   const text = document.createElement('div');
   text.className = 'tap-text';

@@ -108,8 +108,9 @@ src/
     update.ts          "Update available" bar on the menu (Android only).
     busy.ts            Full-screen download lock with progress and Cancel (PR builds, updates; back button cancels).
     builds.ts          "Pull request builds" list (developer menu; web: links to previews) and the "Testing PR #n" bar.
-    dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders), Correct mouse
-                       clicks (normally touch only) and the Tap correction screen of tuning sliders (session only).
+    dev-tap.ts         Developer menu: Show tap decisions (scores per tap and the decision borders), Map long
+                       presses, Correct mouse clicks (normally touch only) and the Tap correction screen of tuning
+                       sliders (session only).
     dev-tap-preview.ts Tap correction screen → Borders preview: tables from core/tap-preview.ts and a bead size slider.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        perf overlay, PR builds; the Debug folder shows while it's on.

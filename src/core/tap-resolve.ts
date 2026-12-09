@@ -1,7 +1,8 @@
 // Tap correction: what a tap on the board most likely meant. Only useful options near the touch count (holes the
 // selection can drop into, loose bead groups, the selection itself, the tray). Each scores its closeness to where a
-// player would aim for it times a prior for that kind of action, and a drop (or the tray, or on a long press a bead the
-// selection's color that it would add) wins unless an option that loses the selection scores clearly higher. Next to the tray, cells that lie wholly within the aim margin of its edge
+// player would aim for it times a prior for that kind of action, and a drop (or the tray, or on a long press a bead
+// the selection would add or one of its own beads to put down) wins unless an option that loses the selection scores
+// clearly higher. Next to the tray, cells that lie wholly within the aim margin of its edge
 // don't count: that strip belongs to the tray. Soft aim: any bead of a group may be the aim, but a bead shallower than the aim
 // margin counts as that much farther away, so scores change smoothly as the touch moves and the bead under the finger
 // always competes. Pure: play/tap-target.ts feeds it the touch and the tuning.
@@ -33,6 +34,8 @@ export interface TapTuning {
   priorTray: number;
   /** Prior for a long press on a loose bead of the selection's color, which adds that bead to the selection. */
   priorAdd: number;
+  /** Prior for a long press on one of the selection's beads, which puts just that bead down. */
+  priorRemove: number;
   /** Prior factor for a bead group whose color has nowhere to go (no free hole of its color, no tray room). */
   nowhere: number;
   /** An option that loses the selection (switch, put down) must score this many times the best drop or tray. */
@@ -43,17 +46,19 @@ export interface TapTuning {
 
 export const TAP_DEFAULTS: Readonly<TapTuning> = {
   enabled: true, reachMm: 4, aimMarginMm: 1.5, shortfall: 1, spreadMm: 1.5, minBeadMm: 1.5,
-  priorDrop: 0.7, priorSwitch: 0.2, priorPutDown: 0.05, priorTray: 0.7, priorAdd: 0.7, nowhere: 0.6, loseRatio: 2, mmPerPx: 25.4 / 160,
+  priorDrop: 0.7, priorSwitch: 0.2, priorPutDown: 0.05, priorTray: 0.7, priorAdd: 0.7, priorRemove: 0.7, nowhere: 0.6,
+  loseRatio: 2, mmPerPx: 25.4 / 160,
 };
 
 /** The numeric tuning values and the range each may take (the developer menu's sliders use the same ranges). */
 export const TAP_NUMBERS = ['reachMm', 'aimMarginMm', 'shortfall', 'spreadMm', 'minBeadMm', 'priorDrop', 'priorSwitch',
-  'priorPutDown', 'priorTray', 'priorAdd', 'nowhere', 'loseRatio', 'mmPerPx'] as const;
+  'priorPutDown', 'priorTray', 'priorAdd', 'priorRemove', 'nowhere', 'loseRatio', 'mmPerPx'] as const;
 export type TapNumber = (typeof TAP_NUMBERS)[number];
 export const TAP_RANGES: Readonly<Record<TapNumber, readonly [min: number, max: number, step: number]>> = {
   reachMm: [0, 10, 0.25], aimMarginMm: [0, 5, 0.25], shortfall: [0, 3, 0.1], minBeadMm: [0, 5, 0.25],
   spreadMm: [0.25, 5, 0.25], priorDrop: [0, 1, 0.05], priorSwitch: [0, 1, 0.05], priorPutDown: [0, 1, 0.05],
-  priorTray: [0, 1, 0.05], priorAdd: [0, 1, 0.05], nowhere: [0, 1, 0.05], loseRatio: [1, 5, 0.25], mmPerPx: [0.1, 0.25, 0.001],
+  priorTray: [0, 1, 0.05], priorAdd: [0, 1, 0.05], priorRemove: [0, 1, 0.05], nowhere: [0, 1, 0.05],
+  loseRatio: [1, 5, 0.25], mmPerPx: [0.1, 0.25, 0.001],
 };
 
 /** Tuning from stored JSON: a missing or invalid value gets its default, numbers are clamped to their range. */
@@ -135,6 +140,25 @@ function addsTo(g: Game, q: TapQuery, i: CellIndex) {
   return !!q.long && sel?.src === 'board' && g.beads[i] === sel.color && !q.inSel(i);
 }
 
+/** The prior for an option of this kind at cell i: on a long press, adding a bead or putting one of the selection's
+ * down has its own. */
+function longShare(g: Game, q: TapQuery, kind: 'drop' | 'pick' | 'own', i: CellIndex, t: TapTuning) {
+  if (kind === 'pick' && addsTo(g, q, i)) return t.priorAdd;
+  if (kind === 'own' && q.long && q.sel?.src === 'board') return t.priorRemove;
+  return tapShare(kind, q.sel, t);
+}
+
+/** Whether a target keeps the selection going: a drop, the tray, and on a long press adding or putting down a bead. */
+function keeps(g: Game, q: TapQuery, d: TapTarget) {
+  switch (d.kind) {
+    case 'drop': case 'tray': return true;
+    case 'pick': return addsTo(g, q, d.cell);
+    case 'own': return !!q.long;
+    case 'none': return false;
+    default: { const never: never = d; return never; }
+  }
+}
+
 /** Decide what a tap means (see the file comment). Work is bounded by the window around the touch, not the board. */
 export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
   if (!t.enabled) return { target: { kind: 'none' }, how: 'off', options: [] };
@@ -169,8 +193,7 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
     if (i < 0) continue;
     const x = i % f.W, cell = asCell((f.y0 + (i - x) / f.W) * g.w + f.x0 + x), k = f.kind[i];
     const kind = k === KIND_DROP ? 'drop' : k === KIND_PICK ? 'pick' : 'own';
-    const adds = kind === 'pick' && addsTo(g, q, cell);
-    const prior = (adds ? t.priorAdd : tapShare(kind, sel, t)) * (f.stuck[i] ? t.nowhere : 1);
+    const prior = longShare(g, q, kind, cell, t) * (f.stuck[i] ? t.nowhere : 1);
     const closeness = Math.exp(-0.5 * (aim[L] * cm / s) ** 2);
     const o: TapOption = { target: { kind, cell }, prior, closeness, score: prior * closeness };
     if (kind !== 'own') { options.push(o); continue; }
@@ -189,9 +212,8 @@ export function resolveTap(g: Game, q: TapQuery, t: TapTuning): TapDecision {
   const best = options[0];
   if (!best || best.score <= 0) return { target: { kind: 'none' }, how: 'none', options };
   // Drops and the tray are both moves that keep the beads going somewhere (Undo reverses either one); adding a bead
-  // on a long press keeps the selection too.
-  const drop = options.find((o) => o.target.kind === 'drop' || o.target.kind === 'tray' ||
-    (o.target.kind === 'pick' && addsTo(g, q, o.target.cell)));
+  // or putting one down on a long press keeps the selection too.
+  const drop = options.find((o) => keeps(g, q, o.target));
   const ratio = g.rules.anyHole ? 1 : t.loseRatio; // with wrong-color moves on, a wrong drop is a real mistake too
   const pick = drop && best !== drop && best.score <= ratio * drop.score ? drop : best;
   return { target: pick.target, how: 'scored', options };

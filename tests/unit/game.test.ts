@@ -65,6 +65,17 @@ describe('selection', () => {
     expect(locked.addToBoard(locked.selectBoard(asCell(0), false)!, asCell(1))).toBeNull(); // fused in place
   });
 
+  it('a long press on a selected bead puts just that one down', () => {
+    const g = new Game(makeLevel(4, 1, [1, 1, 1, 1]), makeState([2, 2, 2, 0], 2));
+    const sel = g.selectBoard(asCell(0), false)!;
+    const rest = g.removeFromBoard(sel, asCell(1))!;
+    expect([...rest.cells]).toEqual([...sel.cells].filter((c) => c !== 1));
+    expect(rest.depth?.length).toBe(2);
+    expect(g.removeFromBoard(sel, asCell(3))).toBe(sel); // not selected: nothing changes
+    const one = g.selectBoard(asCell(0), true)!;
+    expect(g.removeFromBoard(one, asCell(0))).toBeNull(); // the last bead: nothing left selected
+  });
+
   it('long-press selects a single bead', () => {
     const g = swapped();
     const sel = g.selectBoard(asCell(0), true)!;

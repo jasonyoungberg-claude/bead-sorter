@@ -64,7 +64,7 @@ function tapAt(x: number, y: number, long: boolean, mouse: boolean) {
   switch (t.kind) {
     case 'drop': return dropAt(t.cell, long);
     case 'pick': return pickAt(t.cell, long);
-    case 'own': if (long) pickAt(t.cell, true); else deselect(); return;
+    case 'own': if (long) putDownOne(t.cell); else deselect(); return;
     case 'tray': return tapTray(x, y, long);
     case 'none': break;
     default: assertNever(t);
@@ -81,7 +81,7 @@ function tapAt(x: number, y: number, long: boolean, mouse: boolean) {
   const b = g.beads[i];
   if (b) {
     if (g.isLocked(i)) { if (P.sel) { deselect(); } return; }
-    if (!long && selHas(i)) { deselect(); return; }
+    if (selHas(i)) { if (long) putDownOne(i); else deselect(); return; }
     return pickAt(i, long);
   }
   // empty hole
@@ -100,6 +100,15 @@ function pickAt(i: CellIndex, long: boolean) {
   if (!sel) return;
   sel.id = newSelId();
   setSel(sel); // the beads rise in waves from here, with their own ticks
+}
+
+/** A long press on a lifted bead: just that bead falls back; the rest stay selected. */
+function putDownOne(i: CellIndex) {
+  const cur = P.sel;
+  if (cur?.src !== 'board') return;
+  const rest = P.game.removeFromBoard(cur, i);
+  if (!rest) { deselect(); return; }
+  setSel(cur.id === undefined ? rest : { ...rest, id: cur.id }); sfx.deselect(); haptic.deselect();
 }
 
 /** Drop the selection into the empty hole in cell i, filling its region from there (one bead on a long press). */

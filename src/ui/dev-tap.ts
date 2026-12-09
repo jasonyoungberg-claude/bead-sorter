@@ -1,16 +1,16 @@
 // Developer menu → Tap correction: the Show tap decisions switch (each tap's scores, play/tap-target.ts, and the
-// borders where a tap's meaning changes, play/tap-map.ts), Correct mouse clicks (normally touch only) and a screen of
-// sliders for core/tap-resolve.ts's tuning. Kept for the session (sessionStorage 'bs-dev-tap'), like the rest of the developer menu; outside developer
-// mode every tap uses TAP_DEFAULTS.
+// borders where a tap's meaning changes, play/tap-map.ts, for taps or long presses), Correct mouse clicks (normally
+// touch only) and a screen of sliders for core/tap-resolve.ts's tuning. Kept for the session (sessionStorage
+// 'bs-dev-tap'), like the rest of the developer menu; outside developer mode every tap uses TAP_DEFAULTS.
 import { $ } from './dom.ts';
 import { devActive, closeDev } from './dev.ts';
 import { TAP_DEFAULTS, TAP_NUMBERS, TAP_RANGES, parseTapTuning } from '../core/tap-resolve.ts';
 import type { TapNumber, TapTuning } from '../core/tap-resolve.ts';
-import { setTapMap } from '../play/tap-map.ts';
+import { setTapMap, setTapMapLong } from '../play/tap-map.ts';
 import { refreshTapPreview } from './dev-tap-preview.ts';
 
 const KEY = 'bs-dev-tap';
-let tune: TapTuning = { ...TAP_DEFAULTS }, show = false, mouse = false;
+let tune: TapTuning = { ...TAP_DEFAULTS }, show = false, mouse = false, long = false;
 
 /** Each number's label, how its value is shown, and a short explanation. */
 const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: number) => string, help: string]>> = {
@@ -24,6 +24,7 @@ const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: numbe
   priorPutDown: ['Prior: put down', (v) => v.toFixed(2), 'Tap the selection to put it down'],
   priorTray: ['Prior: tray', (v) => v.toFixed(2), 'Send a board selection to the tray'],
   priorAdd: ['Prior: add', (v) => v.toFixed(2), 'Long press on a bead of the selection\'s color adds it'],
+  priorRemove: ['Prior: remove', (v) => v.toFixed(2), 'Long press on a selected bead puts just it down'],
   nowhere: ['Nowhere to go', (v) => `×${v.toFixed(2)}`, 'Prior for a group with no free hole and no tray room'],
   loseRatio: ['Keep the selection', (v) => `×${v}`, 'A switch or put-down must beat the best drop or tray by this'],
   mmPerPx: ['Screen scale', (v) => `${v.toFixed(3)} mm/px`, '0.159 is 1/160 inch, Android\'s standard'],
@@ -41,22 +42,24 @@ function load() {
     const raw: unknown = JSON.parse(sessionStorage.getItem(KEY) || '{}');
     tune = parseTapTuning(raw);
     const o = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-    show = o['show'] === true; mouse = o['mouse'] === true;
-  } catch { tune = { ...TAP_DEFAULTS }; show = mouse = false; }
+    show = o['show'] === true; mouse = o['mouse'] === true; long = o['long'] === true;
+  } catch { tune = { ...TAP_DEFAULTS }; show = mouse = long = false; }
 }
 function save() {
-  try { sessionStorage.setItem(KEY, JSON.stringify({ ...tune, show, mouse })); } catch {}
+  try { sessionStorage.setItem(KEY, JSON.stringify({ ...tune, show, mouse, long })); } catch {}
+  setTapMapLong(long);
   setTapMap(showTapDecisions());
   refreshTapPreview();
 }
 
 /** Back to the defaults (Reset, and Hide menu in ui/dev.ts). */
-export function resetTapTuning() { tune = { ...TAP_DEFAULTS }; show = mouse = false; save(); sync(); }
+export function resetTapTuning() { tune = { ...TAP_DEFAULTS }; show = mouse = long = false; save(); sync(); }
 
 /** Bring the controls in line with the values. */
 function sync() {
   $('devTapShow').checked = show;
   $('devTapMouse').checked = mouse;
+  $('devTapLong').checked = long;
   for (const el of $('devTap').querySelectorAll<HTMLInputElement>('input[data-k]')) {
     const k = el.dataset['k'];
     if (k === 'enabled') { el.checked = tune.enabled; continue; }
@@ -93,10 +96,12 @@ export function initDevTap() {
   });
   $('devTapShow').addEventListener('change', (e) => { show = (e.target as HTMLInputElement).checked; save(); });
   $('devTapMouse').addEventListener('change', (e) => { mouse = (e.target as HTMLInputElement).checked; save(); });
+  $('devTapLong').addEventListener('change', (e) => { long = (e.target as HTMLInputElement).checked; save(); });
   $('devTapBtn').addEventListener('click', openTune);
   $('devTapBack').addEventListener('click', closeTune);
   $('devTapScreen').addEventListener('click', (e) => { if ((e.target as Element).id === 'devTapScreen') closeTune(); });
   $('devTapReset').addEventListener('click', resetTapTuning);
   sync();
+  setTapMapLong(long);
   setTapMap(showTapDecisions());
 }

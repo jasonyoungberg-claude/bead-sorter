@@ -160,6 +160,11 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   await page.waitForTimeout(600);
   await page.mouse.up();
   expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first, same]);
+  // A long press on a lifted bead puts just that one down.
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+  expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first]);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
 
@@ -254,6 +259,11 @@ test('play: the decision borders map (GPU) agrees with real tap decisions', asyn
   await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null), slow).toBe(true);
   await page.waitForTimeout(200);
   expect((await compare()).bad).toBe(0);
+  // The long-press map: adding beads of the selection's color and putting one of its own down keep the selection.
+  await page.evaluate(() => window.__bs.tap.long(true));
+  await page.waitForTimeout(300);
+  expect((await compare()).bad).toBe(0);
+  await page.evaluate(() => window.__bs.tap.long(false));
   // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
   await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
   const fit = await page.evaluate(() => {
