@@ -20,6 +20,8 @@
     "src/core/memory-distance.*",
     "src/core/color-names.*",
     "src/core/color-names-data.*",
-    "src/core/animation.*"
+    "src/core/animation.*",
+    "src/core/tap-resolve.*",
+    "src/core/tap-field.*"
   ]
 }

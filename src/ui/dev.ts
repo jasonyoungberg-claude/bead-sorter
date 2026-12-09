@@ -1,6 +1,7 @@
 // Developer menu: hidden until the version line in Settings is tapped 5 times, and always there in PR builds. Lasts
 // for the session only (sessionStorage). Switches for the developer game rules (infinite tray, wrong-color moves),
-// the performance overlay and the pull request builds list. The Debug folder of test boards shows whenever it's on.
+// the performance overlay, tap correction tuning (ui/dev-tap.ts) and the pull request builds list. The Debug folder
+// of test boards shows whenever it's on.
 import { $, toast } from './dom.ts';
 import { syncDebugBoards } from './library.ts';
 import { buildsAvailable, openBuilds } from './builds.ts';
@@ -10,6 +11,7 @@ import { layout } from '../play/view.ts';
 import { updateHud } from '../play/hud.ts';
 import { kick } from '../play/loop.ts';
 import { setPerfOverlay } from '../play/perf.ts';
+import { resetTapTuning } from './dev-tap.ts';
 import type { Game } from '../core/game.ts';
 
 const KEY = 'bs-dev'; // sessionStorage: survives reloads and build switches, not a fresh start of the app or tab
@@ -72,7 +74,7 @@ export function initDev() {
   }
   // Hiding turns every switch off too, so a player who found the menu by accident gets the normal game back.
   $('devHide').addEventListener('click', () => {
-    dev = { ...DEFAULTS }; save(); apply(); syncDebugBoards(); closeDev();
+    dev = { ...DEFAULTS }; save(); resetTapTuning(); apply(); syncDebugBoards(); closeDev();
   });
   apply();
 }

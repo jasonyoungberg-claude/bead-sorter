@@ -5,6 +5,7 @@ import type { Meta } from './core/types.ts';
 import type { store } from './platform/storage.ts';
 import type { importFiles } from './ui/import.ts';
 import type { openLevel } from './play/session.ts';
+import type { TapProbe } from './play/tap-map.ts';
 
 /** window.__bs: the debug handle main.ts sets up (the e2e tests read it). */
 export interface DebugHandle {
@@ -13,6 +14,8 @@ export interface DebugHandle {
   importFiles: typeof importFiles;
   openLevel: typeof openLevel;
   readonly metas: Meta[];
+  /** Tap correction: real decisions and the decision borders map's, for comparing the two. */
+  tap: TapProbe;
 }
 
 declare global {

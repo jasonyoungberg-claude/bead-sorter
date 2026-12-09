@@ -149,6 +149,13 @@ export const TEST_BOARDS: TestBoard[] = [
     (x, y) => (x < 20 ? 1 : 2 + (y / 5 | 0))) },
   { key: 'blocks', name: 'Small groups', make: () => grid(16, 16, rainbow(4),
     (x, y) => 1 + ((x >> 1) % 2) + 2 * ((y >> 1) % 2)) },
+  // Tap correction (core/tap-resolve.ts): lone beads and one-bead lines right next to big areas, on beads about
+  // 1.2 mm wide when the board fits a phone, so near misses between small and big targets are easy to try.
+  { key: 'mistaps', name: 'Near misses', make: () => grid(48, 48, rainbow(8), (x, y) => {
+    if (x % 6 === 3 && y % 6 === 3) return 5 + ((x + y) / 6 | 0) % 2; // lone dots
+    if (y === 15 || x === 33) return 7 + (x < 24 ? 0 : 1); // thin lines
+    return 1 + (x < 24 ? 0 : 1) + (y < 24 ? 0 : 2); // four big areas
+  }) },
   { key: 'wide', name: 'Wide strip', make: () => grid(300, 3, rainbow(10), (x) => (x / 30 | 0) + 1) },
   { key: 'tall', name: 'Tall strip', make: () => grid(3, 200, rainbow(8), (_x, y) => (y / 25 | 0) + 1) },
   { key: 'big', name: '512 × 512', make: () => plasma(512, 512, 24) },

@@ -201,6 +201,129 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   expect(await page.evaluate(() => window.__bs.P.game.trayCount)).toBeGreaterThan(0);
 });
 
+test('play: the decision borders map (GPU) agrees with real tap decisions', async ({ page }) => {
+  // CI renders WebGL in software, where every redraw of the map takes a while and holds up the page.
+  test.setTimeout(90_000);
+  const slow = { timeout: 20_000 };
+  await page.addInitScript(() => {
+    sessionStorage.setItem('bs-dev', JSON.stringify({ unlocked: true }));
+    sessionStorage.setItem('bs-dev-tap', JSON.stringify({ show: true }));
+  });
+  await page.goto('/');
+  await openBoard(page, 'Ringed planet');
+  const compare = () => page.evaluate(() => {
+    const { P, tap } = window.__bs, key = tap.real;
+    let same = 0, bad = 0;
+    for (let y = P.boardRect.y + 3; y < P.tray.y + tap.trayBandPx(); y += 11) {
+      for (let x = 3; x < innerWidth; x += 11) {
+        const gpu = tap.map(x, y);
+        if (gpu === null) continue;
+        if (key(x, y) === gpu) { same++; continue; }
+        // A sample right on a border may land on either side of it: one pixel's rounding.
+        if (![[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].some(([dx, dy]) => key(x + dx!, y + dy!) === gpu)) bad++;
+      }
+    }
+    return { same, bad };
+  });
+  await expect.poll(async () => (await compare()).same, slow).toBeGreaterThan(500);
+  expect((await compare()).bad).toBe(0);
+  // With a selection held: drops, put-down and the tray band.
+  const i = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    for (let i = 0; i < g.w * g.h; i++) if (g.beads[i] && g.beads[i] !== g.target[i]) return i;
+    return -1;
+  });
+  // A press stops the opening zoom, so wait until the view is still before aiming at a cell.
+  const still = () => expect.poll(() => page.evaluate(() => !window.__bs.P.viewAnim && !window.__bs.P.vel), slow)
+    .toBe(true);
+  await still();
+  const p = await cellPoint(page, i);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel !== null), slow).toBe(true);
+  await page.waitForTimeout(200);
+  expect((await compare()).bad).toBe(0);
+  // Send the selection to the tray, which empties its holes, and pick up a bead that fits one of them.
+  await page.mouse.click(200, await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2));
+  const fit = await page.evaluate(() => {
+    const g = window.__bs.P.game;
+    const h = g.beads.findIndex((b, h) => !b && g.target[h]! > 0);
+    return { h, bead: g.beads.findIndex((b, i) => b === g.target[h] && b !== g.target[i]) };
+  });
+  expect(fit.h).toBeGreaterThanOrEqual(0);
+  expect(fit.bead).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape'); // beads the tray had no room for stay selected
+  await still();
+  const q = await cellPoint(page, fit.bead);
+  await page.mouse.click(q.x, q.y);
+  await expect.poll(() => page.evaluate(() => window.__bs.P.sel?.src), slow).toBe('board');
+  // Zoomed far out with that hole's row just above the tray: the strip within the aim margin of the tray's edge
+  // belongs to the tray, even the hole.
+  const bottom = await page.evaluate((h) => {
+    const { P } = window.__bs, v = P.view, g = P.game, hx = h % g.w, hy = (h - hx) / g.w;
+    v.scale = 4; v.tx = 20; v.ty = P.tray.y - (hy + 1) * v.scale;
+    return { x: v.tx + (hx + 0.5) * v.scale, y: P.tray.y - 0.5 * v.scale };
+  }, fit.h);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(({ x, y }) => window.__bs.tap.real(x, y), bottom)).toBe('tray');
+  expect((await compare()).bad).toBe(0);
+  const strip = await page.evaluate(() => {
+    const { P, tap } = window.__bs, out: string[] = [];
+    for (let y = P.tray.y - 14; y < P.tray.y; y += 1) {
+      for (let x = 20; x < 20 + P.game.w * 4; x += 2) {
+        const gpu = tap.map(x, y), cpu = tap.real(x, y);
+        if (gpu !== null && cpu !== gpu && ![[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]
+          .some(([dx, dy]) => tap.real(x + dx!, y + dy!) === gpu)) out.push(`${x},${y}: ${cpu} vs ${gpu}`);
+      }
+    }
+    return out;
+  });
+  expect(strip).toEqual([]);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  test('play: a touch that just misses a hole still drops into it; a mouse click doesn\'t', async ({ page }) => {
+    await openBoard(page, 'Little heart');
+    // Empty a hole in the board's left column: pick up a loose bead there (it leaves first) and send it to the tray.
+    const edge = await page.evaluate(() => {
+      const g = window.__bs.P.game;
+      for (let y = 0; y < g.h; y++) {
+        const i = y * g.w;
+        if (g.beads[i] && !g.isLocked(i as CellIndex)) return i;
+      }
+      return -1;
+    });
+    expect(edge).toBeGreaterThanOrEqual(0);
+    let p = await cellPoint(page, edge);
+    await page.mouse.click(p.x, p.y);
+    const trayY = await page.evaluate(() => window.__bs.P.tray.y + window.__bs.P.tray.h / 2);
+    await page.mouse.click(200, trayY);
+    const bead = await page.evaluate((h) => {
+      const g = window.__bs.P.game;
+      return g.beads[h] ? -1 : g.beads.findIndex((b, i) => b === g.target[h] && !g.isLocked(i as CellIndex));
+    }, edge);
+    expect(bead).toBeGreaterThanOrEqual(0);
+    p = await cellPoint(page, bead);
+    await page.mouse.click(p.x, p.y);
+    // Tap just left of the board, a fifth of a bead past the hole's edge: the beads still go into the hole.
+    const before = await page.evaluate(() => window.__bs.P.game.correctTotal);
+    const miss = await page.evaluate((h) => {
+      const { P } = window.__bs, v = P.view;
+      return { x: v.tx - 0.2 * v.scale, y: v.ty + (Math.floor(h / P.game.w) + 0.5) * v.scale };
+    }, edge);
+    expect(miss.x).toBeGreaterThan(0);
+    // A mouse click is precise: the same miss only puts the selection down.
+    await page.mouse.click(miss.x, miss.y);
+    expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
+    expect(await page.evaluate((h) => window.__bs.P.game.beads[h], edge)).toBe(0);
+    await page.mouse.click(p.x, p.y);
+    // A finger's near miss is corrected.
+    await page.touchscreen.tap(miss.x, miss.y);
+    await expect.poll(() => page.evaluate((h) => window.__bs.P.game.beads[h], edge)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__bs.P.game.correctTotal)).toBeGreaterThan(before);
+  });
+});
+
 test('developer menu: unlock, test boards, infinite tray, wrong-color moves, perf overlay', async ({ page }) => {
   await page.click('#settingsBtn');
   await expect(page.locator('#devRow')).toBeHidden();
@@ -211,6 +334,20 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   await expect(page.locator('#buildsRow')).toBeVisible(); // on the web, the PR list links to the preview pages
   await expect(page.locator('#devBoards')).toHaveCount(0); // the Debug folder simply shows in developer mode
   for (const id of ['#devTray', '#devAnyHole', '#devPerf']) await page.locator(id).check();
+  // Tap correction's tuning: its own screen of sliders that last for the session; Back returns to the menu.
+  await page.locator('#devTapShow').check();
+  await page.click('#devTapBtn');
+  await expect(page.locator('#devTapScreen')).toHaveClass(/show/);
+  await page.locator('#devTap input[data-k=reachMm]').fill('3');
+  await expect(page.locator('#devTap input[data-k=reachMm] + output')).toHaveText('3 mm');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
+    .toMatchObject({ reachMm: 3, show: true });
+  await page.click('#devTapBack');
+  await expect(page.locator('#dev')).toHaveClass(/show/);
+  await page.locator('#devTapShow').uncheck(); // the decisions map is slow in software WebGL
+  await page.locator('#devTapMouse').check();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
+    .toMatchObject({ show: false, mouse: true });
   await page.click('#devClose');
   await page.click('#settingsClose');
 
@@ -280,6 +417,8 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   expect(await page.evaluate(() => window.__bs.metas.length)).toBe(SAMPLES.length);
   const dev = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev')!));
   expect(dev).toEqual({ unlocked: false, infiniteTray: false, perf: false, anyHole: false });
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tap')!)))
+    .toMatchObject({ reachMm: 4, show: false, mouse: false });
 });
 
 test('developer mode lasts for the session only', async ({ page, context }) => {

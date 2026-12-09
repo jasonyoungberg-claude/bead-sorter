@@ -334,6 +334,7 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .dev-row { display: none; }
 .dev-row.show { display: flex; }
 .dev-opt span small { display: block; margin-top: 2px; }
+.dev-opt input[type=checkbox] { flex: none; }
 .small.version { cursor: default; user-select: none; }
 .levels > .hint, .levels-head { grid-column: 1 / -1; }
 .levels-head { margin: 18px 2px 0; font-size: 16px; color: var(--muted); }
@@ -341,6 +342,18 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
   background: #000a; color: #d8ffd8; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre;
   pointer-events: none; z-index: 5; }
 .perf.show { display: block; }
+#dev .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
+#devTapScreen .modal-card { max-height: calc(100% - 24px); overflow-y: auto; }
+.dev-tap-row span small { display: block; margin-top: 2px; font-size: 11px; }
+.dev-tap-row output { min-width: 58px; }
+/* Tap decisions overlay (play/tap-target.ts, developer menu) */
+.tap-debug { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.tap-map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; transform-origin: 0 0; }
+.tap-debug .tap-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: #ff3b6b; box-shadow: 0 0 0 2px #fff; }
+.tap-debug .tap-ring { position: absolute; border: 2px solid #3bd1ff; border-radius: 50%; box-shadow: 0 0 0 1px #000a; }
+.tap-debug .tap-text { position: absolute; right: 8px; top: calc(var(--st) + 62px); max-width: 70vw; padding: 6px 8px;
+  border-radius: 8px; background: #000b; color: #fff; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
 
 /* Save management (ui/saves.ts) */
 .saves-row span small { display: block; margin-top: 2px; }
