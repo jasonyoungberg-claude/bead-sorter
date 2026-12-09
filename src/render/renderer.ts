@@ -50,16 +50,17 @@ ${STYLE_COMMON}
 vec3 pal(uint i){ int k = int(i) - 1; return texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).rgb; }
 int palSymbol(uint i){ int k = int(i) - 1; return int(texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).a * 255.0 + 0.5); }
 ${BOARD_STYLED}
-// How far cell q's bead is off the board (0..1): lifted (play/lift.ts) or jumping in the win wave (effects.ts); both
+// How far cell q's bead is off the board (0..1), and how dark its shadow is: lifted (play/lift.ts), or jumping in the
+// win wave (effects.ts), a placed bead whose shadow is as soft in contrast as its faded look (FUSED_FADE). Both
 // write the height they draw into uLift.
-float casterRise(ivec2 q){
-  if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uSize))) return 0.0;
+vec2 casterRise(ivec2 q){
+  if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uSize))) return vec2(0.0);
   float r = texelFetch(uLift, q, 0).r; // 0 unless lifted, or (left over) after a jump
-  if (r <= 0.0 || texelFetch(uFlags, q, 0).r != 0u) return r;
-  if (!uFlashJump) return 0.0;
+  if (r <= 0.0 || texelFetch(uFlags, q, 0).r != 0u) return vec2(r, 1.0);
+  if (!uFlashJump) return vec2(0.0);
   uvec4 cell = texelFetch(uCells, q, 0);
   uint t = cell.r | (cell.g << 8u), bd = cell.b | (cell.a << 8u);
-  return t != 0u && flashHop(q, t, bd == t) > 0.0 ? r : 0.0;
+  return t != 0u && flashHop(q, t, bd == t) > 0.0 ? vec2(r, 1.0 - FUSED_FADE) : vec2(0.0);
 }
 // The shadows that beads off the board cast on it at board point b (cells): 0 none .. 1 full. Each stays on the board
 // under its hole and moves away from the light as its bead rises (SHADOW_DIR), softening a little. It reaches only
@@ -71,11 +72,12 @@ float liftShadow(vec2 b){
   float sh = 0.0;
   for (int k = 0; k < 4; k++) {
     ivec2 q = c - ivec2(k & 1, k >> 1);
-    float r = casterRise(q);
+    vec2 rs = casterRise(q);
+    float r = rs.x;
     if (r <= 0.0) continue;
     vec2 p = b - vec2(q) - 0.5 - SHADOW_DIR * uLiftH * r;
     float w = 0.03 + 0.06 * r; // sharp near the board, as soft as a sprite's shadow at full height
-    sh = max(sh, smoothstep(w, -w, sdBead(p, BEAD_R) - 0.01) * smoothstep(0.0, 0.3, r));
+    sh = max(sh, smoothstep(w, -w, sdBead(p, BEAD_R) - 0.01) * smoothstep(0.0, 0.3, r) * rs.y);
   }
   return sh;
 }
@@ -126,9 +128,9 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec3 aPosR;
 layout(location=2) in vec3 aCol;
 layout(location=3) in vec4 aKSAH;
-layout(location=4) in vec2 aShOff;
+layout(location=4) in vec3 aShOff; // shadow offset x, y; fade
 uniform vec2 uRes; uniform float uDpr;
-out vec2 vF; out vec3 vCol; flat out vec4 vK; flat out vec2 vShOff; out float vPx;
+out vec2 vF; out vec3 vCol; flat out vec4 vK; flat out vec3 vShOff; out float vPx;
 void main(){
   float pad = 1.5;
   vF = aCorner * pad;
@@ -140,7 +142,7 @@ void main(){
 
 const SPRITE_FS = `#version 300 es
 precision highp float;
-in vec2 vF; in vec3 vCol; flat in vec4 vK; flat in vec2 vShOff; in float vPx;
+in vec2 vF; in vec3 vCol; flat in vec4 vK; flat in vec3 vShOff; in float vPx;
 uniform float uTime; uniform float uDpr;
 out vec4 o;
 ${COMMON}
@@ -154,7 +156,7 @@ void main(){
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
-    res = beadSprite(f, vCol, aa, sel, sym, vK.w, vShOff);
+    res = beadSprite(f, vCol, aa, sel, sym, vK.w, vShOff.xy, vShOff.z);
   } else if (kind == 1 || kind == 2) {
     vec3 hc = holeCol(f, vec3(0.32, 0.34, 0.42), aa, vec3(0.0), 0.35);
     float cov = smoothstep(0.43 + aa, 0.43 - aa, length(f));
@@ -230,7 +232,7 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   return { p, u };
 }
 
-const FLOATS = 12;
+const FLOATS = 13;
 export const BG = [0.078, 0.086, 0.11];
 const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
 /** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
@@ -289,7 +291,7 @@ export class Renderer {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 0); gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 12); gl.vertexAttribDivisor(2, 1);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 24); gl.vertexAttribDivisor(3, 1);
-    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, stride, 40); gl.vertexAttribDivisor(4, 1);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, stride, 40); gl.vertexAttribDivisor(4, 1);
     gl.bindVertexArray(null);
     this.instData = new Float32Array(FLOATS * 1024);
     this.instCount = 0;
@@ -314,14 +316,15 @@ export class Renderer {
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
   // sel: 0 .. 1, how strongly a bead shows its selection outline (a lifted bead's fades in as it rises).
   // shadow: 0 .. 1, how strong its drop shadow is (0 for beads whose shadow the board draws: lifted and jumping);
-  // sx, sy: where that shadow sits relative to the bead, in bead units (a bead is 1 across).
+  // sx, sy: where that shadow sits relative to the bead, in bead units (a bead is 1 across). fade: 0 .. 1, how far the
+  // bead fades toward its plain color like a placed one (the win wave's jumping beads).
   sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL, shadow = 1,
-    sx: number = REST_SHADOW[0], sy: number = REST_SHADOW[1]) {
+    sx: number = REST_SHADOW[0], sy: number = REST_SHADOW[1], fade = 0) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]!; d[o + 4] = rgb[1]!; d[o + 5] = rgb[2]!;
     d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha; d[o + 9] = shadow;
-    d[o + 10] = sx; d[o + 11] = sy;
+    d[o + 10] = sx; d[o + 11] = sy; d[o + 12] = fade;
   }
 
   makeTex(internal: number, format: number, type: number, w: number, h: number, data: ArrayBufferView,
