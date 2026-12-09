@@ -104,6 +104,7 @@
           </button>
           <div class="menu" id="playMenu">
             <button data-a="reset">Reset progress</button>
+            <button data-a="reshuffle" hidden>Reshuffle</button>
             <button data-a="settings">Settings</button>
           </div>
         </div>
@@ -240,10 +241,6 @@
         <h2>Settings</h2>
         <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
         <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
-        <label class="row layout-row"><span>Bead layout<small class="small">For new games and resets</small></span>
-          <select id="optLayout"><option value="blobs">Color blobs</option><option value="groups">Color groups</option>
-            <option value="patches">Patches</option><option value="swap">Swapped colors</option>
-            <option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select></label>
         <label class="row bead-row"><span>Bead shape</span>
           <select id="optShape"><option value="circle">Circle</option><option value="square">Square</option>
             <option value="octagon">Octagon</option><option value="gem">Gem</option></select></label>
@@ -317,6 +314,11 @@
           <input type="checkbox" id="devPerf" /></label>
         <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
           <input type="checkbox" id="devAnyHole" /></label>
+        <label class="row dev-opt layout-row"><span>Bead layout<small class="small">For new games, resets and
+          Reshuffle (in the board's ⋯ menu)</small></span>
+          <select id="devLayout"><option value="blobs">Color blobs</option><option value="groups">Color groups</option>
+            <option value="patches">Patches</option><option value="swap">Swapped colors</option>
+            <option value="clumpy">Clumpy</option><option value="scattered">Scattered</option></select></label>
         <label class="row dev-opt"><span>Show tap decisions<small class="small">Marks each tap with its scores and draws
           where a tap's meaning changes</small></span><input type="checkbox" id="devTapShow" /></label>
         <label class="row dev-opt"><span>Map long presses<small class="small">The decision borders show what a long

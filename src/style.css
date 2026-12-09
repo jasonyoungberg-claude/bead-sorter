@@ -430,4 +430,5 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 #playMenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
   font: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 #playMenu button:hover { background: #ffffff10; }
+#playMenu button[hidden] { display: none; }
 .topbar:has(#playMenu.open) { z-index: 30; }

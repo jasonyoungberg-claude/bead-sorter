@@ -31,10 +31,14 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
 - The tray holds any color, sorts itself by color, and counts as one connected area. Tap the tray to drop beads in it.
 - Finishing every hole of a color unlocks more tray slots.
 - Undo / redo in the top bar (Ctrl+Z / Ctrl+Y on desktop). The magnifier jumps to an empty hole for the selected color.
-- The ⋯ menu in the top bar has **Reset progress** (it asks first and offers Undo) and **Settings**, so you don't
-  have to go back to the levels. Before your first move it says **Reshuffle** instead and just deals a new shuffle,
-  with no question and no Undo. A picture you haven't touched yet gets a fresh shuffle every time you open it.
-- Starting layout (Settings → Bead layout, for new games and Reset progress). The default, **Color blobs**: each
+- The ⋯ menu in the top bar has **Reset progress** once you've made a move (it asks first and offers Undo) and
+  **Settings**, so you don't have to go back to the levels.
+- Every picture starts from the same fixed seed, so a picture always starts the same way: opening it again or
+  resetting it brings back the same starting layout. In developer mode the ⋯ menu also has **Reshuffle** before the
+  first move (a new random seed, with no question and no Undo); an untouched picture goes back to the fixed seed when
+  you open it again.
+- Starting layout (developer menu → Bead layout, for new games, resets and Reshuffle; players always get the
+  default). The default, **Color blobs**: each
   connected group of same-color holes starts filled mostly with one other color; a group that needs several colors
   gets them as compact blobs, and small groups merge with their neighbours into blobs of one color. The others:
   Color groups (one color per group, filled outward from a point), Patches, Swapped colors, Clumpy and Scattered.
@@ -51,7 +55,7 @@ change the Android app instead get a test APK, linked in a comment on the PR, th
   deleted, nothing else goes in them, and their pictures can only have their progress reset (not be renamed, moved
   or deleted).
   They are built into the game, so a broken save can't change or remove them; a saved game that doesn't fit its
-  picture is replaced by a fresh shuffle.
+  picture is replaced by a fresh start.
 - Play random opens an unfinished picture from the folder (any picture once all are done). After a win, Next board
   opens the first unfinished picture in the folder's order.
 
@@ -108,7 +112,7 @@ Settings → **Saves** manages everything the game keeps: pictures, progress and
   *Download file* saves the same data as a binary `.beadsave` file (Documents/Bead Sorter/ in the Android app).
   Both are gzipped.
 - **Import**: paste the text into the box and tap *Import text*, or *Upload file*. Either replaces all saves.
-- **Reset all progress** reshuffles every picture and keeps the pictures; **Delete everything** deletes all pictures
+- **Reset all progress** starts every picture over and keeps the pictures; **Delete everything** deletes all pictures
   you added, all progress and settings and starts over with the built-in pictures.
 - In a PR build: **Copy from main** replaces the PR's saves with a copy of the real ones.
 - In developer mode: **Delete all PR saves** removes the saves of every PR build.
@@ -124,7 +128,7 @@ Anything that resets progress or deletes asks first, in one of three ways depend
 3. **Popup**: a full confirmation dialog, for anything that changes several saves: a folder's Reset progress or
    Delete, and on the real game's Saves screen Import, Reset all progress and Delete everything.
 
-The wording is always **Reset progress** (the picture stays, reshuffled) or **Delete** (it's gone). Reset progress
+The wording is always **Reset progress** (the picture stays and starts over) or **Delete** (it's gone). Reset progress
 only shows where there is progress: not on untouched pictures, folders with nothing started, or Saves when nothing
 has been played. Afterwards an
 **Undo** button shows in the bottom left for 8 seconds (above the tray on the play screen). Undo puts back the
