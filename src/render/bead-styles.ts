@@ -157,12 +157,13 @@ vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
 // A loose bead as a sprite (tray, flights, lifted selection), with its drop shadow; premultiplied alpha.
 // sel: 0 .. 1, how strongly it shows the selection outline and the small extra lift that goes with it.
 // shadow: 0 .. 1, how strong its drop shadow is, and shOff where it sits (renderer.ts sprite()). Lifted and jumping
-// beads have none here: the board draws their shadow where it falls (renderer.ts liftShadow).
-vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym, float shadow, vec2 shOff){
+// beads have none here: the board draws their shadow where it falls (renderer.ts liftShadow). fade: 0 .. 1, how far
+// it fades toward its plain color like a placed bead (beadCell's settle), so a placed bead keeps its look in the air.
+vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym, float shadow, vec2 shOff, float fade){
   vec2 off = vec2(0.0, -0.06 * sel);
   float shd = shadow * smoothstep(0.1, -0.08, sdBead(f - shOff, BEAD_R));
   vec4 bb = beadShape(f - off, BEAD_R, bc, aa);
-  vec3 col = withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0); float a = bb.a;
+  vec3 col = mix(withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0), bc, FUSED_FADE * fade); float a = bb.a;
   if (sel > 0.0) { float ring = sel * smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
   return vec4(col * a, a + SHADOW_DARK * shd * (1.0 - a));
 }

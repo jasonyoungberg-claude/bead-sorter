@@ -44,8 +44,8 @@ export function drawJumps(r: Renderer, t: number) {
       const e = jumpCurve(ahead / fl.speed, dip), glow = 0.12 * Math.max(0, e);
       for (let k = 0; k < 3; k++) rgb[k] = Math.min(1, pal[c * 3 + k]! * (1 + glow) + glow * 0.3);
       r.setLift(i, e); // the board draws its shadow (renderer.ts liftShadow)
-      // placed beads show no symbol
-      r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - lh * e) * s, s / 2 * (1 + 0.08 * e), rgb, 0, 0, 1, NO_SYMBOL, 0);
+      // placed beads show no symbol, and keep their faded look (their shadow on the board is as soft)
+      r.sprite(v.tx + (x + 0.5) * s, v.ty + (y + 0.5 - lh * e) * s, s / 2 * (1 + 0.08 * e), rgb, 0, 0, 1, NO_SYMBOL, 0, 0, 0, 1);
     }
   }
 }
