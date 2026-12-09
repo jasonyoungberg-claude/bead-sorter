@@ -5,6 +5,7 @@
 import { P, renderer, now, reducedMotion } from './state.ts';
 import type { Flight, FlightSrc, FlightDst, PlaySel } from './state.ts';
 import type { Renderer } from '../render/renderer.ts';
+import { SHADOW_DIR, REST_SHADOW } from '../render/renderer.ts';
 import type { Game } from '../core/game.ts';
 import type { MoveResult } from '../core/types.ts';
 import { slotOf, slotPos, refreshTray } from './tray.ts';
@@ -231,16 +232,22 @@ function srcPos(s: FlightSrc): Point {
 }
 
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
-/** A flight's spot at time t: eased along a shallow arc, a little larger at the top of it (closer to the eye). sh: how
- * far its drop shadow is on (renderer sprite()), from its start's (a cell: the bead's lift; the tray or the air: full)
- * to its end's (a cell: none, as a placed bead has none; the tray: full), and full while high in the arc. */
+/** A flight's spot at time t: eased along a shallow arc, a little larger at the top of it (closer to the eye). Its
+ * drop shadow (renderer sprite()) blends from its start's to its end's, and is full while high in the arc: sh is
+ * how strong, sx, sy where. A cell's is where the board drew it while the bead waited (renderer.ts liftShadow: on
+ * the board, moved away from the light by the bead's height); a placed bead has none; the tray's rests below right. */
 function flightPos(f: Flight, t: number, arriving: Point | null = null) {
   const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur)), e = ease(q), s = srcPos(f.src), up = Math.sin(Math.PI * q);
   const d = f.dst.kind === 'cell' ? { ...cellScreen(f.dst.i), r: P.view.scale / 2 } : arriving || trayTarget(f.c, 0);
   const dist = Math.hypot(d.x - s.x, d.y - s.y), arc = up * flightArc(dist, reducedMotion());
-  const sh0 = f.src.kind === 'cell' ? Math.min(1, Math.max(0, f.src.h)) : 1, sh1 = f.dst.kind === 'cell' ? 0 : 1;
+  let sh0 = 1, sx0: number = REST_SHADOW[0], sy0: number = REST_SHADOW[1];
+  if (f.src.kind === 'cell') {
+    const h = Math.min(1, Math.max(0, f.src.h)), lh = liftHeight() * h, k = P.view.scale / (2 * s.r); // cells → bead units
+    sh0 = h; sx0 = SHADOW_DIR[0] * lh * k; sy0 = (SHADOW_DIR[1] * lh + lh) * k; // the bead is lh above its hole
+  }
+  const cell = f.dst.kind === 'cell', sh1 = cell ? 0 : 1, sx1 = cell ? 0 : REST_SHADOW[0], sy1 = cell ? 0 : REST_SHADOW[1];
   return { x: s.x + (d.x - s.x) * e, y: s.y + (d.y - s.y) * e - arc, r: Math.max(2.5, s.r + (d.r - s.r) * e) * (1 + 0.12 * up),
-    sh: Math.max(up, sh0 + (sh1 - sh0) * e) };
+    sh: Math.max(up, sh0 + (sh1 - sh0) * e), sx: sx0 + (sx1 - sx0) * e, sy: sy0 + (sy1 - sy0) * e };
 }
 
 /** Per frame, before anything is drawn: launch beads that are due, land finished flights, run settled callbacks.
@@ -269,7 +276,7 @@ export function drawFlights(r: Renderer, t: number) {
     let arriving = null;
     if (f.dst.kind === 'tray') { const j = seen.get(f.c) || 0; seen.set(f.c, j + 1); arriving = trayTarget(f.c, j); }
     const p = flightPos(f, t, arriving);
-    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c], p.sh);
+    r.sprite(p.x, p.y, p.r, P.palF.subarray(f.c * 3, f.c * 3 + 3), 0, 0, 1, r.symbols[f.c], p.sh, p.sx, p.sy);
   }
 }
 

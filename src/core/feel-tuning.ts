@@ -15,9 +15,10 @@ export const FEEL_NUMBERS = [
   'launchStart', 'launchSteady', 'launchEase', 'launchTurn', 'launchBlend', 'launchDouble',
   // Flights: flightBase + flightExtra · √(distance / 700 px) long, arcing at most flightArc px.
   'flightBase', 'flightExtra', 'flightArc',
-  // Selection lift (lift.ts): rise time, share spent dipping first, height in cells, fall time; rings ringStep apart,
+  // Selection lift (lift.ts): rise time, share spent dipping first, height in cells, fall time and how softly the fall
+  // lands (0: speeds up like a dropped object, 1: eases into the hole); rings ringStep apart,
   // speeding up from ringTurn (blended over ringBlend) so the ring rate doubles every ringDouble; outline fade time.
-  'liftTime', 'liftDip', 'liftHeight', 'fallTime', 'ringStep', 'ringTurn', 'ringBlend', 'ringDouble', 'outlineFade',
+  'liftTime', 'liftDip', 'liftHeight', 'fallTime', 'fallSoft', 'ringStep', 'ringTurn', 'ringBlend', 'ringDouble', 'outlineFade',
   // Color complete (moves.ts, effects.ts): pause before the ripple and chord, tray slots opening after it, the
   // ripple's time across the board and each bead's hop.
   'completePause', 'unlockDelay', 'rippleCross', 'rippleHop',
@@ -40,7 +41,7 @@ export type FeelTuning = Record<FeelNumber, number> & { outlineTiming: OutlineTi
 export const FEEL_DEFAULTS: Readonly<FeelTuning> = {
   launchStart: 0.06, launchSteady: 0.03, launchEase: 0.2, launchTurn: 1.3, launchBlend: 0.4, launchDouble: 1,
   flightBase: 0.2, flightExtra: 0.2, flightArc: 44,
-  liftTime: 0.17, liftDip: 0.22, liftHeight: 0.14, fallTime: 0.14,
+  liftTime: 0.17, liftDip: 0.22, liftHeight: 0.14, fallTime: 0.14, fallSoft: 0,
   ringStep: 0.02, ringTurn: 0.08, ringBlend: 0.04, ringDouble: 0.06, outlineFade: 0.12, outlineTiming: 'start',
   completePause: 0.08, unlockDelay: 0.3, rippleCross: 1, rippleHop: 0.25,
   winFit: 0.9, winWaveAt: 0.75, winCross: 1.4, jumpHang: 0.05, winPanelBeat: 0.15, winPresentAt: 0.3, winFade: 0.5,
@@ -55,6 +56,7 @@ export const FEEL_RANGES: Readonly<Record<FeelNumber, readonly [min: number, max
   launchTurn: [0, 5, 0.1], launchBlend: [0.05, 1.5, 0.05], launchDouble: [0.2, 5, 0.1],
   flightBase: [0.05, 0.8, 0.01], flightExtra: [0, 0.8, 0.01], flightArc: [0, 120, 2],
   liftTime: [0.05, 0.5, 0.01], liftDip: [0, 0.5, 0.02], liftHeight: [0, 0.4, 0.01], fallTime: [0.04, 0.5, 0.01],
+  fallSoft: [0, 1, 0.05],
   ringStep: [0.002, 0.08, 0.002], ringTurn: [0, 0.5, 0.01], ringBlend: [0.01, 0.3, 0.01], ringDouble: [0.01, 0.5, 0.01],
   outlineFade: [0.02, 0.5, 0.01],
   completePause: [0, 0.5, 0.01], unlockDelay: [0, 1, 0.05], rippleCross: [0.2, 3, 0.1], rippleHop: [0, 1, 0.05],

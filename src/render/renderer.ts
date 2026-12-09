@@ -7,10 +7,16 @@ import type { Vision } from '../core/memory-distance.ts';
 import type { BeadShape } from '../core/settings.ts';
 import type { Level } from '../core/types.ts';
 
+/** The light every bead and hole is lit by: from the top left, toward the board (screen y points down). */
+const LIGHT = [-0.42, -0.58, 0.70] as const;
+/** How far a shadow moves along the board, in x and y, per unit a bead is above it (away from the light). */
+export const SHADOW_DIR = [-LIGHT[0] / LIGHT[2], -LIGHT[1] / LIGHT[2]] as const;
+/** Where a resting tray bead's shadow sits, in bead units (sprite shadows: flights blend from and to it). */
+export const REST_SHADOW = [0.03, 0.07] as const;
 
 const COMMON = `
 const vec3 PLATE = vec3(0.150, 0.160, 0.200);
-const vec3 LIGHT = vec3(-0.42, -0.58, 0.70);
+const vec3 LIGHT = vec3(${LIGHT.join(', ')});
 float sdRBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 vec3 holeCol(vec2 f, vec3 tc, float aa, vec3 plate, float mixAmt){
   float r = length(f);
@@ -33,6 +39,7 @@ uniform ivec2 uSize; uniform int uSel; uniform int uFlash; uniform float uFlashR
 uniform bool uFlashJump; // the ripple's beads jump as sprites (play/effects.ts), leaving their holes, from uLiftMin up
 uniform vec3 uBg;
 uniform float uLiftMin; // cells flagged as lifted are drawn as sprites at this cell size and up
+uniform float uLiftH; // how high a fully lifted bead floats, in cells (its shadow on the board moves out with it)
 uniform bool uSmooth; // anti-alias the borders between cells (off only for boards at the GPU's texture size limit)
 // Each cell's border color for that blend, close up (its pixel color) and zoomed out (its flat color). Bilinear
 // filtered, with a one-cell border of background around the board; uEdgeSize is their size in texels (w+2, h+2).
@@ -43,6 +50,35 @@ ${STYLE_COMMON}
 vec3 pal(uint i){ int k = int(i) - 1; return texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).rgb; }
 int palSymbol(uint i){ int k = int(i) - 1; return int(texelFetch(uPal, ivec2(k & 1023, k >> 10), 0).a * 255.0 + 0.5); }
 ${BOARD_STYLED}
+// How far cell q's bead is off the board (0..1): lifted (play/lift.ts) or jumping in the win wave (effects.ts); both
+// write the height they draw into uLift.
+float casterRise(ivec2 q){
+  if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uSize))) return 0.0;
+  float r = texelFetch(uLift, q, 0).r; // 0 unless lifted, or (left over) after a jump
+  if (r <= 0.0 || texelFetch(uFlags, q, 0).r != 0u) return r;
+  if (!uFlashJump) return 0.0;
+  uvec4 cell = texelFetch(uCells, q, 0);
+  uint t = cell.r | (cell.g << 8u), bd = cell.b | (cell.a << 8u);
+  return t != 0u && flashHop(q, t, bd == t) > 0.0 ? r : 0.0;
+}
+// The shadows that beads off the board cast on it at board point b (cells): 0 none .. 1 full. Each stays on the board
+// under its hole and moves away from the light as its bead rises (SHADOW_DIR), softening a little. It reaches only
+// down and right, so only this cell and the ones left of and above it can cast here.
+float liftShadow(vec2 b){
+  ivec2 c = ivec2(floor(b));
+  // One filtered read averages the four casters' heights (uLift is 0 where nothing is up): most pixels stop here.
+  if (texture(uLift, vec2(c) / vec2(uSize)).r <= 0.0) return 0.0;
+  float sh = 0.0;
+  for (int k = 0; k < 4; k++) {
+    ivec2 q = c - ivec2(k & 1, k >> 1);
+    float r = casterRise(q);
+    if (r <= 0.0) continue;
+    vec2 p = b - vec2(q) - 0.5 - SHADOW_DIR * uLiftH * r;
+    float w = 0.03 + 0.06 * r; // sharp near the board, as soft as a sprite's shadow at full height
+    sh = max(sh, smoothstep(w, -w, sdBead(p, BEAD_R) - 0.01) * smoothstep(0.0, 0.3, r));
+  }
+  return sh;
+}
 void main(){
   vec2 css = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
   vec2 b = (css - uT) / uScale;
@@ -50,6 +86,9 @@ void main(){
   vec2 f = fract(b) - 0.5;
   float px = 1.0 / (uScale * uDpr); // one device pixel in cell units
   vec3 col = uBg;
+  // Shadows of lifted beads: the light from the top left is blocked there, so its highlights go too (gLit).
+  float sh = uScale >= uLiftMin && all(greaterThanEqual(c, ivec2(0))) && all(lessThanEqual(c, uSize)) ? liftShadow(b) : 0.0;
+  gLit = 1.0 - sh;
   if (all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, uSize))) {
     uvec4 cell = texelFetch(uCells, c, 0);
     uint t = cell.r | (cell.g << 8u);
@@ -79,7 +118,7 @@ void main(){
     if (k < 1.0) { mixed += (1.0 - k) * texture(uFlat, uv).rgb; own += (1.0 - k) * texelFetch(uFlat, e, 0).rgb; }
     col = mixed + cov.x * cov.y * (col - own);
   }
-  o = vec4(col, 1.0);
+  o = vec4(col * (1.0 - SHADOW_DARK * sh), 1.0);
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -87,20 +126,21 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec3 aPosR;
 layout(location=2) in vec3 aCol;
 layout(location=3) in vec4 aKSAH;
+layout(location=4) in vec2 aShOff;
 uniform vec2 uRes; uniform float uDpr;
-out vec2 vF; out vec3 vCol; flat out vec4 vK; out float vPx;
+out vec2 vF; out vec3 vCol; flat out vec4 vK; flat out vec2 vShOff; out float vPx;
 void main(){
-  float pad = 1.4;
+  float pad = 1.5;
   vF = aCorner * pad;
   vec2 p = aPosR.xy + aCorner * pad * aPosR.z;
   vec2 ndc = p / uRes * 2.0 - 1.0;
   gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-  vCol = aCol; vK = aKSAH; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
+  vCol = aCol; vK = aKSAH; vShOff = aShOff; vPx = 0.5 / (max(aPosR.z, 0.5) * uDpr); // one device pixel in f units (2r CSS pixels)
 }`;
 
 const SPRITE_FS = `#version 300 es
 precision highp float;
-in vec2 vF; in vec3 vCol; flat in vec4 vK; in float vPx;
+in vec2 vF; in vec3 vCol; flat in vec4 vK; flat in vec2 vShOff; in float vPx;
 uniform float uTime; uniform float uDpr;
 out vec4 o;
 ${COMMON}
@@ -114,7 +154,7 @@ void main(){
   float pulse = 0.5 + 0.5 * sin(uTime * 3.0);
   vec4 res = vec4(0.0);
   if (kind == 0) {
-    res = beadSprite(f, vCol, aa, sel, sym, vK.w);
+    res = beadSprite(f, vCol, aa, sel, sym, vK.w, vShOff);
   } else if (kind == 1 || kind == 2) {
     vec3 hc = holeCol(f, vec3(0.32, 0.34, 0.42), aa, vec3(0.0), 0.35);
     float cov = smoothstep(0.43 + aa, 0.43 - aa, length(f));
@@ -150,7 +190,7 @@ type Dirty = [x0: number, y0: number, x1: number, y1: number] | null;
 type DirtyKind = 'cells' | 'flags' | 'anim' | 'flat' | 'lift';
 /** Uniforms the shaders declare (bead-styles.ts); each program has the ones it uses. */
 type Uniform = 'uAnim' | 'uBg' | 'uCanvasH' | 'uCells' | 'uDpr' | 'uEdgeSize' | 'uFlags' | 'uFlash' | 'uFlashP' | 'uFlashR' |
-  'uFlashW' | 'uFlashJump' | 'uFlat' | 'uLift' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
+  'uFlashW' | 'uFlashJump' | 'uFlat' | 'uLift' | 'uLiftH' | 'uLiftMin' | 'uPal' | 'uRes' | 'uScale' | 'uSel' | 'uShape' | 'uSize' | 'uSmooth' | 'uT' | 'uTgt' | 'uTime';
 interface Program { p: WebGLProgram; u: Record<Uniform, WebGLUniformLocation | null> }
 /** The open board's textures; edge (border colors: target and flat) only where they fit on this GPU (edgeOk). */
 interface BoardTex {
@@ -167,6 +207,8 @@ export interface DrawState {
   selColor?: number;
   flash?: { color: number; r: number; x: number; y: number; w: number; jump?: boolean } | null;
   liftMin?: number;
+  /** How high a fully lifted bead floats, in cells (feel liftHeight): where lifted beads' shadows fall. */
+  liftHeight?: number;
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
@@ -188,7 +230,7 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   return { p, u };
 }
 
-const FLOATS = 10;
+const FLOATS = 12;
 export const BG = [0.078, 0.086, 0.11];
 const PLATE = [0.150, 0.160, 0.200]; // as in COMMON
 /** An RGB color (0..255) as RGB565, for the filtered border-color textures. */
@@ -216,7 +258,7 @@ export class Renderer {
   // The open level: its size, per-cell textures' data (cells: target and bead, 2 bytes each), palette and hole counts.
   declare w: number; declare h: number;
   declare cells: Uint8Array; declare flags: Uint8Array; declare anim: Float32Array;
-  /** Per cell: how far a lifted bead is off the board, 0..255 (setLift); read only for flagged cells. */
+  /** Per cell: how far a lifted or jumping bead is off the board, 0..255 (setLift); 0 once its flag clears. */
   declare lift: Uint8Array;
   declare palette: Uint8Array; declare counts: Uint32Array;
   /** Border-color textures fit on this GPU; flat holds each cell's color seen from afar (RGB565, 1-cell border). */
@@ -247,6 +289,7 @@ export class Renderer {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 0); gl.vertexAttribDivisor(1, 1);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 12); gl.vertexAttribDivisor(2, 1);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 24); gl.vertexAttribDivisor(3, 1);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, stride, 40); gl.vertexAttribDivisor(4, 1);
     gl.bindVertexArray(null);
     this.instData = new Float32Array(FLOATS * 1024);
     this.instCount = 0;
@@ -270,12 +313,15 @@ export class Renderer {
   endBoardSprites() { this.underCount = this.instCount; }
   // kind: 0 bead, 1 slot, 2 locked slot, 3 sparkle. sym: the bead color's symbol (this.symbols[color]).
   // sel: 0 .. 1, how strongly a bead shows its selection outline (a lifted bead's fades in as it rises).
-  // shadow: 0 .. 1, how far a bead is off the board: its drop shadow grows with it (0 on the board, 1 lifted or loose).
-  sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL, shadow = 1) {
+  // shadow: 0 .. 1, how strong its drop shadow is (0 for beads whose shadow the board draws: lifted and jumping);
+  // sx, sy: where that shadow sits relative to the bead, in bead units (a bead is 1 across).
+  sprite(x: number, y: number, r: number, rgb: ArrayLike<number>, kind: number, sel = 0, alpha = 1, sym = NO_SYMBOL, shadow = 1,
+    sx: number = REST_SHADOW[0], sy: number = REST_SHADOW[1]) {
     this.ensureInst(this.instCount + 1);
     const d = this.instData, o = this.instCount++ * FLOATS;
     d[o] = x; d[o + 1] = y; d[o + 2] = r; d[o + 3] = rgb[0]!; d[o + 4] = rgb[1]!; d[o + 5] = rgb[2]!;
     d[o + 6] = kind; d[o + 7] = sel + 2 * sym; d[o + 8] = alpha; d[o + 9] = shadow;
+    d[o + 10] = sx; d[o + 11] = sy;
   }
 
   makeTex(internal: number, format: number, type: number, w: number, h: number, data: ArrayBufferView,
@@ -320,7 +366,7 @@ export class Renderer {
       cells: this.makeTex(gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, w, h, cells),
       flags: this.makeTex(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, w, h, this.flags),
       anim: this.makeTex(gl.R32F, gl.RED, gl.FLOAT, w, h, this.anim),
-      lift: this.makeTex(gl.R8, gl.RED, gl.UNSIGNED_BYTE, w, h, this.lift),
+      lift: this.makeTex(gl.R8, gl.RED, gl.UNSIGNED_BYTE, w, h, this.lift, gl.LINEAR), // filtered: liftShadow's quick test
       pal: this.makeTex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pd.w, pd.h, pd.data),
       edge: null,
     };
@@ -385,7 +431,7 @@ export class Renderer {
     const t = this.cells[i * 4]! | (this.cells[i * 4 + 1]! << 8);
     if (t) { this.flat[((i / this.w | 0) + 1) * (this.w + 2) + i % this.w + 1] = this.flatColor(t, b); this.markDirty('flat', i); }
   }
-  setFlag(i: number, v: number) { this.flags[i] = v; this.markDirty('flags', i); }
+  setFlag(i: number, v: number) { this.flags[i] = v; this.markDirty('flags', i); if (!v) this.setLift(i, 0); }
   setArrival(i: number, t: number) { this.anim[i] = t; this.markDirty('anim', i); }
   /** How far cell i's lifted bead is off the board (0..1): its hole opens up as it rises. Uploads only changes. */
   setLift(i: number, h: number) {
@@ -457,6 +503,7 @@ export class Renderer {
       gl.uniform1i(u.uFlashJump, s.flash && s.flash.jump ? 1 : 0);
       gl.uniform3f(u.uBg, BG[0]!, BG[1]!, BG[2]!);
       gl.uniform1f(u.uLiftMin, s.liftMin || 1e9);
+      gl.uniform1f(u.uLiftH, s.liftHeight ?? 0);
       gl.uniform1i(u.uShape, shapeIndex(this.shape));
       gl.uniform1i(u.uSmooth, this.edgeOk ? 1 : 0);
       bind(4, tex.edge?.tgt ?? null, u.uTgt); bind(5, tex.edge?.flat ?? null, u.uFlat); // own units even when unused

@@ -23,6 +23,12 @@ float cssPx(float aa){ return aa / AA_PX * uDpr; }
 // smoothstep(e0, e1, x) for a design edge narrower than a pixel: the ramp is widened to ±aa so it never steps.
 float soft(float e0, float e1, float x, float aa){ float c = 0.5 * (e0 + e1), h = max(0.5 * (e1 - e0), aa);
   return smoothstep(c - h, c + h, x); }
+// Board only: 1 where the light reaches, 0 in a lifted bead's shadow (renderer.ts liftShadow). Shading by the light's
+// direction (bevels, hole walls, glints) fades with it, and the board then darkens the shadow by SHADOW_DARK.
+float gLit = 1.0;
+const float SHADOW_DARK = 0.38;
+// How far a shadow moves along the board per unit its bead is above it, away from the light.
+const vec2 SHADOW_DIR = -LIGHT.xy / LIGHT.z;
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 // 1 for very dark colors, 0 from mid-dark up: how much the light-edge treatment applies.
 float darkness(vec3 c){ return 1.0 - smoothstep(0.04, 0.3, lum(c)); }
@@ -105,12 +111,12 @@ vec3 withSymbol(vec3 col, vec2 p, int id, vec3 c, float aa, float amt){
   return mix(col, symbolInk(c), amt * smoothstep(aa, -aa, d));
 }
 // Brightness change of a facet tilted along t (0 = flat, facing the viewer) under the shared light.
-float facet(vec2 t){ vec3 L = normalize(LIGHT); return dot(normalize(vec3(t, 1.0)), L) - L.z; }
+float facet(vec2 t){ vec3 L = normalize(LIGHT); return (dot(normalize(vec3(t, 1.0)), L) - L.z) * gLit; }
 vec3 lightUp(vec3 c, float s){ return c * (1.0 + 1.2 * s) + vec3(0.18 * max(s, 0.0)); }
 // Light on a flat facet tilted along t: brightness change in x, a white glint in y.
 vec2 facetLight(vec2 t){
   vec3 n = normalize(vec3(t, 1.0)), h = normalize(normalize(LIGHT) + vec3(0.0, 0.0, 1.0));
-  return vec2(facet(t), pow(max(dot(n, h), 0.0), 24.0));
+  return vec2(facet(t), pow(max(dot(n, h), 0.0), 24.0) * gLit);
 }
 // The gem bead's top, like a brilliant's crown: a flat table (exactly the bead's color, where the
 // symbol sits), a star facet on each table side pointing out to the girdle, and a kite facet at each corner.
@@ -150,15 +156,15 @@ vec4 beadShape(vec2 f, float r, vec3 bc, float aa){
 }
 // A loose bead as a sprite (tray, flights, lifted selection), with its drop shadow; premultiplied alpha.
 // sel: 0 .. 1, how strongly it shows the selection outline and the small extra lift that goes with it.
-// lift: 0 .. 1, how far it is off the board. The shadow grows and moves out from under the bead with it, so a bead
-// that leaves or reaches its cell (no shadow there, beadCell) does so without the shadow popping on or off.
-vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym, float lift){
+// shadow: 0 .. 1, how strong its drop shadow is, and shOff where it sits (renderer.ts sprite()). Lifted and jumping
+// beads have none here: the board draws their shadow where it falls (renderer.ts liftShadow).
+vec4 beadSprite(vec2 f, vec3 bc, float aa, float sel, int sym, float shadow, vec2 shOff){
   vec2 off = vec2(0.0, -0.06 * sel);
-  float shd = lift * smoothstep(0.1, -0.08, sdBead(f - vec2(0.03, 0.07) * lift, BEAD_R));
+  float shd = shadow * smoothstep(0.1, -0.08, sdBead(f - shOff, BEAD_R));
   vec4 bb = beadShape(f - off, BEAD_R, bc, aa);
   vec3 col = withSymbol(bb.rgb, f - off, sym, bc, aa, 1.0); float a = bb.a;
   if (sel > 0.0) { float ring = sel * smoothstep(1.28 * cssPx(aa) + 0.014, 0.0, abs(sdBead(f - off, BEAD_R + 0.04))); col = mix(col, vec3(1.0), ring * 0.9); a = max(a, ring * 0.9); }
-  return vec4(col * a, a + 0.38 * shd * (1.0 - a));
+  return vec4(col * a, a + SHADOW_DARK * shd * (1.0 - a));
 }
 `;
 

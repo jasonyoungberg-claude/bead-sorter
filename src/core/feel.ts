@@ -64,9 +64,12 @@ export function liftCurve(p: number, dip = true): number {
   return 1 + c3 * u * u * u + c1 * u * u; // ease-out-back
 }
 
-/** Height of a falling bead, p = time since its fall started / FALL_TIME: eases out of the air and settles softly
- * into its hole (smoothstep), so it doesn't land at full speed. */
-export const fallCurve = (p: number) => { const q = clamp01(p); return 1 - q * q * (3 - 2 * q); };
+/** Height of a falling bead, p = time since its fall started / FALL_TIME: accelerates like a dropped object, or with
+ * feel().fallSoft (0..1) blends toward easing into its hole (smoothstep), which lands with no speed left. */
+export function fallCurve(p: number, soft = feel().fallSoft) {
+  const q = clamp01(p);
+  return 1 - ((1 - soft) * q * q + soft * q * q * (3 - 2 * q));
+}
 /** Height of a bead a seconds after the win wave reached it: rises like a selected bead (liftCurve), hangs
  * JUMP_HANG s, then falls back like a deselected one (fallCurve); 0 before and after. */
 export function jumpCurve(a: number, dip = true) {
@@ -77,7 +80,13 @@ export function jumpCurve(a: number, dip = true) {
   return fallCurve((a - f.liftTime - f.jumpHang) / f.fallTime);
 }
 /** Inverse of fallCurve: where in the fall a bead at height h is (to start a fall from a bead's current height). */
-export const fallStart = (h: number) => 0.5 - Math.sin(Math.asin(2 * clamp01(h) - 1) / 3);
+export function fallStart(h: number, soft = feel().fallSoft) {
+  const d = 1 - clamp01(h); // how far it has dropped: the blend of q² and smoothstep(q), both rising, so bisect
+  if (soft <= 0) return Math.sqrt(d);
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (1 - fallCurve(m, soft) < d) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
 
 /** Seconds a bead flies over dist CSS px: grows with the square root of the distance. */
 export function flightTime(dist: number, reduced = false) {

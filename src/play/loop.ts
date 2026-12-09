@@ -3,7 +3,7 @@ import { P, renderer, now } from './state.ts';
 import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
-import { drawLifted, liftBusy, LIFT_MIN_SCALE } from './lift.ts';
+import { drawLifted, liftBusy, liftHeight, LIFT_MIN_SCALE } from './lift.ts';
 import { presenting, drawJumps } from './effects.ts';
 import { fpsCap, pixelRatio } from '../ui/graphics.ts';
 import { frameLimiter } from '../core/graphics.ts';
@@ -89,7 +89,7 @@ function frame(ts: number) {
   }
   P.sparkles = sk;
   r.draw({ dpr: pixelRatio(), view: v, boardRect: P.boardRect, trayRect: tr, time: t, selColor: P.sel ? P.sel.color : 0,
-    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE });
+    flash: P.flash && t >= P.flash.t0 ? P.flash : null, liftMin: LIFT_MIN_SCALE, liftHeight: liftHeight() });
   P.dirtyFrame = false;
   // keep animating while something moves
   const anim = flightsBusy() || liftBusy(t) || P.sparkles.length || P.flash || P.sel || P.viewAnim || P.vel || hasPendingArrivals(t) ||
