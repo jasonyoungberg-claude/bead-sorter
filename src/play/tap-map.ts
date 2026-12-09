@@ -1,7 +1,8 @@
 // Developer overlay (Developer menu → Tap correction → Show decision borders): samples tap decisions over the visible
 // board and draws a line wherever the meaning of a tap changes, with a light tint for drops, put-downs and the tray.
 // Redrawn when the view, the selection, the board or the tuning changes: once things hold still for a moment, and in
-// slices of a few ms per frame so play never stutters. While the board moves, the last map moves with it.
+// slices of a few ms per frame so play never stutters: a rough map first, then the fine one. While the board moves,
+// the last map moves with it; after a move or a new selection it stays, faded, until the new one is drawn.
 import { $ } from '../ui/dom.ts';
 import { tapTuning } from '../ui/dev-tap.ts';
 import { P } from './state.ts';
@@ -11,7 +12,7 @@ import type { TapTarget } from '../core/tap-resolve.ts';
 /** Cells the resolver may look at per sample, summed over the map: the sample spacing grows to stay under it. */
 const BUDGET = 12e6;
 /** How long things must hold still before a redraw starts, and the time per slice of work. */
-const SETTLE_MS = 180, SLICE_MS = 6;
+const SETTLE_MS = 120, SLICE_MS = 6;
 const TINT: Readonly<Record<TapTarget['kind'], string | null>> = {
   drop: 'rgba(80,160,255,0.22)', own: 'rgba(255,210,60,0.22)', tray: 'rgba(80,220,120,0.22)', pick: null, none: null,
 };
@@ -20,6 +21,8 @@ const TINT: Readonly<Record<TapTarget['kind'], string | null>> = {
 interface Job {
   sig: string; view: { tx: number; ty: number; scale: number };
   left: number; top: number; step: number; nx: number; ny: number; row: number;
+  /** The quick first pass (a coarser grid); the fine pass follows it. */
+  rough: boolean;
   ids: Int32Array; kinds: TapTarget['kind'][]; names: Map<string, number>;
   /** Board cells whose groups may be looked up (the sampled area and a reach around it). */
   cx0: number; cy0: number; cx1: number; cy1: number;
@@ -82,7 +85,7 @@ function watch() {
   const v = P.view, sig = signature(), full = `${sig}|${v.tx}|${v.ty}|${v.scale}`, now = performance.now();
   if (full !== seen) { seen = full; seenAt = now; job = null; }
   if (canvas && shown) {
-    if (shown.sig !== sig) canvas.hidden = true; // the board or selection changed: the old map is wrong, not just moved
+    if (shown.sig !== sig) canvas.style.opacity = '0.35'; // the board or selection changed: the old map is out of date
     else {
       const k = v.scale / shown.view.scale;
       canvas.style.transform = `translate(${v.tx - shown.view.tx * k}px, ${v.ty - shown.view.ty * k}px) scale(${k})`;
@@ -92,14 +95,14 @@ function watch() {
   if (shown?.sig === sig && sv && sv.tx === v.tx && sv.ty === v.ty && sv.scale === v.scale) return;
   if (now - seenAt < SETTLE_MS) return;
   if (job) return; // a redraw is running
-  const j = start(sig);
+  const j = start(sig, true);
   if (j) { job = j; requestAnimationFrame(() => slice(j)); return; }
   shown = { sig, view: { tx: v.tx, ty: v.ty, scale: v.scale } }; // nothing to draw here
   if (canvas) canvas.hidden = true;
 }
 
 /** Set up a redraw of the current view (null: nothing to draw). */
-function start(sig: string): Job | null {
+function start(sig: string, rough: boolean): Job | null {
   const g = P.game, v = P.view, t = tapTuning();
   if (!t.enabled) return null;
   // Where a board tap can land: the board and a reach around it, down into the tray band for a board selection.
@@ -111,12 +114,15 @@ function start(sig: string): Job | null {
   // Sample spacing: about 3 px, coarser when the resolver's window is big (large reach on small beads).
   const cellMm = v.scale * t.mmPerPx;
   const win = 2 * Math.min(96, (t.reachMm + t.aimMarginMm * Math.max(1, t.shortfall)) / cellMm + 2) + 1;
-  const step = Math.max(3, Math.ceil(Math.sqrt((right - left) * (bottom - top) * win * win / BUDGET)));
+  const fine = Math.max(3, Math.ceil(Math.sqrt((right - left) * (bottom - top) * win * win / BUDGET)));
+  const step = rough ? Math.max(12, fine * 4) : fine;
   const nx = Math.ceil((right - left) / step), ny = Math.ceil((bottom - top) / step), pad = reachPx / v.scale + 2;
-  if (groupOf.length !== g.w * g.h) groupOf = new Int32Array(g.w * g.h); else groupOf.fill(0);
-  groups = 0;
+  if (rough) { // group ids stay valid for the fine pass: same board, same view
+    if (groupOf.length !== g.w * g.h) groupOf = new Int32Array(g.w * g.h); else groupOf.fill(0);
+    groups = 0;
+  }
   return {
-    sig, view: { tx: v.tx, ty: v.ty, scale: v.scale }, left, top, step, nx, ny, row: 0,
+    sig, view: { tx: v.tx, ty: v.ty, scale: v.scale }, left, top, step, nx, ny, row: 0, rough,
     ids: new Int32Array(nx * ny), kinds: [], names: new Map(),
     cx0: Math.max(0, Math.floor((left - v.tx) / v.scale - pad)),
     cx1: Math.min(g.w - 1, Math.ceil((right - v.tx) / v.scale + pad)),
@@ -145,6 +151,11 @@ function slice(j: Job) {
   job = null;
   draw(j);
   shown = { sig: j.sig, view: j.view };
+  const v = P.view;
+  if (j.rough && v.tx === j.view.tx && v.ty === j.view.ty && v.scale === j.view.scale && signature() === j.sig) {
+    const f = start(j.sig, false);
+    if (f) { job = f; requestAnimationFrame(() => slice(f)); }
+  }
 }
 
 function draw(j: Job) {
@@ -152,7 +163,7 @@ function draw(j: Job) {
   if (!canvas) { canvas = document.createElement('canvas'); canvas.className = 'tap-map'; play.appendChild(canvas); }
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  canvas.style.transform = '';
+  canvas.style.transform = ''; canvas.style.opacity = '';
   canvas.hidden = false;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
