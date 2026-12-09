@@ -1,9 +1,9 @@
 // Game feel curves and the landing melody (core/feel.ts).
 import { describe, it, expect } from 'vitest';
 import {
-  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, launchRamp, landScale, noteSemitones, landingNote, clickGain,
+  liftCurve, fallCurve, fallStart, flightTime, flightArc, launchGap, landScale, noteSemitones, landingNote, clickGain,
   landingTick, presentAt, PENTATONIC, NOTE_COUNT, HOME_NOTE, CHORD_NOTES, LAUNCH_START, LAUNCH_STEADY, LAUNCH_HOLD,
-  LAUNCH_CAP, WIN_PRESENT_AT, WIN_FADE,
+  LAUNCH_DOUBLE, WIN_PRESENT_AT, WIN_FADE,
 } from '../../src/core/feel.ts';
 
 describe('lift and fall', () => {
@@ -35,49 +35,40 @@ describe('flights', () => {
     expect(flightArc(400, true)).toBe(0);
     expect(flightArc(1e4)).toBeLessThanOrEqual(44);
   });
-  /** Seconds for beads from .. n - 1 to launch, with the ramp launchRamp picks. */
-  const duration = (n: number, from = 0) => {
-    const r = launchRamp(from, n);
-    let t = 0;
-    for (let k = from; k < n - 1; k++) t += launchGap(k, r);
-    return t;
+  /** Launch times of beads 0 .. n - 1 of a move. */
+  const times = (n: number) => {
+    const at = new Float64Array(n);
+    for (let k = 1; k < n; k++) at[k] = at[k - 1]! + launchGap(k - 1);
+    return at;
   };
   it('launches start slow and ease to a steady pace, without steps', () => {
     expect(launchGap(0)).toBeCloseTo(LAUNCH_START);
     expect(launchGap(LAUNCH_HOLD)).toBeCloseTo(LAUNCH_STEADY, 2);
-    const r = launchRamp(0, 100_000);
     for (let k = 1; k < 5000; k++) {
-      expect(launchGap(k, r)).toBeLessThanOrEqual(launchGap(k - 1, r));
-      expect(launchGap(k - 1, r) - launchGap(k, r)).toBeLessThan(0.015); // no visible jump in pace
+      expect(launchGap(k)).toBeLessThanOrEqual(launchGap(k - 1));
+      expect(launchGap(k - 1) - launchGap(k)).toBeLessThan(0.015); // no visible jump in pace
     }
-  });
-  it('a move that fits in LAUNCH_CAP s keeps the steady pace', () => {
-    expect(launchRamp(0, 10)).toBe(Infinity);
-    expect(launchRamp(0, 120)).toBe(Infinity);
-    const ten = duration(10);
+    const ten = times(10)[9]!;
     expect(ten).toBeGreaterThan(9 * LAUNCH_STEADY); // a small move starts slower than the steady pace
     expect(ten).toBeLessThan(9 * LAUNCH_START);
   });
-  it('a bigger move speeds up only as much as it needs to finish in about LAUNCH_CAP s', () => {
-    for (const n of [200, 1000, 20_000, 4_200_000]) {
-      const t = duration(n);
-      expect(t).toBeLessThan(LAUNCH_CAP + 0.05);
-      expect(t).toBeGreaterThan(LAUNCH_CAP - 0.2);
+  it('after the hold, the launch rate doubles every LAUNCH_DOUBLE s, whatever the move size', () => {
+    const at = times(200_000), t0 = at[LAUNCH_HOLD]!;
+    const rateAt = (t: number) => { // launches per second around time t
+      let k = LAUNCH_HOLD;
+      while (k < at.length - 2 && at[k]! < t) k++;
+      return 1 / launchGap(k);
+    };
+    for (const s of [1, 2, 4, 6]) {
+      expect(rateAt(t0 + s + LAUNCH_DOUBLE) / rateAt(t0 + s)).toBeCloseTo(2, 1);
     }
-    expect(launchRamp(0, 1000)).toBeGreaterThan(launchRamp(0, 100_000)); // more beads: a stronger speed-up
   });
-  it('a big move speeds up gradually: the launch rate never more than doubles in a quarter second', () => {
-    for (const n of [300, 2000, 100_000]) {
-      const r = launchRamp(0, n), at: number[] = [0];
-      for (let k = 0; k < n - 1; k++) at.push(at[k]! + launchGap(k, r));
-      let j = 0;
-      for (let k = 0; k < n - 1; k++) {
-        while (j < n - 2 && at[j]! - at[k]! < 0.25) j++;
-        if (at[j]! - at[k]! < 0.25) break;
-        expect(launchGap(k, r) / launchGap(j, r)).toBeLessThan(2.2);
-      }
-    }
-    expect(duration(1000, 300)).toBeLessThan(LAUNCH_CAP + 0.05); // beads joining later get their own 5 s
+  it('has no cap: more beads take longer, a little longer for each tenfold', () => {
+    const big = times(1_000_000), t = (n: number) => big[n - 1]!;
+    expect(t(1000)).toBeGreaterThan(5);
+    expect(t(1000)).toBeLessThan(7);
+    expect(t(1_000_000)).toBeGreaterThan(t(100_000) + 3 * LAUNCH_DOUBLE);
+    expect(t(1_000_000)).toBeLessThan(t(100_000) + 4 * LAUNCH_DOUBLE);
   });
 });
 

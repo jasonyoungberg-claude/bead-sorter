@@ -12,19 +12,18 @@ import { holdCells, height, LIFT, WAITING, LIFTED } from './lift.ts';
 import { setArrival } from './loop.ts';
 import { sfx } from '../platform/audio.ts';
 import { haptic } from '../platform/haptics.ts';
-import { flightTime, flightArc, launchGap, launchRamp } from '../core/feel.ts';
+import { flightTime, flightArc, launchGap } from '../core/feel.ts';
 
 const MAX_SPRITES = 2500; // longer streams only draw some of their flights; the rest land instantly
 
 /** Where a stream's beads go: board cells (filled from `next`) or the tray; `left` still to launch there. */
 type Dest = { kind: 'cell'; cells: Int32Array; next: number; left: number } | { kind: 'tray'; left: number };
 /** One move's beads launching one at a time: from `cells` (or the tray, null), the next at time `at`. The gaps
- * follow core/feel.ts launchGap: slow at first, then a steady pace, and for a big move a speed-up (`ramp`, from
- * launchRamp) just strong enough to finish in about 5 s; so a few beads are easy to follow and quick players can
- * have several streams in the air at once. */
+ * follow core/feel.ts launchGap: slow at first, then a steady pace, then a rate that doubles every second; so a
+ * few beads are easy to follow and quick players can have several streams in the air at once. */
 interface Stream {
   id: number | null | undefined; c: number; cells: Int32Array | null; n: number; next: number; dests: Dest[];
-  rr: number; at: number; ramp: number; sparse: number;
+  rr: number; at: number; sparse: number;
 }
 type Point = { x: number; y: number; r: number };
 
@@ -81,10 +80,9 @@ export function startMove(res: MoveResult, sel: PlaySel | null) {
     joined.cells = concat(joined.cells!, from, joined.n);
     joined.n += k;
     joined.dests.push(dest);
-    joined.ramp = launchRamp(joined.next, joined.n); // the beads still to go get a fresh 5 s
     return;
   }
-  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t, ramp: launchRamp(0, n),
+  streams.push({ id, c, cells: from ? from.slice(0) : null, n, next: 0, dests: [dest], rr: 0, at: t,
     sparse: Math.max(1, Math.ceil(n / MAX_SPRITES)) });
 }
 
@@ -244,7 +242,7 @@ function flightPos(f: Flight, t: number, arriving: Point | null = null) {
  * after the tray was drawn would stay invisible until something else redraws.) */
 export function updateFlights(t: number) {
   ensure();
-  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += launchGap(s.next - 1, s.ramp); }
+  for (const s of streams) while (s.next < s.n && s.at <= t) { launch(s, s.at); s.at += launchGap(s.next - 1); }
   streams = streams.filter((s) => s.next < s.n);
   const keep = [];
   for (const f of P.flights) {

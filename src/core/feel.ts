@@ -10,10 +10,10 @@ export const FALL_TIME = 0.14;
 /** Seconds between rings of a rising selection, and the cap on the whole wave. */
 export const RING_STEP = 0.02, RING_SPREAD = 0.3;
 /** Launch pacing, in seconds between beads of one move: the first leave LAUNCH_START apart, easing smoothly to a
- * steady LAUNCH_STEADY. A move that would take longer than LAUNCH_CAP s at that pace speeds up after LAUNCH_HOLD
- * beads, only as much as it needs to finish in LAUNCH_CAP s (launchRamp). A steady pace lets fast players have
- * several colors in the air at once. */
-export const LAUNCH_START = 0.06, LAUNCH_STEADY = 0.03, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_CAP = 5;
+ * steady LAUNCH_STEADY for LAUNCH_HOLD beads, after which the launch rate doubles every LAUNCH_DOUBLE s for as long
+ * as the move lasts, whatever its size (no cap). A steady start lets fast players have several colors in the air
+ * at once. */
+export const LAUNCH_START = 0.06, LAUNCH_STEADY = 0.03, LAUNCH_EASE = 4, LAUNCH_HOLD = 40, LAUNCH_DOUBLE = 1;
 /** Seconds a landing melody note rings (chords ring longer), and how long notes stay quiet after a chord. */
 export const NOTE_RING = 0.4, CHORD_HUSH = 0.5;
 /** Pause between the last bead of a color landing and its ripple, chord and haptic (a beat of stillness). */
@@ -51,34 +51,12 @@ export function flightTime(dist: number, reduced = false) {
 export const flightArc = (dist: number, reduced = false) => (reduced ? 0 : Math.min(44, Math.max(0, dist) * 0.16));
 
 const easeGap = (k: number) => LAUNCH_STEADY + (LAUNCH_START - LAUNCH_STEADY) * Math.exp(-Math.max(0, k) / LAUNCH_EASE);
-/** How much faster than the steady pace a move launches x = (k - LAUNCH_HOLD) / ramp beads into its speed-up:
- * 1 + x² / (1 + x). It starts with zero slope (no visible step) and then grows in proportion to x, which in time
- * is a steady exponential speed-up: the launch rate keeps doubling at an even pace instead of exploding at the
- * end (a 1 + x² curve sends most of a big move off in the last instant). */
-const speedUp = (x: number) => 1 + (x * x) / (1 + x);
-/** Its integral, for summing a move's gaps in closed form: ∫ dx / speedUp(x) = ∫ (1 + x) / (x² + x + 1) dx. */
-const speedUpInt = (x: number) => 0.5 * Math.log(x * x + x + 1) + Math.atan((2 * x + 1) / Math.sqrt(3)) / Math.sqrt(3);
 /** Seconds between the launch of bead k of a move and bead k + 1. One smooth curve: slow at first, easing to a
- * steady pace, then, for a move with a finite `ramp` (launchRamp), speeding up gradually past LAUNCH_HOLD beads. */
-export function launchGap(k: number, ramp = Infinity) {
-  return ramp === Infinity ? easeGap(k) : easeGap(k) / speedUp(Math.max(0, k - LAUNCH_HOLD) / ramp);
-}
-/** The ramp for launchGap that lets beads `from` .. n - 1 of a move all launch within `budget` s: Infinity when the
- * steady pace already fits, else the gentlest speed-up that does (smaller ramp: faster). Sums the speed-up in
- * closed form (speedUpInt), so it costs the same for any move size. */
-export function launchRamp(from: number, n: number, budget = LAUNCH_CAP) {
-  const last = n - 1; // gaps run from bead `from` to bead n - 1
-  let head = 0;
-  for (let k = Math.max(0, from); k < Math.min(LAUNCH_HOLD, last); k++) head += easeGap(k);
-  const a = Math.max(from, LAUNCH_HOLD) - LAUNCH_HOLD, b = last - LAUNCH_HOLD;
-  if (b <= a) return Infinity;
-  const left = budget - head;
-  if (head + LAUNCH_STEADY * (b - a) <= budget) return Infinity;
-  if (left <= 0) return 1e-3;
-  const tail = (r: number) => LAUNCH_STEADY * r * (speedUpInt(b / r) - speedUpInt(a / r));
-  let lo = Math.log(1e-3), hi = Math.log(1e8);
-  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (tail(Math.exp(m)) > left) hi = m; else lo = m; }
-  return Math.exp(lo);
+ * steady pace, then speeding up past LAUNCH_HOLD beads so the rate doubles every LAUNCH_DOUBLE s. A rate
+ * r(t) = 2^(t / D) / S launches N(t) = D (2^(t / D) - 1) / (S ln 2) beads by time t, so after j beads the gap is
+ * S / (1 + j S ln 2 / D): it starts with no visible step and depends only on k, never on the move's size. */
+export function launchGap(k: number) {
+  return easeGap(k) / (1 + (LAUNCH_STEADY * Math.LN2 / LAUNCH_DOUBLE) * Math.max(0, k - LAUNCH_HOLD));
 }
 
 /** Scale of a bead that landed tau s ago: squashes to 0.92 on contact, overshoots a little, rests at 1. */
