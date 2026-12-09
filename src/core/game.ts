@@ -187,6 +187,17 @@ export class Game {
     return { src: 'board', color: c, cells, depth, single: false };
   }
 
+  /** A board selection with loose bead i added (a long press on a bead of the selection's color): it joins last in
+   * flight order. Null when i isn't a loose bead of that color or is already selected. */
+  addToBoard(sel: BoardSel, i: CellIndex): BoardSel | null {
+    if (this.beads[i] !== sel.color || this.isLocked(i) || sel.cells.includes(i)) return null;
+    const n = sel.cells.length, cells = new Int32Array(n + 1);
+    cells.set(sel.cells); cells[n] = i;
+    let depth: Uint16Array | null = null;
+    if (sel.depth) { depth = new Uint16Array(n + 1); depth.set(sel.depth); }
+    return { ...sel, cells, depth };
+  }
+
   selectTray(c: ColorIndex, single: boolean): TraySel | null {
     if (!this.tray[c]) return null;
     return { src: 'tray', color: c, count: single ? 1 : this.tray[c], single };

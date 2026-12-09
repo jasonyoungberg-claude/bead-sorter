@@ -22,6 +22,7 @@ const LABELS: Readonly<Record<TapNumber, readonly [label: string, fmt: (v: numbe
   priorSwitch: ['Prior: switch', (v) => v.toFixed(2), 'Pick up another group instead'],
   priorPutDown: ['Prior: put down', (v) => v.toFixed(2), 'Tap the selection to put it down'],
   priorTray: ['Prior: tray', (v) => v.toFixed(2), 'Send a board selection to the tray'],
+  priorAdd: ['Prior: add', (v) => v.toFixed(2), 'Long press on a bead of the selection\'s color adds it'],
   nowhere: ['Nowhere to go', (v) => `×${v.toFixed(2)}`, 'Prior for a group with no free hole and no tray room'],
   loseRatio: ['Keep the selection', (v) => `×${v}`, 'A switch or put-down must beat the best drop or tray by this'],
   mmPerPx: ['Screen scale', (v) => `${v.toFixed(3)} mm/px`, '0.159 is 1/160 inch, Android\'s standard'],

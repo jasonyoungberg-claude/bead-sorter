@@ -51,6 +51,20 @@ describe('selection', () => {
     expect([...g2.selectBoard(asCell(2), false)!.cells]).toEqual([2]);
   });
 
+  it('a long press adds one loose bead of the selection\'s color', () => {
+    // 4x2, every hole wants color 1: color-2 beads at 0 and 1 (one group), 3 and 7 (another), a color-3 bead at 5.
+    const g = new Game(makeLevel(4, 2, [1, 1, 1, 1, 1, 1, 1, 1]), makeState([2, 2, 0, 2, 0, 3, 0, 2], 3));
+    const sel = g.selectBoard(asCell(0), false)!;
+    const more = g.addToBoard(sel, asCell(3))!;
+    expect([...more.cells]).toEqual([...sel.cells, 3]); // just the bead, not its group; it flies last
+    expect(more.color).toBe(2);
+    expect(g.addToBoard(more, asCell(3))).toBeNull(); // already selected
+    expect(g.addToBoard(sel, asCell(5))).toBeNull(); // another color
+    expect(g.addToBoard(sel, asCell(2))).toBeNull(); // an empty hole
+    const locked = new Game(makeLevel(2, 1, [1, 2]), makeState([2, 2], 2));
+    expect(locked.addToBoard(locked.selectBoard(asCell(0), false)!, asCell(1))).toBeNull(); // fused in place
+  });
+
   it('long-press selects a single bead', () => {
     const g = swapped();
     const sel = g.selectBoard(asCell(0), true)!;

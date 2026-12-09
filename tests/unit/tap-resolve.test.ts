@@ -104,6 +104,19 @@ describe('tap correction', () => {
     expect(prior(0) / prior(3)).toBeCloseTo(TAP_DEFAULTS.nowhere);
   });
 
+  it('on a long press, weighs a bead the selection would add like a drop', () => {
+    // Holes for color 2 (x = 0..2) next to a loose color-2 bead at (3, 1); the selection is a color-2 bead far right.
+    const g = board(['222111111', '222111111', '222111111'], ['........2', '...2.....', '.........']);
+    const sel = g.selectBoard(asCell(8), false)!;
+    // A tap on the bead's middle: switching would lose the selection, so the hole next to it wins.
+    expect(tap(g, 3.5, 1.5, sel).target.kind).toBe('drop');
+    // A long press there adds the bead to the selection instead.
+    expect(tap(g, 3.5, 1.5, sel, { long: true }).target).toEqual({ kind: 'pick', cell: 9 + 3 });
+    // A bead of another color is still a switch, even on a long press.
+    const other = board(['222111111', '222111111', '222111111'], ['........2', '...3.....', '.........']);
+    expect(tap(other, 3.5, 1.5, other.selectBoard(asCell(8), false)!, { long: true }).target.kind).toBe('drop');
+  });
+
   it('keeps the parsed tuning valid', () => {
     expect(parseTapTuning(null)).toEqual(TAP_DEFAULTS);
     const t = parseTapTuning({ enabled: false, reachMm: 99, spreadMm: 'x', loseRatio: 3 });

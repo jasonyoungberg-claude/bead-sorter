@@ -60,7 +60,7 @@ function tapAt(x: number, y: number, long: boolean, mouse: boolean) {
   // Near the tray's top edge, a board selection weighs the holes above against the tray (play/tap-target.ts).
   if (y >= P.tray.y + (fix ? trayBandPx() : 0)) return tapTray(x, y, long);
   if (y < P.boardRect.y) return;
-  const t: TapTarget = fix ? tapTarget(x, y) : { kind: 'none' };
+  const t: TapTarget = fix ? tapTarget(x, y, long) : { kind: 'none' };
   switch (t.kind) {
     case 'drop': return dropAt(t.cell, long);
     case 'pick': return pickAt(t.cell, long);
@@ -92,6 +92,10 @@ function tapAt(x: number, y: number, long: boolean, mouse: boolean) {
 
 /** Pick up the group of the loose bead in cell i (just that bead on a long press). */
 function pickAt(i: CellIndex, long: boolean) {
+  // A long press on a bead of the selection's color adds that bead instead of starting over.
+  const cur = P.sel;
+  const more = long && cur?.src === 'board' ? P.game.addToBoard(cur, i) : null;
+  if (more) { setSel(cur?.id === undefined ? more : { ...more, id: cur.id }); return; }
   const sel: PlaySel | null = P.game.selectBoard(i, long);
   if (!sel) return;
   sel.id = newSelId();

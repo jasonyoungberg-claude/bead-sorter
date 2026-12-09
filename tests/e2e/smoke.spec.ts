@@ -148,6 +148,18 @@ test('play: select, move to tray, place in a hole, undo, back to menu', async ({
   await page.waitForTimeout(600);
   await page.mouse.up();
   expect(await page.evaluate(() => window.__bs.P.game.selCount(window.__bs.P.sel))).toBe(1);
+  // A long press on another loose bead of the same color adds it.
+  const same = await page.evaluate((f) => {
+    const g = window.__bs.P.game;
+    return g.beads.findIndex((b, i) => i !== f && b === g.beads[f] && !g.isLocked(i as CellIndex));
+  }, first);
+  expect(same).toBeGreaterThanOrEqual(0);
+  const q = await cellPoint(page, same);
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+  expect(await page.evaluate(() => [...(window.__bs.P.sel as { cells: Int32Array }).cells])).toEqual([first, same]);
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.__bs.P.sel)).toBeNull();
 
