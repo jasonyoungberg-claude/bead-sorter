@@ -43,7 +43,8 @@ src/
     settings.ts        The Settings type, DEFAULT_SETTINGS and parseSettings (any stored JSON → valid settings).
     env.d.ts           The few globals core may use (TextEncoder/TextDecoder, atob).
     game.ts            Rules: selection flood fill, flight order (costOrder), moves, tray capacity/unlocks, undo/redo, history.
-    level.ts           Seeded RNG, scramble (starting layout, LAYOUTS), LEVEL_SEED (every level's seed), tray size plan.
+    level.ts           Seeded RNG, scramble (starting layout, LAYOUTS), LEVEL_SEED (every level's seed), tray size plan
+                       (trayPlan) and applyTrayPlan (saved games get the current plan when they load).
     placement.ts       Group-based layouts: hole groups/patches (holeUnits) filled one color each (groupFill);
                        'blobs' carves big groups into compact blobs and spills small groups into neighbours.
     pixel-art.ts       Exact upscale detection (detectScale) and level building (buildLevel).
@@ -72,6 +73,8 @@ src/
     feel.ts            Game feel tuning: lift/fall/landing curves, flight timing and launch pacing, the landing melody
                        (pentatonic notes by color progress, home note), click loudness, haptic strengths, win timing and jump.
                        Its constants are the defaults: timing and playback code reads the live values from feel().
+    tray-tuning.ts     Tray size formula numbers (start = coef × beads^exp rounded, step = a share of the start, floors),
+                       TRAY_DEFAULTS, ranges, parseTrayTuning, and trayTuning()/setTrayTuning() for the tuning in use.
     feel-tuning.ts     Live game feel tuning: the tunable numbers (pacing, flights, lift, color complete, win, sound
                        levels, haptics), FEEL_DEFAULTS, ranges, parseFeelTuning, and feel()/setFeel() for the tuning in use.
     symbols.ts         Look-alike colors by memory distance and the symbol each one gets: one plain color per
@@ -117,6 +120,8 @@ src/
     dev-tap-preview.ts Tap correction screen → Borders preview: tables from core/tap-preview.ts and a bead size slider.
     dev-feel.ts        Developer menu → Game feel: live sliders for core/feel-tuning.ts by section, Reset, Copy values
                        (the changed numbers as JSON); session only, defaults outside developer mode.
+    dev-tray.ts        Developer menu → Tray size: sliders for core/tray-tuning.ts with a start/step preview, applied
+                       live to new games, loaded saves and the open board; session only, defaults outside developer mode.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        bead layout picker (devLayout), perf overlay, PR builds; the Debug folder shows while it's on.
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.

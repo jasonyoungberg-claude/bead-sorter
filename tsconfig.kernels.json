@@ -12,6 +12,7 @@
     "src/core/brand.ts",
     "src/core/game.*",
     "src/core/level.*",
+    "src/core/tray-tuning.*",
     "src/core/placement.*",
     "src/core/pixel-art.*",
     "src/core/grid-fit.*",
