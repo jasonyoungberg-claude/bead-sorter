@@ -1,7 +1,9 @@
 // Starting layout: every bead begins in a hole of a different color.
 import { groupFill } from './placement.ts';
 import type { Rand } from './placement.ts';
-import type { Level, GameState, MoveRecord } from './types.ts';
+import type { Level, GameState } from './types.ts';
+import { trayTuning } from './tray-tuning.ts';
+import type { TrayTuning } from './tray-tuning.ts';
 
 /** Starting layouts, in the order the menus list them. The first is the default. */
 export const LAYOUTS = ['blobs', 'groups', 'patches', 'swap', 'clumpy', 'scattered'] as const;
@@ -35,20 +37,23 @@ function valueNoise(w: number, h: number, G: number, rand: Rand) {
 }
 
 /**
- * Tray size for N beads in C colors: the tray starts at 0.2 × N^0.7 slots (at least 6) and every finished color adds
- * the same step, 25% of the start (at least 2). Colors grow faster than √N on bigger pictures (their color count
- * barely changes), so the start does too. maxCap is the size once every color is done, so no color is cut short.
+ * Tray size for N beads in C colors: the tray starts at 0.33 × N^0.6 slots rounded to a multiple of 4 (at least 8),
+ * and every finished color adds the same step, 25% of the start (at least 2). Colors grow faster than √N on bigger
+ * pictures (their color count barely changes), so the start does too. maxCap is the size once every color is done,
+ * so no color is cut short. The numbers come from core/tray-tuning.ts (the developer menu can change them).
  */
-export function trayPlan(N: number, C: number) {
-  const base = Math.max(6, Math.round(0.2 * N ** 0.7));
-  const step = Math.max(2, Math.round(0.25 * base));
+export function trayPlan(N: number, C: number, t: Readonly<TrayTuning> = trayTuning()) {
+  const round = Math.max(1, t.round);
+  const base = Math.max(t.minStart, round * Math.round(t.coef * N ** t.exp / round), 1);
+  const step = Math.max(t.minStep, Math.round(t.stepShare * base));
   return { base, step, maxCap: base + C * step };
 }
 
 /**
  * Puts a saved game on the current tray plan, so a plan change reaches games already in progress: the tray is the
  * plan's start plus one step per finished color, and every color-finishing move in the history unlocks one step (so
- * undo and redo stay in balance). The tray may then hold more beads than it has slots; beads can still leave it.
+ * undo and redo stay in balance; those records are changed in place). The tray may then hold more beads than it has
+ * slots; beads can still leave it.
  */
 export function applyTrayPlan(level: Level, st: GameState): GameState {
   const { target } = level, n = level.palette.length / 3;
@@ -62,11 +67,9 @@ export function applyTrayPlan(level: Level, st: GameState): GameState {
   let N = 0, C = 0, done = 0;
   for (let c = 1; c <= n; c++) if (total[c]) { N += total[c]!; C++; if (correct[c] === total[c]) done++; }
   const plan = trayPlan(N, C);
-  const relock = (r: MoveRecord): MoveRecord => (r.unlock >= 0 ? { ...r, unlock: plan.step } : r);
-  const out: GameState = { ...st, capacity: plan.base + done * plan.step, step: plan.step, maxCap: plan.maxCap };
-  if (st.undo) out.undo = st.undo.map(relock);
-  if (st.redo) out.redo = st.redo.map(relock);
-  return out;
+  for (const r of st.undo ?? []) if (r.unlock >= 0) r.unlock = plan.step;
+  for (const r of st.redo ?? []) if (r.unlock >= 0) r.unlock = plan.step;
+  return { ...st, capacity: plan.base + done * plan.step, step: plan.step, maxCap: plan.maxCap };
 }
 
 /**

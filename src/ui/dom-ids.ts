@@ -137,6 +137,7 @@ export interface ElementIds {
   devTapMouse: 'input';
   devTapBtn: 'button';
   devFeelBtn: 'button';
+  devTraySizeBtn: 'button';
   buildsRow: 'div';
   buildsBtn: 'button';
   devHide: 'button';
@@ -153,6 +154,12 @@ export interface ElementIds {
   devFeelReset: 'button';
   devFeelCopy: 'button';
   devFeelBack: 'button';
+  devTraySizeScreen: 'div';
+  devTraySize: 'div';
+  devTraySizePreview: 'div';
+  devTraySizeReset: 'button';
+  devTraySizeCopy: 'button';
+  devTraySizeBack: 'button';
   saves: 'div';
   savesWhere: 'p';
   saveCopy: 'button';

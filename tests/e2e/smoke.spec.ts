@@ -400,6 +400,19 @@ test('developer menu: unlock, test boards, infinite tray, wrong-color moves, per
   expect(await page.evaluate(() => sessionStorage.getItem('bs-dev-feel'))).toBe('{}');
   await page.click('#devFeelBack');
   await expect(page.locator('#dev')).toHaveClass(/show/);
+  // Tray size: the formula's sliders, with a preview of start + slots per color; Reset clears them.
+  await page.click('#devTraySizeBtn');
+  await expect(page.locator('#devTraySizeScreen')).toHaveClass(/show/);
+  const row100 = page.locator('#devTraySizePreview tr').filter({ has: page.locator('th', { hasText: /^100$/ }) });
+  await expect(row100).toContainText('8 + 2');
+  await page.locator('#devTraySize input[data-k=minStart]').fill('40');
+  await expect(page.locator('#devTraySize input[data-k=minStart] + output')).toHaveText('40 slots');
+  await expect(row100.locator('td').first()).toHaveText('40 + 10');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bs-dev-tray')!))).toEqual({ minStart: 40 });
+  await page.click('#devTraySizeReset');
+  expect(await page.evaluate(() => sessionStorage.getItem('bs-dev-tray'))).toBe('{}');
+  await page.click('#devTraySizeBack');
+  await expect(page.locator('#dev')).toHaveClass(/show/);
   await page.click('#devClose');
   await page.click('#settingsClose');
 

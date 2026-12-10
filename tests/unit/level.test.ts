@@ -23,11 +23,17 @@ describe('rng', () => {
 });
 
 describe('trayPlan', () => {
-  it('starts at 0.2 × N^0.7 and adds a quarter of that per color, with floors of 6 and 2', () => {
-    expect(trayPlan(105, 4)).toEqual({ base: 6, step: 2, maxCap: 14 });
-    expect(trayPlan(250, 11)).toEqual({ base: 10, step: 3, maxCap: 43 });
-    expect(trayPlan(2500, 14)).toEqual({ base: 48, step: 12, maxCap: 216 });
-    expect(trayPlan(44496, 16)).toEqual({ base: 359, step: 90, maxCap: 1799 });
+  it('starts at 0.33 × N^0.6 rounded to a multiple of 4 and adds a quarter of that per color, at least 8 and 2', () => {
+    expect(trayPlan(105, 4)).toEqual({ base: 8, step: 2, maxCap: 16 });
+    expect(trayPlan(250, 11)).toEqual({ base: 8, step: 2, maxCap: 30 });
+    expect(trayPlan(2500, 14)).toEqual({ base: 36, step: 9, maxCap: 162 });
+    expect(trayPlan(44496, 16)).toEqual({ base: 204, step: 51, maxCap: 1020 });
+  });
+  it('follows a given tuning', () => {
+    const t = { coef: 0.2, exp: 0.7, round: 1, minStart: 6, stepShare: 0.25, minStep: 2 };
+    expect(trayPlan(250, 11, t)).toEqual({ base: 10, step: 3, maxCap: 43 });
+    expect(trayPlan(100, 2, { ...t, round: 8 })).toEqual({ base: 8, step: 2, maxCap: 12 });
+    expect(trayPlan(100, 2, { ...t, minStart: 1, coef: 0.01, stepShare: 0, minStep: 0 })).toEqual({ base: 1, step: 0, maxCap: 1 });
   });
   it('lets every color unlock the same step', () => {
     for (const [N, C] of [[2, 2], [105, 4], [279, 12], [2287, 15], [4096, 256], [1 << 22, 32]] as const) {

@@ -328,6 +328,8 @@
         <div class="row"><span>Tap correction</span><button class="btn" id="devTapBtn">Tune…</button></div>
         <div class="row dev-opt"><span>Game feel<small class="small">Pacing, lift, win, sound and haptics</small></span>
           <button class="btn" id="devFeelBtn">Tune…</button></div>
+        <div class="row dev-opt"><span>Tray size<small class="small">Starting slots and slots per finished color</small></span>
+          <button class="btn" id="devTraySizeBtn">Tune…</button></div>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
@@ -361,6 +363,20 @@
         <div class="modal-actions"><button class="btn" id="devFeelReset">Reset</button>
           <button class="btn" id="devFeelCopy">Copy values</button>
           <button class="btn primary" id="devFeelBack">Back</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu → Tray size: live tuning of the tray formula (ui/dev-tray.ts) -->
+    <div id="devTraySizeScreen" class="modal">
+      <div class="modal-card">
+        <h2>Tray size</h2>
+        <p class="small">Start = Start × beads<sup>Exponent</sup>, rounded; each finished color adds Step × start. Changes
+          apply right away to new games, loaded saves and the open board, for this session.</p>
+        <div id="devTraySize"></div>
+        <div id="devTraySizePreview" class="tap-preview"></div>
+        <div class="modal-actions"><button class="btn" id="devTraySizeReset">Reset</button>
+          <button class="btn" id="devTraySizeCopy">Copy values</button>
+          <button class="btn primary" id="devTraySizeBack">Back</button></div>
       </div>
     </div>
 
