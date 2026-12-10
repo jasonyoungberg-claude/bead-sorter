@@ -2,6 +2,7 @@
 import { P, renderer, now } from './state.ts';
 import { clampView } from './view.ts';
 import { slotPos } from './tray.ts';
+import { protoDraw } from './tray-proto.ts';
 import { updateFlights, drawFlights, flightsBusy, outgoingCount } from './flights.ts';
 import { drawLifted, liftBusy, liftHeight, LIFT_MIN_SCALE } from './lift.ts';
 import { presenting, drawJumps } from './effects.ts';
@@ -62,6 +63,10 @@ function frame(ts: number) {
   const rad = tr.s / 2;
   const vis = Math.min(tr.shown, tr.cols * tr.rows); // an infinite tray can hold more beads than it shows
   let k = 0;
+  let ex = 0;
+  if (g.doneColors < g.colorCount && g.capacity < g.maxCap) ex = Math.min(g.step, g.maxCap - g.capacity);
+  const drawn = protoDraw(r, ta, ex);
+  if (!drawn)
   slots: for (const [c, cnt] of P.trayList) {
     // a color's slots: beads about to take off (lifted), beads sitting, then empty slots for beads still arriving
     const hiddenFrom = cnt - P.pending[c]!, out = outgoingCount(c);
@@ -73,7 +78,7 @@ function frame(ts: number) {
       r.sprite(p.x, p.y, rad, pal.subarray(c * 3, c * 3 + 3), 0, sel, ta, r.symbols[c]);
     }
   }
-  for (; k < vis; k++) {
+  if (!drawn) for (; k < vis; k++) {
     const p = slotPos(k);
     r.sprite(p.x, p.y, rad, [0, 0, 0], k < g.trayCap ? 1 : 2, boardSel && k < g.trayCap ? 1 : 0, ta);
   }

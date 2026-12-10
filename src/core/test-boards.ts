@@ -158,6 +158,7 @@ export const TEST_BOARDS: TestBoard[] = [
   }) },
   { key: 'wide', name: 'Wide strip', make: () => grid(300, 3, rainbow(10), (x) => (x / 30 | 0) + 1) },
   { key: 'tall', name: 'Tall strip', make: () => grid(3, 200, rainbow(8), (_x, y) => (y / 25 | 0) + 1) },
+  { key: 'p44k', name: 'PROTO 210 × 210', make: () => plasma(210, 210, 20) },
   { key: 'big', name: '512 × 512', make: () => plasma(512, 512, 24) },
   { key: 'huge', name: '2048 × 2048', make: () => plasma(2048, 2048, 32) },
 ];

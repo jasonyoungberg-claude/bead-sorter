@@ -2,6 +2,7 @@
 import { $ } from '../ui/dom.ts';
 import { P, canvas, now } from './state.ts';
 import { kick } from './loop.ts';
+import { protoLayout } from './tray-proto.ts';
 
 let probe: HTMLElement = null!; // measures env(safe-area-inset-bottom)
 
@@ -34,7 +35,12 @@ export function layout() {
   // An infinite tray stops growing at its height; beads past the last slot aren't drawn (tray.ts slotPos).
   if (g.rules.infiniteTray) rows = Math.min(rows, Math.max(1, Math.floor(maxH / s)));
   const labelH = 22, pad = 6;
-  const trayH = labelH + rows * s + pad * 2 + sb;
+  let ex = 0;
+  if (g.doneColors < g.colorCount && g.capacity < g.maxCap) ex = Math.min(g.step, g.maxCap - g.capacity);
+  const pl = protoLayout(W, maxH, shown, g.capacity, ex);
+  if (pl) { s = pl.s; cols = pl.cols; rows = pl.rows; }
+  const bodyH = pl && 'tileH' in pl ? pl.barH! + rows * pl.tileH! : rows * s;
+  const trayH = labelH + bodyH + pad * 2 + sb;
   P.tray = { y: H - trayH, h: trayH, s, cols, rows, ox: (W - cols * s) / 2, oy: H - trayH + labelH + pad, shown };
   P.boardRect = { x: 0, y: top, w: W, h: Math.max(10, H - trayH - top) };
   $('trayLabel').style.top = (P.tray.y + 5) + 'px';
