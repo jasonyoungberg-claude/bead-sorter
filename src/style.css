@@ -380,6 +380,11 @@ button.chip svg { width: 16px; height: 16px; filter: drop-shadow(0 0 2px #000); 
 .saves-card h3 { margin: 14px 0 6px; font-size: 14px; color: var(--muted); }
 .saves-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .saves-buttons .btn { flex: 1; justify-content: center; white-space: nowrap; }
+.balance-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.balance-choice .btn { flex: 1; justify-content: center; min-width: 0; padding-left: 0; padding-right: 0; }
+.balance-choice .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.balance-card textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--text); background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; resize: vertical; }
 .saves-stack { flex-direction: column; }
 .saves-card [hidden] { display: none; }
 .btn.danger { color: #ff8a8a; }

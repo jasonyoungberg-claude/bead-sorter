@@ -37,10 +37,11 @@ function save() { try { sessionStorage.setItem(KEY, JSON.stringify(dev)); } catc
 /** Whether developer mode is on (the menu is unlocked, or this is a PR build). */
 export const devActive = () => dev.unlocked;
 
-/** Give a game the developer rules (session.ts does this for every game it starts). */
-export function applyDevRules(game: Game) {
-  game.rules.infiniteTray = dev.unlocked && dev.infiniteTray;
-  game.rules.anyHole = dev.unlocked && dev.anyHole;
+/** Give a game the developer rules (session.ts does this for every game it starts). A balancing test game
+ * (`locked`) never gets them, so its data comes from the real rules. */
+export function applyDevRules(game: Game, locked = !!P.meta?.balance) {
+  game.rules.infiniteTray = dev.unlocked && dev.infiniteTray && !locked;
+  game.rules.anyHole = dev.unlocked && dev.anyHole && !locked;
 }
 
 /** Starting layout for new games, resets and Reshuffle: the developer menu's pick, else the default. */

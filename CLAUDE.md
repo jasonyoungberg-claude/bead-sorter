@@ -83,6 +83,8 @@ src/
                        size thresholds, color names, shade ramps); closePairs() for whole palettes.
     color-names.ts     Color-name distributions (c3 / XKCD survey data) for the memory distance's name term.
     color-names-data.ts  Generated name table (scripts/color-names-data.ts); don't edit by hand.
+    balance.ts         Tray balancing tests: board stats and the X formula, the test values (R2 design points around
+                       the centre) and which board plays them (pickTest), the record (moves log, feedback) and the export.
   platform/            Browser/device services. No game rules.
     storage.ts         IndexedDB on web, app-private files on Android (store.getBytes/putBytes/getJSON/putJSON/del,
                        dumpAll/restoreAll for Undo).
@@ -124,6 +126,8 @@ src/
                        live to new games, loaded saves and the open board; session only, defaults outside developer mode.
     dev.ts             Developer menu (tap the version 5 times; session only; always in PR builds): rule switches,
                        bead layout picker (devLayout), perf overlay, PR builds; the Debug folder shows while it's on.
+    balance.ts         Balancing tests (developer menu): New game (a "Balancing Test Boards" picture copied into
+                       "Balancing Test Games" with a locked tray, Meta.balance), the feedback popup, Export (JSON).
     saves.ts           Saves menu: export/import (text, file), reset all progress, delete everything, copy from main, delete PR saves.
     confirm.ts         Confirmation tiers: inline Cancel/confirm pair, popover next to the button, full popup;
                        tierFor() picks one (always inline in PR builds).
@@ -146,6 +150,7 @@ src/
     loop.ts            requestAnimationFrame loop (kick, setArrival).
     menu.ts            The play screen's ⋯ menu: Reset progress (asks via session.askResetLevel), Reshuffle (developer
                        mode, untouched boards) and Settings.
+    balance-log.ts     The open balancing test game's record ('B_<id>'): logs moves, full-tray drops, opens, leaves.
     perf.ts            Performance overlay (developer menu): frame rate, frame times, tap and level-open times.
 public/licenses/       Third-party licenses shipped with the app (Lucide icons, c3 color-name data).
 tests/
@@ -240,7 +245,8 @@ or drop it and start a fresh board), and additive changes should give new fields
 happen in `core/parse.ts`: everything read from storage or a save file goes through a parser there, so give a new
 field its default in the parser and add a case to `tests/unit/parse.test.ts`. The owner will tighten this before a public release.
 
-Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state), `_undo` (a copy of every save for a
+Storage keys: `meta` (level list), `L_<id>` (level), `S_<id>` (game state), `B_<id>` (a balancing test game's
+record, JSON), `_undo` (a copy of every save for a
 minute after Import / Delete everything / Copy from main) and `bs-settings` in localStorage. The
 built-in boards (`builtin` in the meta) are never stored as levels: the starter pictures (`starter-<name>` ids, folder
 Built-in) are built from `core/samples.ts` at every launch, and the test boards (`debug-<key>`, folder Debug) from

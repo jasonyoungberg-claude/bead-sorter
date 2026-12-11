@@ -26,6 +26,7 @@ import { initDevTapPreview } from './ui/dev-tap-preview.ts';
 import { initDevFeel } from './ui/dev-feel.ts';
 import { initDevTray } from './ui/dev-tray.ts';
 import { initSaves, isSavesOpen, closeSaves } from './ui/saves.ts';
+import { initBalance, isFeedbackOpen, closeFeedback } from './ui/balance.ts';
 import { initConfirm, isConfirmOpen, closeConfirm, isPopoverOpen, closePopover } from './ui/confirm.ts';
 import { initUndo } from './ui/undo.ts';
 import { tapProbe } from './play/tap-map.ts';
@@ -48,6 +49,7 @@ initDevTapPreview();
 initDevFeel();
 initDevTray();
 initSaves();
+initBalance();
 initConfirm();
 initBusy();
 
@@ -60,6 +62,7 @@ if (Capacitor.isNativePlatform()) {
     else if (isPickerOpen()) closePicker();
     else if (isBuildsOpen()) closeBuilds();
     else if (isSavesOpen()) closeSaves();
+    else if (isFeedbackOpen()) closeFeedback();
     else if (isDevOpen()) closeDev();
     else if (isSettingsOpen()) closeSettings();
     else if (isImporterOpen()) closeImporter();

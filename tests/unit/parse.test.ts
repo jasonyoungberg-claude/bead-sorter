@@ -83,6 +83,19 @@ describe('parseGameState', () => {
     expect(back.capacity).toBe(plan.base + plan.step);
   });
 
+  it('keeps a balancing test game on its locked tray, not the current plan', () => {
+    const lv = makeLevel(4, 1, [1, 1, 2, 2]);
+    const g = new Game(lv, { beads: Uint16Array.of(2, 2, 1, 1), tray: new Uint32Array(3), capacity: 9, step: 3, maxCap: 12 });
+    g.moveToTray(g.selectBoard(asCell(2), false), false);
+    g.moveToBoard(g.selectBoard(asCell(0), false), asCell(2), false); // color 2 done
+    const h = g.serializeHistory();
+    const bytes = pack({ capacity: g.capacity, step: g.step, maxCap: g.maxCap }, { beads: g.beads, tray: g.tray, undo: h.undo, redo: h.redo });
+    const r = parseGameState(bytes, lv, { start: 5, step: 7, seed: 1 });
+    if (!r.ok) throw new Error('not read');
+    expect(r.value).toMatchObject({ capacity: 12, step: 7, maxCap: 5 + 2 * 7 });
+    expect(r.value.undo?.map((m) => m.unlock)).toEqual([-1, 7]);
+  });
+
   it('reads old saves without history, moves, seed or layout', () => {
     const st = scramble(level, 3, 'groups');
     const r = parseGameState(pack({ capacity: st.capacity, step: st.step, maxCap: st.maxCap }, { beads: st.beads, tray: st.tray }), level);
@@ -136,6 +149,15 @@ describe('parseMeta', () => {
       done: false });
     const s = parseMeta({ id: 'x', folder: 3, started: 'no', builtin: 'yes' });
     expect(s.ok && ['folder', 'started', 'builtin'].filter((k) => k in s.value)).toEqual([]);
+  });
+
+  it('reads a balancing test game\'s locked tray, and drops a broken one', () => {
+    expect(parseMeta({ id: 'x', balance: { start: 12, step: 5, seed: 99 } })).toMatchObject({ ok: true,
+      value: { balance: { start: 12, step: 5, seed: 99 } } });
+    for (const balance of [{ start: 0, step: 5, seed: 1 }, { start: 3, step: -1, seed: 1 }, { start: 3, step: 1 }, 'x', null]) {
+      const r = parseMeta({ id: 'x', balance });
+      expect(r.ok && 'balance' in r.value).toBe(false);
+    }
   });
 
   it('drops entries without an id, and anything that is not a list', () => {

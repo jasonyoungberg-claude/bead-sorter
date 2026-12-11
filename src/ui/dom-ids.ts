@@ -43,6 +43,7 @@ export interface ElementIds {
   winStats: 'div';
   winView: 'button';
   winRestart: 'button';
+  winFeedback: 'button';
   winBack: 'button';
   winNext: 'button';
   importer: 'section';
@@ -138,6 +139,8 @@ export interface ElementIds {
   devTapBtn: 'button';
   devFeelBtn: 'button';
   devTraySizeBtn: 'button';
+  devBalanceNew: 'button';
+  devBalanceExport: 'button';
   buildsRow: 'div';
   buildsBtn: 'button';
   devHide: 'button';
@@ -179,6 +182,13 @@ export interface ElementIds {
   undoBar: 'div';
   undoText: 'span';
   undoLast: 'button';
+  balanceFeedback: 'div';
+  balanceInfo: 'p';
+  balanceScore: 'div';
+  balanceFeel: 'div';
+  balanceText: 'textarea';
+  balanceCancel: 'button';
+  balanceSave: 'button';
   confirm: 'div';
   confirmTitle: 'h2';
   confirmText: 'p';

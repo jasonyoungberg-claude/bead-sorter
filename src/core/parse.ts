@@ -7,7 +7,7 @@ import { isLayout, applyTrayPlan } from './level.ts';
 import { ok, err, attempt } from './result.ts';
 import type { Result } from './result.ts';
 import { asBoardId, asColor } from './brand.ts';
-import type { Level, GameState, MoveRecord, Meta, Route } from './types.ts';
+import type { Level, GameState, MoveRecord, Meta, Route, TrayLock } from './types.ts';
 
 /** Why something stored couldn't be used. */
 export type LoadError =
@@ -96,8 +96,8 @@ export function parseHistory(arr: Int32Array | null, level: Level): Result<MoveR
 }
 
 /** A stored game state ('S_<id>' bytes) for `level`: it must fit the level (see stateFitsLevel), history included.
- * Its tray sizes are replaced by the current plan's (applyTrayPlan). */
-export function parseGameState(bytes: Uint8Array, level: Level): Result<GameState, LoadError> {
+ * Its tray sizes are replaced by the current plan's (applyTrayPlan), or the `lock`'s for a balancing test game. */
+export function parseGameState(bytes: Uint8Array, level: Level, lock?: TrayLock): Result<GameState, LoadError> {
   const u = unpackBytes(bytes);
   if (!u.ok) return u;
   const j = asRecord(u.value.json);
@@ -115,7 +115,7 @@ export function parseGameState(bytes: Uint8Array, level: Level): Result<GameStat
   if (isNum(seed)) st.seed = seed;
   if (isLayout(layout)) st.layout = layout;
   if (!stateFitsLevel(level, st)) return invalid("the beads don't fit the picture");
-  return ok(applyTrayPlan(level, st)); // saves made under an older tray plan get the current one
+  return ok(applyTrayPlan(level, st, lock)); // saves made under an older tray plan get the current one
 }
 
 /**
@@ -125,7 +125,7 @@ export function parseGameState(bytes: Uint8Array, level: Level): Result<GameStat
 export function parseMeta(raw: unknown): Result<Meta, LoadError> {
   const o = asRecord(raw);
   if (!o) return invalid('library entry');
-  const { id, name, folder, started, played, builtin, test, thumb } = o;
+  const { id, name, folder, started, played, builtin, test, thumb, balance } = o;
   if (typeof id !== 'string' || !id) return invalid('library entry without an id');
   const num = (k: string) => { const v = o[k]; return isNum(v) ? v : 0; };
   const m: Meta = {
@@ -139,7 +139,16 @@ export function parseMeta(raw: unknown): Result<Meta, LoadError> {
   if (isNum(played)) m.played = played;
   if (builtin === true) m.builtin = true;
   if (typeof test === 'string') m.test = test;
+  const lock = parseTrayLock(balance);
+  if (lock) m.balance = lock;
   return ok(m);
+}
+
+/** A balancing test's fixed tray (Meta.balance), or null when it's missing or broken (the game is then a normal one). */
+export function parseTrayLock(raw: unknown): TrayLock | null {
+  const o = asRecord(raw);
+  const start = o?.['start'], step = o?.['step'], seed = o?.['seed'];
+  return isCount(start) && start > 0 && isCount(step) && isNum(seed) ? { start, step, seed } : null;
 }
 
 /** A stored library list: its valid entries, and how many were dropped (rather than hiding the whole library). */

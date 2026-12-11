@@ -30,6 +30,13 @@ describe('save file', () => {
     expect(back.settings).toEqual({ ...DEFAULT_SETTINGS, sound: false });
   });
 
+  it('keeps balancing test records of the boards it keeps; older saves have none', () => {
+    const d = { ...data(), balance: { a: { k: 0, events: [{ t: 1, e: 'open' }] }, gone: { k: 1 } } };
+    const back = decode(encodeSave(d));
+    expect(back.balance).toEqual({ a: { k: 0, events: [{ t: 1, e: 'open' }] } });
+    expect(decode(encodeSave(data())).balance).toEqual({});
+  });
+
   it('keeps built-in boards without a level: their progress and game state', () => {
     const d = data();
     d.metas.push({ id: 'starter-cactus', builtin: true, progress: 0.25 } as Meta);

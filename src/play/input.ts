@@ -20,6 +20,7 @@ import type { PlaySel, View } from './state.ts';
 import { asCell, cellAt } from '../core/brand.ts';
 import type { CellIndex } from '../core/brand.ts';
 import { assertNever } from '../core/result.ts';
+import { logTrayFull } from './balance-log.ts';
 
 type Point = { x: number; y: number };
 
@@ -138,6 +139,7 @@ function tapTray(x: number, y: number, long: boolean) {
     const res = g.moveToTray(sel, long);
     if (!res) return;
     if (res.full) {
+      logTrayFull(long ? 1 : sel.cells.length, g.trayFree());
       errorFx();
       toast(g.capacity < g.maxCap ? 'Tray is full. Finish a color to unlock more slots' : 'Tray is full', 2000);
       return;

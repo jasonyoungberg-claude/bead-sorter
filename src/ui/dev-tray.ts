@@ -31,7 +31,7 @@ const SIZES = [100, 250, 500, 1000, 2500, 10000, 44000, 1 << 22] as const;
 /** Put the open board on the tuning in use: its tray, step and its history's unlocks (as a loaded save gets them). */
 function retuneOpenGame() {
   const g = P.game;
-  if (!g) return;
+  if (!g || P.meta.balance) return; // a balancing test game keeps its locked tray
   const st = applyTrayPlan(P.level, { beads: g.beads, tray: g.tray, capacity: g.capacity, step: g.step, maxCap: g.maxCap,
     undo: g.undoStack, redo: g.redoStack });
   if (st.capacity === g.capacity && st.step === g.step && st.maxCap === g.maxCap) return;
