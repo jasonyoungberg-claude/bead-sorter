@@ -15,11 +15,13 @@ import { scheduleSave } from './session.ts';
 import type { PlaySel } from './state.ts';
 import type { MoveResult } from '../core/types.ts';
 import { feel } from '../core/feel-tuning.ts';
+import { logMove } from './balance-log.ts';
 
 /** Present a committed move (or undo/redo): refresh tray, start its flights, celebrate once its beads have landed,
  * update HUD, save. opts.sel: the selection the move came from (moves from one selection share a flight stream). */
 export function afterMove(res: MoveResult, opts: { unlockedLayout?: boolean; sel?: PlaySel } = {}) {
   const g = P.game;
+  logMove(g, res);
   refreshTray();
   if (opts.unlockedLayout || res.unlocked || P.tray.shown !== trayShown()) layout();
   startMove(res, opts.sel || null);

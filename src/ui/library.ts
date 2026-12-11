@@ -196,14 +196,16 @@ export async function resetAllProgress() {
  * `ids`. restoreBoards() writes it all back.
  */
 export async function snapshotBoards(ids: string[], { levels = false } = {}) {
-  const bytes: [string, Uint8Array | null][] = [];
+  const bytes: [string, Uint8Array | null][] = [], json: [string, unknown][] = [];
   for (const id of ids) {
     for (const k of levels ? ['L_' + id, 'S_' + id] : ['S_' + id]) bytes.push([k, await store.getBytes(k)]);
+    if (levels) json.push(['B_' + id, await store.getJSON('B_' + id)]); // a balancing test's record (ui/balance.ts)
   }
-  return { metas: metas.map((m) => ({ ...m })), hidden: hiddenSaved.map((h) => ({ ...h })), bytes };
+  return { metas: metas.map((m) => ({ ...m })), hidden: hiddenSaved.map((h) => ({ ...h })), bytes, json };
 }
 export async function restoreBoards(snap: Awaited<ReturnType<typeof snapshotBoards>>) {
   for (const [k, v] of snap.bytes) { if (v) await store.putBytes(k, v); else await store.del(k); }
+  for (const [k, v] of snap.json) { if (v !== null && v !== undefined) await store.putJSON(k, v); else await store.del(k); }
   metas = snap.metas; hiddenSaved = snap.hidden;
   await saveMetas();
   renderLibrary();
@@ -245,10 +247,10 @@ export async function resetProgress(list: Meta[]) {
   renderLibrary();
 }
 
-/** Delete boards (metas) with their level and game state. Returns how many were deleted. */
+/** Delete boards (metas) with their level, game state and balancing record. Returns how many were deleted. */
 export async function deleteLevels(list: Meta[]) {
   const ids = new Set(list.map((m) => m.id));
-  for (const id of ids) { await store.del('L_' + id); await store.del('S_' + id); }
+  for (const id of ids) { await store.del('L_' + id); await store.del('S_' + id); await store.del('B_' + id); }
   metas = metas.filter((m) => !ids.has(m.id));
   await saveMetas();
   return ids.size;

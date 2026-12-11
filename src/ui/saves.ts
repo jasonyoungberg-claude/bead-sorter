@@ -55,14 +55,17 @@ async function run(fn: () => Promise<unknown>) {
 
 async function exportBytes() {
   const levels: Record<string, Uint8Array> = {}, states: Record<string, Uint8Array> = {}, metas = savedMetas();
+  const balance: Record<string, unknown> = {};
   for (const m of metas) {
     const l = m.builtin ? null : await store.getBytes('L_' + m.id); // built-in boards come from the code
     if (!l && !m.builtin) continue;
     if (l) levels[m.id] = l;
     const s = await store.getBytes('S_' + m.id);
     if (s) states[m.id] = s;
+    const b = m.balance ? await store.getJSON('B_' + m.id) : null; // a balancing test's record (ui/balance.ts)
+    if (b !== null && b !== undefined) balance[m.id] = b;
   }
-  return compress(encodeSave({ metas, levels, states, settings: { ...settings } }));
+  return compress(encodeSave({ metas, levels, states, settings: { ...settings }, balance }));
 }
 
 const fileName = () => `bead-sorter${STORAGE_SUFFIX}-${new Date().toISOString().slice(0, 10)}.beadsave`;
@@ -99,6 +102,8 @@ async function importSave(save: SaveData, keepUndo: () => Promise<void>) {
     const level = save.levels[m.id], state = save.states[m.id];
     if (level) await store.putBytes('L_' + m.id, level);
     if (state) await store.putBytes('S_' + m.id, state);
+    const rec = save.balance?.[m.id];
+    if (rec !== undefined) await store.putJSON('B_' + m.id, rec);
   }
   await store.putJSON('meta', save.metas);
   replaceSettings(save.settings);

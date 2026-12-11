@@ -1168,6 +1168,78 @@ test('folders: bulk import into a new folder, win, next board, play random', asy
   await expect(page.locator('#play')).toHaveClass(/active/);
 });
 
+test('balancing test: a board from the test folder with a locked tray, move log, feedback, export', async ({ page }) => {
+  const files = await pictures(page, [{ name: 'Beta', rows: ['rb', 'br'] }, { name: 'Alpha', rows: ['yg', 'gy'] }]);
+  await page.evaluate((files) => window.__bs.importFiles(files), files);
+  await page.click('#impFolder');
+  await page.fill('#folderPickName', 'Balancing Test Boards');
+  await page.click('#folderPickNew');
+  await page.click('#impAdd');
+  await expect(page.locator('#folderName')).toHaveText('Balancing Test Boards');
+
+  const devMenu = async () => {
+    await page.click('#settingsBtn');
+    if (!await page.locator('#devRow').isVisible()) for (let k = 0; k < 5; k++) await page.click('#versionInfo');
+    await page.click('#devBtn');
+  };
+  await devMenu();
+  await page.click('#devBalanceNew');
+  await expect(page.locator('#play')).toHaveClass(/active/);
+  await expect(page.locator('#levelName')).toHaveText(/^Test 1: (Alpha|Beta)$/);
+  const first = await page.evaluate(() => {
+    const { P } = window.__bs;
+    return { folder: P.meta.folder, lock: P.meta.balance, capacity: P.game.capacity, step: P.game.step };
+  });
+  expect(first.folder).toBe('Balancing Test Games');
+  // 4 beads in 2 colors of 2: X = 2 + 3√4 = 8, so start = max(4, 8/12) = 4 and step = 3·8/(4·2) = 3 at the centre.
+  expect(first.lock).toMatchObject({ start: 4, step: 3 });
+  expect(first).toMatchObject({ capacity: 4, step: 3 });
+  await page.click('#playMore');
+  await expect(page.locator('#playMenu [data-a=feedback]')).toBeVisible();
+  await expect(page.locator('#playMenu [data-a=reshuffle]')).toBeHidden(); // a test game keeps its seed
+  await page.click('#playMore');
+
+  // Winning asks for feedback once; it is kept with the game's log.
+  await solve(page);
+  await expect(page.locator('#balanceFeedback')).toHaveClass(/show/, { timeout: 8000 });
+  await page.locator('#balanceScore button', { hasText: /^8$/ }).click();
+  await page.locator('#balanceFeel button', { hasText: 'About right' }).click();
+  await page.fill('#balanceText', 'Quick one');
+  await page.click('#balanceSave');
+  await expect(page.locator('#balanceFeedback')).not.toHaveClass(/show/);
+  await expect(page.locator('#winFeedback')).toBeVisible();
+  await page.click('#winBack');
+  await expect(page.locator('#folderName')).toHaveText('Balancing Test Games');
+  const rec = await page.evaluate(async () => {
+    const m = window.__bs.metas.find((m) => m.balance)!;
+    return (await window.__bs.store.getJSON('B_' + m.id)) as { k: number; feedback: unknown; events: { e: string }[] };
+  });
+  expect(rec.k).toBe(0);
+  expect(rec.feedback).toMatchObject({ score: 8, tray: 'right', text: 'Quick one' });
+  const kinds = rec.events.map((e) => e.e);
+  expect(kinds[0]).toBe('open');
+  expect(kinds).toContain('move');
+  expect(kinds.slice(-2)).toEqual(['win', 'leave']);
+
+  // The second test plays the other board.
+  await devMenu();
+  await page.click('#devBalanceNew');
+  await expect(page.locator('#levelName')).toHaveText(/^Test 2: /);
+  await page.click('#backBtn');
+
+  // Export: every test game as JSON with its board, values, log and feedback.
+  await devMenu();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#devBalanceExport')]);
+  const data = JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8'));
+  expect(data.format).toBe('bead-sorter-balancing');
+  expect(data.games).toHaveLength(2);
+  const names = data.games.map((g: { source: { name: string } }) => g.source.name).sort();
+  expect(names).toEqual(['Alpha', 'Beta']);
+  const won = data.games.find((g: { k: number }) => g.k === 0);
+  expect(won).toMatchObject({ values: { start: 4, step: 3 }, outcome: { won: true }, feedback: { score: 8 },
+    board: { w: 2, h: 2, N: 4 } });
+});
+
 test('folders: started boards sort first; protected starters; move, rename and pick a folder', async ({ page }) => {
   // A move on Sunset puts it ahead of the untouched pictures.
   await openBoard(page, 'Sunset');

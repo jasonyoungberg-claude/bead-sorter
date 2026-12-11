@@ -96,5 +96,15 @@ export interface Meta {
   builtin?: boolean;
   /** Older saves stored test boards like imports, marked with their test-boards key. */
   test?: string;
+  /** A tray balancing test game (core/balance.ts): its tray size and starting seed, fixed for good. */
+  balance?: TrayLock;
 
+}
+
+/** A tray size fixed for one game (a balancing test): it starts at `start` slots and every finished color adds `step`,
+ * whatever the current tray plan says; the board is laid out from `seed`. */
+export interface TrayLock {
+  readonly start: number;
+  readonly step: number;
+  readonly seed: number;
 }

@@ -149,6 +149,16 @@ has three switches, kept for the session:
 - **Wrong-color moves**: beads can go into any empty hole; a drop fills the tapped hole and the touching empty holes
   of that hole's color. Beads in the wrong hole can be picked up again.
 
+**Balancing test → New game** plays a tray size test: it takes a picture from a folder named **Balancing Test
+Boards** (add pictures to it like any folder), copies it into **Balancing Test Games** and gives it a tray start and
+step picked for the test, locked for that game (the developer rules and Tray size tuning don't apply to it). The
+values spread around `X = largest color + 3√beads`, start `X/12` and step `3X/(4 × colors)`, from ×0.42 to ×2.38 each:
+the first test is the centre and later ones spread evenly over the square (an R2 sequence), on the picture played least
+so far. The game logs every move, undo, redo, full-tray drop and when it was opened and left. Finishing asks for
+feedback (a score from 1 to 10, whether the tray felt too small, about right or too big, and notes); the ⋯ menu has
+**Feedback…** any time. **Balancing data → Export** saves every test game as one JSON file (the board, the values, the
+seed, the log, the result and the feedback).
+
 It also has **Pull request builds**: on the web it lists the open pull requests and opens a PR's preview page (or the
 main site); in the app it runs them in place ([Testing pull requests in the app](#testing-pull-requests-in-the-app)).
 

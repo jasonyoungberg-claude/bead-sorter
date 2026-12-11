@@ -1,7 +1,7 @@
 // Starting layout: every bead begins in a hole of a different color.
 import { groupFill } from './placement.ts';
 import type { Rand } from './placement.ts';
-import type { Level, GameState } from './types.ts';
+import type { Level, GameState, TrayLock } from './types.ts';
 import { trayTuning } from './tray-tuning.ts';
 import type { TrayTuning } from './tray-tuning.ts';
 
@@ -49,13 +49,17 @@ export function trayPlan(N: number, C: number, t: Readonly<TrayTuning> = trayTun
   return { base, step, maxCap: base + C * step };
 }
 
+/** The tray plan of a locked game (no cap: maxCap is just the size once every color is done). */
+export const lockedPlan = (lock: TrayLock, C: number) =>
+  ({ base: lock.start, step: lock.step, maxCap: lock.start + C * lock.step });
+
 /**
  * Puts a saved game on the current tray plan, so a plan change reaches games already in progress: the tray is the
  * plan's start plus one step per finished color, and every color-finishing move in the history unlocks one step (so
  * undo and redo stay in balance; those records are changed in place). The tray may then hold more beads than it has
- * slots; beads can still leave it.
+ * slots; beads can still leave it. With a `lock` (a balancing test game) its start and step are the plan instead.
  */
-export function applyTrayPlan(level: Level, st: GameState): GameState {
+export function applyTrayPlan(level: Level, st: GameState, lock?: TrayLock): GameState {
   const { target } = level, n = level.palette.length / 3;
   const total = new Uint32Array(n + 1), correct = new Uint32Array(n + 1);
   for (let i = 0; i < target.length; i++) {
@@ -66,7 +70,7 @@ export function applyTrayPlan(level: Level, st: GameState): GameState {
   }
   let N = 0, C = 0, done = 0;
   for (let c = 1; c <= n; c++) if (total[c]) { N += total[c]!; C++; if (correct[c] === total[c]) done++; }
-  const plan = trayPlan(N, C);
+  const plan = lock ? lockedPlan(lock, C) : trayPlan(N, C);
   for (const r of st.undo ?? []) if (r.unlock >= 0) r.unlock = plan.step;
   for (const r of st.redo ?? []) if (r.unlock >= 0) r.unlock = plan.step;
   return { ...st, capacity: plan.base + done * plan.step, step: plan.step, maxCap: plan.maxCap };

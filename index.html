@@ -105,6 +105,7 @@
           <div class="menu" id="playMenu">
             <button data-a="reset">Reset progress</button>
             <button data-a="reshuffle" hidden>Reshuffle</button>
+            <button data-a="feedback" hidden>Feedback…</button>
             <button data-a="settings">Settings</button>
           </div>
         </div>
@@ -119,6 +120,7 @@
           <div class="win-actions">
             <button class="btn" id="winView">Admire</button>
             <button class="btn" id="winRestart">Play again</button>
+            <button class="btn" id="winFeedback" hidden>Feedback</button>
             <button class="btn" id="winBack">Levels</button>
             <button class="btn primary" id="winNext">Next board
               <svg viewBox="0 0 24 24" data-lucide="skip-forward"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
@@ -330,6 +332,11 @@
           <button class="btn" id="devFeelBtn">Tune…</button></div>
         <div class="row dev-opt"><span>Tray size<small class="small">Starting slots and slots per finished color</small></span>
           <button class="btn" id="devTraySizeBtn">Tune…</button></div>
+        <div class="row dev-opt"><span>Balancing test<small class="small">Plays a picture from “Balancing Test Boards”
+          with a test tray size, in “Balancing Test Games”</small></span>
+          <button class="btn" id="devBalanceNew">New game</button></div>
+        <div class="row dev-opt"><span>Balancing data<small class="small">Every test game with its moves and feedback,
+          as a JSON file</small></span><button class="btn" id="devBalanceExport">Export</button></div>
         <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
         <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
           <button class="btn primary" id="devClose">Done</button></div>
@@ -417,6 +424,22 @@
         <svg viewBox="0 0 24 24" data-lucide="undo-2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
         <span>Undo</span>
       </button>
+    </div>
+
+    <!-- Feedback on a balancing test game (ui/balance.ts) -->
+    <div id="balanceFeedback" class="modal">
+      <div class="modal-card saves-card balance-card">
+        <h2>How was this game?</h2>
+        <p class="small" id="balanceInfo"></p>
+        <h3>Score</h3>
+        <div class="balance-choice" id="balanceScore"></div>
+        <h3>The tray felt</h3>
+        <div class="balance-choice" id="balanceFeel"></div>
+        <h3>Notes</h3>
+        <textarea id="balanceText" rows="4" placeholder="What felt good or bad? When did the tray help or get in the way?"></textarea>
+        <div class="modal-actions"><button class="btn" id="balanceCancel">Cancel</button>
+          <button class="btn primary" id="balanceSave">Save</button></div>
+      </div>
     </div>
 
     <!-- Tier 3 confirmation popup (ui/confirm.ts) -->
