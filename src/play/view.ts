@@ -39,7 +39,7 @@ export function layout() {
   if (g.doneColors < g.colorCount && g.capacity < g.maxCap) ex = Math.min(g.step, g.maxCap - g.capacity);
   const pl = protoLayout(W, maxH, shown, g.capacity, ex);
   if (pl) { s = pl.s; cols = pl.cols; rows = pl.rows; }
-  const bodyH = pl && 'tileH' in pl ? pl.barH! + rows * pl.tileH! : rows * s;
+  const bodyH = pl && 'bodyH' in pl ? pl.bodyH! : pl && 'tileH' in pl ? pl.barH! + rows * pl.tileH! : rows * s;
   const trayH = labelH + bodyH + pad * 2 + sb;
   P.tray = { y: H - trayH, h: trayH, s, cols, rows, ox: (W - cols * s) / 2, oy: H - trayH + labelH + pad, shown };
   P.boardRect = { x: 0, y: top, w: W, h: Math.max(10, H - trayH - top) };
