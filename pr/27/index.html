@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14161c" />
+  <title>Bead Sorter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <script type="module" crossorigin src="./assets/index-BDTk2w4u.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-5nFdUzSP.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Level library -->
+    <section id="menu" class="screen active">
+      <header class="menu-head">
+        <h1><span class="logo-bead"></span>Bead Sorter</h1>
+        <div class="menu-actions">
+          <button class="btn primary" id="addBtn" title="Add images, .zip files or a link" aria-haspopup="dialog"
+            aria-expanded="false">
+            <svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            <span>Add images</span>
+          </button>
+          <!-- Add images menu (ui/import.js): choose files, or paste a picture or a link into the box. -->
+          <div id="addMenu" class="add-menu" role="dialog" aria-label="Add images">
+            <label class="btn primary" title="Choose images or .zip files">
+              <svg viewBox="0 0 24 24" data-lucide="folder-open"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+              <span>Choose files</span>
+              <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip" hidden />
+            </label>
+            <!-- An editable box, not an <input>: only rich editing offers Paste for a picture on the clipboard. -->
+            <div id="pasteBox" class="paste-box" contenteditable="true" spellcheck="false" autocorrect="off"
+              autocapitalize="off" enterkeyhint="go" data-placeholder="Paste a picture or a link"
+              aria-label="Paste a picture or a link"></div>
+            <!-- Developer mode only: the bundled test pictures (ui/import-tests.js) -->
+            <button class="btn" id="impTestsBtn" title="Import a bundled test picture" hidden>
+              <svg viewBox="0 0 24 24" data-lucide="flask-conical"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>
+              <span>Test pictures</span>
+            </button>
+          </div>
+          <button class="btn icon" id="settingsBtn" title="Settings">
+            <svg viewBox="0 0 24 24" data-lucide="settings"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+      <div id="updateBar" class="update-bar">
+        <span id="updateText">Update available</span>
+        <button class="btn primary" id="updateBtn">Update</button>
+      </div>
+      <div id="buildBar" class="update-bar">
+        <span id="buildText">Testing a pull request build</span>
+        <button class="btn" id="buildBarBtn">Switch</button>
+      </div>
+      <p class="hint">Drop pixel art here, paste it, or add images, zip files and links. Every pixel becomes a bead.</p>
+      <!-- Open folder (ui/folders.js) -->
+      <div id="folderBar" class="folder-bar">
+        <button class="btn icon ghost" id="folderBack" title="All folders">
+          <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="folder-title"><h2 id="folderName"></h2><div id="folderCount" class="small"></div></div>
+        <button class="btn primary" id="folderPlay" title="Play a random picture, an unfinished one if there is one">
+          <svg viewBox="0 0 24 24" data-lucide="shuffle"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></svg>
+          <span>Play random</span>
+        </button>
+        <div class="folder-more">
+          <button class="btn icon ghost" id="folderMore" title="Folder options">
+            <svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+          <div class="menu" id="folderMenu"></div>
+        </div>
+      </div>
+      <div id="levels" class="levels"></div>
+      <div id="dropOverlay"><div>Drop images or zips</div></div>
+    </section>
+
+    <!-- Game -->
+    <section id="play" class="screen">
+      <canvas id="gl"></canvas>
+      <header class="topbar">
+        <button class="btn icon ghost" id="backBtn" title="Levels">
+          <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="title-wrap">
+          <div id="levelName" class="level-name"></div>
+          <div class="progress"><div id="progressFill"></div></div>
+        </div>
+        <div id="progressText" class="pct">0%</div>
+        <button class="btn icon ghost" id="findBtn" title="Find a spot for the selected beads" disabled>
+          <svg viewBox="0 0 24 24" data-lucide="search"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </button>
+        <button class="btn icon ghost" id="fitBtn" title="Fit board">
+          <svg viewBox="0 0 24 24" data-lucide="scan"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+        </button>
+        <button class="btn icon ghost" id="undoBtn" title="Undo">
+          <svg viewBox="0 0 24 24" data-lucide="undo-2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        </button>
+        <button class="btn icon ghost" id="redoBtn" title="Redo">
+          <svg viewBox="0 0 24 24" data-lucide="redo-2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></svg>
+        </button>
+        <div class="play-more">
+          <button class="btn icon ghost" id="playMore" title="More">
+            <svg viewBox="0 0 24 24" data-lucide="ellipsis"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+          <div class="menu" id="playMenu">
+            <button data-a="reset">Reset progress</button>
+            <button data-a="settings">Settings</button>
+          </div>
+        </div>
+      </header>
+      <div id="trayLabel" class="tray-label"></div>
+      <div id="selBadge" class="sel-badge"></div>
+      <div id="perf" class="perf"></div>
+      <div id="winPanel" class="win">
+        <div class="win-card">
+          <div class="win-title">Complete!</div>
+          <div id="winStats" class="win-stats"></div>
+          <div class="win-actions">
+            <button class="btn" id="winView">Admire</button>
+            <button class="btn" id="winRestart">Play again</button>
+            <button class="btn" id="winBack">Levels</button>
+            <button class="btn primary" id="winNext">Next board
+              <svg viewBox="0 0 24 24" data-lucide="skip-forward"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Import editor (ui/import-editor.js) -->
+    <section id="importer" class="screen">
+      <header class="imp-top">
+        <button class="btn icon ghost" id="impCancel" title="Cancel">
+          <svg viewBox="0 0 24 24" data-lucide="x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+        <button class="btn icon ghost" id="impBack" title="Back to all pictures">
+          <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <input id="impName" class="imp-name" maxlength="60" aria-label="Picture name" />
+        <div id="impTitle" class="imp-title"></div>
+        <button class="btn imp-folder" id="impFolder" title="Folder the pictures go into">
+          <svg viewBox="0 0 24 24" data-lucide="folder"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <span id="impFolderName"></span>
+        </button>
+        <button class="btn primary" id="impAdd">Add</button>
+      </header>
+      <div class="imp-queue" id="impQueue">
+        <span id="impQueueText"></span>
+        <button class="btn" id="impShared" title="Use the settings shared by all pictures">Use shared</button>
+      </div>
+      <div class="imp-body">
+        <div class="imp-stage" id="impStage">
+          <canvas id="impCanvas"></canvas>
+          <div id="impGrid" class="imp-grid"></div>
+          <div class="seg imp-view" id="impView"><button data-v="source">Original</button><button data-v="beads" class="on">Beads</button></div>
+          <button class="btn icon imp-fit" id="impFit" title="Fit picture">
+            <svg viewBox="0 0 24 24" data-lucide="scan"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+          </button>
+          <div class="imp-stats" id="impStats"></div>
+        </div>
+        <div class="imp-side">
+        <div class="imp-pal" id="impPal" title="Colors in the picture"><canvas id="impPalCanvas"></canvas></div>
+        <div class="imp-panel" id="impPanel">
+          <div class="imp-simple">
+            <div class="imp-row"><span>Pixel grid</span><div class="seg" id="impGridSeg"><button data-g="auto">Auto</button><button data-g="pixels">Off</button></div></div>
+            <p class="small imp-info imp-grid-info"></p>
+            <label class="imp-row"><span>Remove background</span><input type="checkbox" id="impBgOn" /></label>
+            <label class="imp-row"><span>Merge similar</span><input type="range" class="imp-merge" min="0" max="25" step="0.5" /><output class="imp-merge-v"></output></label>
+            <label class="imp-row"><span>Merge look-alikes</span><input type="range" class="imp-alike" min="0" max="1.5" step="0.05" /><output class="imp-alike-v"></output></label>
+            <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
+            <button class="btn imp-switch" id="impMore">
+              <svg viewBox="0 0 24 24" data-lucide="sliders-horizontal"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg>
+              <span>Advanced settings</span></button>
+          </div>
+          <div class="imp-adv">
+            <div class="imp-adv-head">
+              <button class="btn icon ghost" id="impLess" title="Simple settings">
+                <svg viewBox="0 0 24 24" data-lucide="chevron-left"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div class="seg imp-tabs" id="impTabs"><button data-t="grid" class="on">Grid</button><button data-t="bg">Background</button><button data-t="colors">Colors</button></div>
+            </div>
+            <div class="imp-tab show" data-t="grid">
+              <div class="imp-buttons">
+                <button class="btn" id="impGridAuto">
+                  <svg viewBox="0 0 24 24" data-lucide="wand-sparkles"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
+                  <span>Auto</span></button>
+                <button class="btn" id="impGridPixels">Every pixel</button>
+              </div>
+              <p class="small imp-info imp-grid-info"></p>
+              <label class="imp-row imp-manual"><span>Square cells</span><input type="checkbox" id="impSquare" checked /></label>
+              <div class="imp-row imp-manual"><span id="impPxLabel">Cell width (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row imp-manual" id="impPyRow"><span>Cell height (px)</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impPy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row imp-manual"><span>Columns × rows</span><div class="imp-pair"><input id="impCols" type="number" inputmode="numeric" min="1" /><span>×</span><input id="impRows" type="number" inputmode="numeric" min="1" /></div></div>
+              <div class="imp-row imp-manual"><span>Offset X</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOx" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+              <div class="imp-row imp-manual"><span>Offset Y</span><div class="stepper"><button class="btn icon" data-d="-1" title="Smaller"><svg viewBox="0 0 24 24" data-lucide="minus"><path d="M5 12h14"/></svg></button><input id="impOy" type="number" inputmode="decimal" step="any" /><button class="btn icon" data-d="1" title="Larger"><svg viewBox="0 0 24 24" data-lucide="plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div>
+            </div>
+            <div class="imp-tab" data-t="bg">
+              <div class="seg imp-wide" id="impBgMode"><button data-m="off">Off</button><button data-m="edges">Outside</button><button data-m="all">Everywhere</button></div>
+              <p class="small"><b>Outside</b> removes background colors that touch the edge of the picture. <b>Everywhere</b> also
+                removes them inside it. Tap the picture to add or remove colors.</p>
+              <div class="imp-chips imp-scroll imp-single" id="impBgColors"></div>
+              <label class="imp-row"><span>Tolerance</span><input type="range" id="impBgTol" min="0" max="30" step="1" /><output id="impBgTolV"></output></label>
+            </div>
+            <div class="imp-tab" data-t="colors">
+              <label class="imp-row"><span>Max colors</span><input type="range" class="imp-max" min="2" max="128" step="1" /><output class="imp-max-v"></output></label>
+              <label class="imp-row"><span>Merge similar</span><input type="range" class="imp-merge" min="0" max="25" step="0.5" /><output class="imp-merge-v"></output></label>
+              <label class="imp-row"><span>Merge look-alikes</span><input type="range" class="imp-alike" min="0" max="1.5" step="0.05" /><output class="imp-alike-v"></output></label>
+              <label class="imp-row"><span>Drop rare colors</span><input type="range" id="impRare" min="0" max="3" step="0.25" /><output id="impRareV"></output></label>
+              <div class="imp-row"><span>Merged color</span><div class="seg" id="impPick"><button data-p="common">Most used</button><button data-p="mean">Average</button><button data-p="vivid">Saturated</button></div></div>
+              <label class="imp-row"><span>Merge look-alikes first</span><input type="checkbox" id="impAlikeFirst" /></label>
+              <label class="imp-row"><span>Keep outlines</span><input type="checkbox" id="impOutlines" /></label>
+              <p class="small"><b>Merge similar</b> joins colors closer than that (perceptual distance where black to white is 100; about 2 is
+                barely visible). <b>Merge look-alikes</b> joins colors a player would mix up from memory while playing (below 1
+                they often do). <b>Drop rare colors</b> folds colors used by
+                fewer than that share of beads into their closest color (cleans up blur and compression specks).</p>
+              <p class="small">When Max colors has to merge colors: <b>Merge look-alikes first</b> picks colors players would
+                mix up anyway, and <b>Keep outlines</b> protects thin lines and small details between bigger areas.
+                <b>Merged color</b>: <b>Saturated</b> averages merged colors without turning them grayer.</p>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <div id="settings" class="modal">
+      <div class="modal-card">
+        <h2>Settings</h2>
+        <label class="row"><span>Sound effects</span><input type="checkbox" id="optSound" checked /></label>
+        <label class="row"><span>Haptics</span><input type="checkbox" id="optHaptics" checked /></label>
+        <label class="row bead-row"><span>Bead shape</span>
+          <select id="optShape"><option value="circle">Circle</option><option value="square">Square</option>
+            <option value="octagon">Octagon</option><option value="gem">Gem</option></select></label>
+        <label class="row bead-row"><span>Symbols<small class="small">On colors that look alike</small></span>
+          <select id="optSymbols"><option value="off">Off</option><option value="close">Very similar</option>
+            <option value="similar">Similar</option></select></label>
+        <label class="row bead-row"><span>Color vision<small class="small">Decides which colors look alike</small></span>
+          <select id="optVision"><option value="typical">Typical</option><option value="protan">Red-blind</option>
+            <option value="deutan">Green-blind</option><option value="tritan">Blue-blind</option>
+            <option value="mono">No color</option></select></label>
+        <div class="row gfx-row"><span>Graphics<small class="small" id="gfxSummary"></small></span>
+          <div class="seg" id="gfxPreset"><button data-preset="low">Low</button><button data-preset="medium">Medium</button><button
+            data-preset="high">High</button></div></div>
+        <button class="gfx-adv-btn" id="gfxAdvBtn">Advanced
+          <svg viewBox="0 0 24 24" data-lucide="chevron-down"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="gfx-adv" id="gfxAdv">
+          <label class="row"><span>Frame rate</span><select id="optFps"></select></label>
+          <label class="row"><span>Resolution<small class="small" id="resInfo"></small></span>
+            <input type="range" id="optRes" min="0" max="15" step="1" /></label>
+        </div>
+        <p class="small">Long-press a bead to pick up just that one. Long-press an empty hole (or the tray) to drop just one.</p>
+        <div class="row saves-row" id="savesRow"><span>Saves<small class="small">Export, import or reset</small></span>
+          <button class="btn" id="savesBtn">Manage…</button></div>
+        <div class="row dev-row" id="devRow"><span>Developer</span><button class="btn" id="devBtn">Open…</button></div>
+        <p class="small version" id="versionInfo"></p>
+        <div class="modal-actions"><button class="btn primary" id="settingsClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Folder picker (ui/folders.js) -->
+    <div id="folderPick" class="modal">
+      <div class="modal-card">
+        <h2 id="folderPickTitle">Choose a folder</h2>
+        <div id="folderPickList" class="folder-pick-list"></div>
+        <div class="folder-new"><input id="folderPickName" maxlength="40" placeholder="New folder" aria-label="New folder name" />
+          <button class="btn" id="folderPickNew">Create</button></div>
+        <div class="modal-actions"><button class="btn" id="folderPickCancel">Cancel</button></div>
+      </div>
+    </div>
+
+    <!-- Build switcher (Android app only, ui/builds.js) -->
+    <div id="builds" class="modal">
+      <div class="modal-card">
+        <h2>Pull request builds</h2>
+        <p class="small">Try a pull request's version of the game. In the app it runs in place, without installing
+          anything, until the app restarts; builds that change Android files need their test APK instead. PR builds
+          keep their own saves and never change the real ones. Downloaded builds stay on the device (the last 10 used),
+          so opening one again needs no download, even offline, until the PR changes.</p>
+        <div id="buildList" class="build-list"></div>
+        <div class="modal-actions"><button class="btn primary" id="buildsClose">Close</button></div>
+      </div>
+    </div>
+
+    <!-- Test pictures (ui/import-tests.js), opened from the Add images menu in developer mode -->
+    <div id="impTests" class="modal">
+      <div class="modal-card">
+        <h2>Test pictures</h2>
+        <p class="small">Pictures for judging the import by eye. Tap one to open it in the import editor,
+          or import a whole group at once.</p>
+        <label class="row dev-opt"><span>Skip the editor<small class="small">Add with automatic settings</small></span>
+          <input type="checkbox" id="impTestsSkip" /></label>
+        <div id="impTestList" class="build-list"></div>
+        <div class="modal-actions"><button class="btn primary" id="impTestsClose">Close</button></div>
+      </div>
+    </div>
+
+    <!-- Download lock for PR builds and updates (ui/busy.js) -->
+    <div id="busy" class="modal">
+      <div class="modal-card">
+        <h2 id="busyTitle">Downloading</h2>
+        <p class="small" id="busyText"></p>
+        <div class="busy-bar"><div id="busyFill"></div></div>
+        <div class="modal-actions"><button class="btn" id="busyCancel">Cancel</button></div>
+      </div>
+    </div>
+
+    <!-- Developer menu (ui/dev.js): tap the version line in Settings 5 times to show it -->
+    <div id="dev" class="modal">
+      <div class="modal-card">
+        <h2>Developer</h2>
+        <label class="row dev-opt"><span>Infinite tray<small class="small">The tray takes any number of beads</small></span>
+          <input type="checkbox" id="devTray" /></label>
+        <label class="row dev-opt"><span>Performance overlay<small class="small">Frame rate and timings over the board</small></span>
+          <input type="checkbox" id="devPerf" /></label>
+        <label class="row dev-opt"><span>Wrong-color moves<small class="small">Beads can go into any empty hole</small></span>
+          <input type="checkbox" id="devAnyHole" /></label>
+        <div class="row" id="buildsRow"><span>Pull request builds</span><button class="btn" id="buildsBtn">Choose…</button></div>
+        <div class="modal-actions"><button class="btn" id="devHide">Hide menu</button>
+          <button class="btn primary" id="devClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Save management (ui/saves.js) -->
+    <div id="saves" class="modal">
+      <div class="modal-card saves-card">
+        <h2>Saves</h2>
+        <p class="small" id="savesWhere"></p>
+        <h3>Export</h3>
+        <div class="saves-buttons"><button class="btn" id="saveCopy">Copy as text</button>
+          <button class="btn" id="saveDownload">Download file</button></div>
+        <h3>Import</h3>
+        <textarea id="saveText" rows="3" spellcheck="false" placeholder="Paste save text here"></textarea>
+        <div class="saves-buttons"><button class="btn" id="saveImportText">Import text</button>
+          <label class="btn">Upload file<input id="saveFile" type="file" accept=".beadsave,application/octet-stream" hidden /></label></div>
+        <h3>Reset</h3>
+        <div class="saves-buttons saves-stack">
+          <button class="btn" id="saveFromMain">Copy from main</button>
+          <button class="btn" id="saveResetProgress">Reset all progress</button>
+          <button class="btn danger" id="saveResetAll">Delete everything</button>
+          <button class="btn danger" id="saveDeletePr">Delete all PR saves</button>
+        </div>
+        <div class="modal-actions"><button class="btn primary" id="savesClose">Done</button></div>
+      </div>
+    </div>
+
+    <!-- Tier 2 confirmation: a popover next to the button that asked (ui/confirm.js) -->
+    <div id="popover" class="popover" role="dialog">
+      <p id="popoverText"></p>
+      <div class="popover-actions"><button class="btn" id="popoverCancel">Cancel</button>
+        <button class="btn danger" id="popoverOk"></button></div>
+    </div>
+
+    <!-- Undo after a destructive action (ui/undo.js) -->
+    <div id="undoBar" class="undo-bar" role="status">
+      <span id="undoText"></span>
+      <button class="btn" id="undoLast">
+        <svg viewBox="0 0 24 24" data-lucide="undo-2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        <span>Undo</span>
+      </button>
+    </div>
+
+    <!-- Tier 3 confirmation popup (ui/confirm.js) -->
+    <div id="confirm" class="modal">
+      <div class="modal-card">
+        <h2 id="confirmTitle"></h2>
+        <p class="small" id="confirmText"></p>
+        <div class="modal-actions"><button class="btn" id="confirmCancel">Cancel</button>
+          <button class="btn primary" id="confirmOk"></button></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+</body>
+</html>

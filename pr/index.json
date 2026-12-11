@@ -1,0 +1,53 @@
+[
+ {
+  "number": 43,
+  "title": "Balancing tests: locked tray test games, move log, feedback and export",
+  "branch": "claude/project-thread-831q43",
+  "sha": "ae4cdd0442fd2b244d6b1dbed80c671bec3b88b7",
+  "updated": "2026-12-11 16:59 UTC",
+  "build": {
+   "version": "1.0.0",
+   "build": 203,
+   "commit": "ae4cdd0",
+   "channel": "pr-43",
+   "updateUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json",
+   "siteUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/",
+   "native": "0e203648112a"
+  },
+  "apk": false
+ },
+ {
+  "number": 34,
+  "title": "Import lab: prototype of the rebuilt import pipeline",
+  "branch": "claude/project-thread-tb3a3a",
+  "sha": "52c70802088e0285069713c1628c629997caec4e",
+  "updated": "2026-12-07 23:19 UTC",
+  "build": {
+   "version": "1.0.0",
+   "build": 146,
+   "commit": "52c7080",
+   "channel": "pr-34",
+   "updateUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json",
+   "siteUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/",
+   "native": "0e203648112a"
+  },
+  "apk": false
+ },
+ {
+  "number": 27,
+  "title": "Add images → Test pictures: bundled test pictures with previews (developer mode)",
+  "branch": "claude/project-thread-aooyh3",
+  "sha": "0f33fbc8a5ff3e03ea9b69de2dc31b09f81681bf",
+  "updated": "2026-12-06 19:41 UTC",
+  "build": {
+   "version": "1.0.0",
+   "build": 118,
+   "commit": "0f33fbc",
+   "channel": "pr-27",
+   "updateUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/apk/version.json",
+   "siteUrl": "https://jasonyoungberg-claude.github.io/bead-sorter/",
+   "native": "0e203648112a"
+  },
+  "apk": false
+ }
+]
